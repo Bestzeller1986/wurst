@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/game/world.js';
+import { World, sawAt, jetAt } from '../src/game/world.js';
 import { T } from '../src/game/grid.js';
 import { HERO_IDS, HEROES } from '../src/data/heroes.js';
 import { GUNS, MELEE, tuned } from '../src/data/weapons.js';
@@ -109,11 +109,11 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
-for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
+for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
   for (const id of HERO_IDS) {
     const w = new World(id2, 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot(id2);
     for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
-    assert.ok(w.done && !w.bossDown, `${id} is stuck at ${bot.at}`);
+    assert.ok(w.done && w.bossDown === !!w.boss, `${id} is stuck at ${bot.at}`);
   }
 });
 const swamp = (hero = 'bruce') => { const w = new World('1-2'); w.foes = []; w.arenas = []; const p = w.addPlayer(hero, { guns: ['pistole'], melee: 'faust' }); return { w, p }; };
@@ -182,4 +182,9 @@ test('difficulty: easy hurts less, enemies have less life, and the boss stays hu
   w.foes = []; w.arenas = []; const p = w.addPlayer('bruce', { guns: ['pistole'] }); p.x = w.boss.from + 80; p.y = w.boss.floor; for (let i = 0; i < 260; i++) { p.hp = p.maxHp; w.step([{}]); }
   w.boss.hp = 300; p.safe = 0; w.damage(p, 9999, { x: 0 }); for (let i = 0; i < 30; i++) w.step([{}]); assert.ok(!w.boss.awake && w.boss.hp === 300);
   const half = hard.boss.maxHp; hard.boss.hp = half / 2; hard.setEase('leicht'); assert.ok(Math.abs(hard.boss.hp / hard.boss.maxHp - 0.5) < 0.01 && hard.boss.maxHp < half / 2);
+});
+test('jets of fire burn only in their time, saws keep to their track', () => {
+  const w = new World('1-5'); w.foes = []; const p = w.addPlayer('bruce', { guns: ['pistole'] }); const q = w.jets[0]; let cold = 0; let hot = 0;
+  for (let i = 0; i < 360; i++) { p.x = q.x; p.y = q.y; p.vx = p.vy = 0; p.safe = 0; p.hp = p.maxHp; w.step([{}]); if (p.hp < p.maxHp) { if (jetAt(q, w.tick) === 2) hot++; else cold++; } } assert.ok(hot > 20 && cold === 0);
+  for (const s of w.saws) for (let t = 0; t < 400; t += 7) { const [x, y] = sawAt(s, t); assert.ok(Math.abs(x - s.x) <= Math.abs(s.dx) + 0.01 && Math.abs(y - s.y) <= Math.abs(s.dy) + 0.01); }
 });

@@ -20,13 +20,13 @@ export function fortress() {
   g.ground(62, 68, 30, 'R').ground(68, 74, 27, 'R').ground(74, 94, 24, 'R'); steps([62, 25, 4]); put('chest', 38, 23, { weapon: 'sniper', secret: 2 }); put('scrap', 57, 22); put('scrap', 50, 22); put('scrap', 44, 22);
   // Saws in the floor, then saws in the air.
   saw(78, 23.7, 5, 0, 110); saw(86, 23.7, 5, 0, 90); put('kokos', 92, 24); put('banane', 84, 24); put('moskito', 88, 17); steps([79, 21], [86, 21]); put('scrap', 80, 20); put('scrap', 87, 20);
-  steps([95, 24, 3], [100, 23, 3], [105, 24, 3]); saw(98.5, 15, 0, 13, 130); saw(103.5, 28, 0, -13, 130); put('brumm', 101, 16); put('moskito', 106, 17);
+  steps([95, 24, 3], [100, 23, 3], [105, 24, 4]); saw(98.5, 14, 0, 10, 150); saw(103.5, 27, 0, -10, 150); put('brumm', 101, 16); put('moskito', 106, 17);
 
   g.ground(108, 134, 24, 'R'); put('check', 110, 24); steps([115, 21], [125, 21]);
   put('arena', 111, 24, { to: 132, waves: [['deckel', 'deckel', 'gob', 'gob'], ['keiler', 'moehre', 'banane'], ['griller', 'kuerbis', 'knobi', 'knobi']] });
 
   // Up the tower.
-  g.ground(134, 146, 24, 'R').ground(146, 178, 9, 'R'); steps([135, 21], [141, 18], [135, 15], [141, 12]); saw(139.5, 11, 0, 9, 170); put('knobi', 138, 8); put('heart', 142, 17);
+  g.ground(134, 146, 24, 'R').ground(146, 178, 9, 'R'); steps([134, 22, 5], [141, 20, 5], [134, 18, 5], [141, 16, 5], [134, 14, 5], [141, 12, 5]); saw(139.5, 12, 0, 8, 170); put('knobi', 138, 8); put('heart', 143, 19);
   steps([125, 12, 8]); put('chest', 127, 12, { weapon: 'rakete', secret: 3 }); put('scrap', 131, 11); put('scrap', 129, 11);
   // The battlements.
   put('check', 148, 9); put('deckel', 153, 9); put('kuerbis', 160, 9); put('jet', 157, 9, { at: 30 }); put('banane', 163, 9); put('moskito', 158, 3); put('jet', 167, 9, { at: 100 }); put('kokos', 171, 9); put('moskito', 170, 2); put('gob', 174, 9); put('barrel', 161, 9); put('thorn', 165, 9, { w: 1 });

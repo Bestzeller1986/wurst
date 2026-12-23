@@ -102,7 +102,7 @@ await check('iPhone: Schwierigkeit in der Kampagne und mitten im Level ändern',
   await b('Zurück').tap(); await b('Weiter').tap(); if (await page.evaluate(() => spiel.mode) !== 'play') throw new Error('Geht nicht weiter');
 });
 await check('jedes Level lässt sich von vorn bis hinten zeichnen', PC, async (page) => {
-  for (const id of ['1-1', '1-2', '1-3', '1-4', 'horde']) {
+  for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', 'horde']) {
     await page.evaluate((id) => spiel.app.start(id), id); await page.waitForFunction((id) => spiel.mode === 'play' && spiel.world.level.id === id, id, { timeout: 30000 });
     // Every trap, every enemy and every kind of shot comes into the picture, and the clock runs.
     await page.evaluate(() => { const g = spiel; const w = g.world; for (let x = 60; x < w.grid.w * 24; x += 300) { const y = w.grid.floorBelow(x, 0); g.me.x = x; g.me.y = y ?? 300; g.me.vy = 0; g.me.hp = g.me.maxHp; g.me.dead = false; for (let i = 0; i < 24; i++) { g.tick(); if (g.mode !== 'play') return; if (i % 6 === 0) g.render.draw(w, g.me); } } });

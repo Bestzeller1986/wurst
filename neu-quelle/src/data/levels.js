@@ -12,5 +12,6 @@ export const LEVEL_LIST = [
   { id: '1-2', name: 'Sumpf, Schleim und Schnitzel', world: 'Welt 1: The Green Hell', after: '1-1' },
   { id: '1-3', name: 'Blitz, Donner, Kokosnuss', world: 'Welt 1: The Green Hell', after: '1-2' },
   { id: '1-4', name: 'Unter Tage, über Kohl', world: 'Welt 1: The Green Hell', after: '1-3' },
+  { id: '1-5', name: 'Schloss Schlemmerstein', world: 'Welt 1: The Green Hell', after: '1-4' },
 ];
 export const levelOpen = (save, id) => { const l = LEVEL_LIST.find((x) => x.id === id); return !!l && (!l.after || !!save.best[l.after]); };
