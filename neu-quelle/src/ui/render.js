@@ -1,0 +1,322 @@
+// Draws a World into a small canvas and blows it up to the screen.
+import { T } from '../game/grid.js';
+import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
+import { makeBackdrop } from '../art/backdrop.js';
+import { paintChunk, crackedBlock, CHUNK } from '../art/terrain.js';
+import { prop } from '../art/props.js';
+import { heroFrame, shoulderAt, ANIMS } from '../art/heroes.js';
+import { armedSprite, ANGLES } from '../art/weapons.js';
+import { enemyFrame, bossPart, FRAMES } from '../art/enemies.js';
+import { Effects, glow } from '../art/fx.js';
+import { meleeOf } from '../game/player.js';
+import { noise } from '../art/noise.js';
+
+const TAU = Math.PI * 2;
+const flashes = new Map();
+const white = (el, color = '#ffffff') => { let m = flashes.get(el); if (!m) flashes.set(el, m = {}); return (m[color] ??= tinted(el, color)); };
+const stamp = (c, el, x, y, flip = false) => {
+  if (!flip) { c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy)); return; }
+  c.save(); c.translate(Math.round(x), 0); c.scale(-1, 1); c.drawImage(el, -el.ox, Math.round(y - el.oy)); c.restore();
+};
+
+export class Renderer {
+  constructor(screen) {
+    this.screen = screen;
+    this.sc = screen.getContext('2d', { alpha: false });
+    this.low = makeCanvas(640, 360);
+    this.c = this.low.getContext('2d', { alpha: false });
+    this.dark = makeCanvas(320, 180);
+    this.vw = 640; this.vh = 360;
+    this.cam = { x: 0, y: 0 };
+    this.fx = new Effects();
+    this.chunks = new Map();
+    this.time = 0;
+    this.gloom = 0;
+    this.shakeOn = true;
+  }
+  /** Fits the view to the window: always about the same height of world, more width on wide screens. */
+  resize() {
+    const cw = this.screen.clientWidth || 1; const ch = this.screen.clientHeight || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(cw * dpr); const h = Math.round(ch * dpr);
+    if (this.screen.width !== w || this.screen.height !== h) { this.screen.width = w; this.screen.height = h; }
+    const ratio = Math.max(0.6, cw / ch);
+    const vw = Math.round(Math.max(560, Math.min(820, 360 * ratio)) / 2) * 2; const vh = Math.round(vw / ratio / 2) * 2;
+    if (vw !== this.vw || vh !== this.vh) { this.vw = this.low.width = vw; this.vh = this.low.height = vh; this.dark.width = vw / 2; this.dark.height = vh / 2; }
+    this.scale = w / vw; this.dpr = dpr;
+  }
+
+  /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
+  *prepare(world, heroes) {
+    this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
+    this.backdrop ??= makeBackdrop();
+    yield 0.08;
+    const n = Math.ceil((world.grid.w * T) / CHUNK);
+    for (let i = 0; i < n; i++) { this.chunks.set(i, paintChunk(world.grid, i)); yield 0.08 + (i / n) * 0.7; }
+    this.block ??= crackedBlock();
+    this.water ??= makeWater();
+    for (const id of heroes) for (const [anim, count] of Object.entries(ANIMS)) for (let i = 0; i < count; i++) heroFrame(id, anim, i);
+    yield 0.85;
+    for (const f of world.foes) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(f.kind, anim, i));
+    yield 0.94;
+    for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) white(bossPart(part, mood));
+    yield 1;
+  }
+
+  events(world) { for (const e of world.events) this.fx.event(e, world); }
+  step(world, me) {
+    this.time++;
+    this.fx.step(world.grid);
+    for (const f of world.targets('hero')) if (f.pain) { const big = f.pain >= 40; this.fx.text(f.x + (Math.random() - 0.5) * 18, f.y - f.h - 4, Math.round(f.pain), big ? '#ff8a1e' : '#fff6e0', big ? 18 : 12, big ? 44 : 30); f.pain = 0; }
+    for (const s of world.shots) if (s.kind === 'rocket' && s.t % 2 === 0) this.fx.puffs('smoke', s.x - s.vx * 1.5, s.y - s.vy * 1.5, 1, 0.4, 6, 24);
+    const arena = world.arenas.find((a) => a.state === 'fight');
+    const lead = me.dead ? 0 : me.face * 46 + me.vx * 9;
+    let x = me.x + lead - this.vw / 2; let y = me.y - this.vh * 0.66;
+    if (me.ground === false && me.vy > 8) y += 40;
+    if (arena) x = (arena.from + arena.to) / 2 - this.vw / 2;
+    const b = world.boss;
+    if (b?.awake || b?.state === 'dying') { x = Math.max(b.from - 16, Math.min(b.to + 16 - this.vw, x)); if (b.to - b.from < this.vw - 32) x = (b.from + b.to) / 2 - this.vw / 2; y = b.floor - this.vh * 0.8; }
+    x = Math.max(0, Math.min(world.grid.w * T - this.vw, x)); y = Math.max(0, Math.min(world.grid.h * T - this.vh, y));
+    if (this.fresh) { this.cx = x; this.cy = y; this.fresh = false; }
+    this.cx += (x - this.cx) * 0.085; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.13 : 0.075);
+    let gloom = 0;
+    for (const [from, to, a] of world.level.zones) { const d = Math.min(me.x / T - from, to - me.x / T); gloom = Math.max(gloom, Math.max(0, Math.min(1, d / 4 + 0.5)) * a); }
+    if (me.y / T < 18) gloom = Math.min(gloom, 0.1);
+    this.gloom += (gloom - this.gloom) * 0.05;
+  }
+
+  draw(world, me) {
+    const { c, vw, vh } = this;
+    const t = this.time;
+    const s = this.shakeOn ? world.shake : 0;
+    const cam = this.cam;
+    cam.x = Math.round(this.cx + (Math.random() - 0.5) * s * 1.3); cam.y = Math.round(this.cy + (Math.random() - 0.5) * s * 1.3);
+    const seen = (x, y, m = 60) => x > cam.x - m && x < cam.x + vw + m && y > cam.y - m && y < cam.y + vh + m * 2;
+    this.backdrop.behind(c, cam, vw, vh, t);
+    for (let n = Math.floor(cam.x / CHUNK); n * CHUNK < cam.x + vw; n++) { const el = this.chunks.get(n); if (el) c.drawImage(el, n * CHUNK - cam.x, -cam.y); }
+    for (let ty = Math.max(0, Math.floor(cam.y / T)); ty <= (cam.y + vh) / T; ty++) for (let tx = Math.floor(cam.x / T); tx <= (cam.x + vw) / T; tx++) if (world.grid.at(tx, ty) === 'X') c.drawImage(this.block, tx * T - cam.x, ty * T - cam.y);
+
+    for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
+    for (const q of world.checks) if (seen(q.x, q.y)) stamp(c, prop('flag', q.on ? 1 + (Math.floor(t / 7) % 4) : 0), q.x - cam.x, q.y - cam.y + 1);
+    for (const q of world.lamps) if (seen(q.x, q.y)) { const sway = Math.round(Math.sin(t * 0.03 + q.x) * 1.5); c.fillStyle = '#2a1c1a'; for (let i = 0; i < 60; i += 4) { if (world.grid.solidPx(q.x, q.y - 12 - i)) break; c.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y - 14 - i), 1, 3); } stamp(c, prop('lamp'), q.x - cam.x + sway, q.y - cam.y); }
+    for (const q of world.movers) this.raft(c, q, cam);
+    for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop('stalak'), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
+    for (const q of world.barrels) if (!q.dead && seen(q.x, q.y)) stamp(c, q.fuse !== undefined && t % 6 < 3 ? white(prop('barrel')) : prop('barrel'), q.x - cam.x, q.y - cam.y + 1);
+    for (const q of world.pickups) if (seen(q.x, q.y)) this.pickup(c, q, cam, t);
+    for (const q of world.turrets) { stamp(c, prop('toaster', q.cool > 6 ? 1 : 0), q.x - cam.x, q.y - cam.y + 1, q.face < 0); }
+    if (world.boss && seen(world.boss.x, world.boss.y, 200)) this.boss(c, world.boss, cam, t);
+    for (const f of world.foes) if (seen(f.x, f.y)) this.foe(c, f, cam, t);
+    for (const p of world.players) if (!p.dead) this.hero(c, p, cam, t, world);
+    for (const q of world.thorns) for (let x = q.x; x < q.x + q.w - 1; x += T) if (seen(x, q.y)) stamp(c, prop('thorn', (x / T) % 3), x - cam.x, q.y - cam.y + 2);
+    if (world.boss) for (const q of world.boss.roots) this.root(c, q, world.boss.floor, cam, t);
+    for (const q of world.shots) if (seen(q.x, q.y)) this.shot(c, q, cam, t);
+    for (const a of world.arenas) if (a.state === 'fight') for (const x of [a.from, a.to]) this.gate(c, x, a.y, cam);
+    if (world.boss?.awake) for (const x of [world.boss.from, world.boss.to]) this.gate(c, x, world.boss.floor, cam);
+    this.fx.draw(c, cam, vw, vh, { corpse: (k, p, x, y) => { const el = enemyFrame(p.foe, 'walk', 0); k.save(); k.translate(Math.round(x), Math.round(y - 18)); k.rotate(p.turn); k.drawImage(p.t < 5 ? white(el) : el, -el.ox, -el.oy + 18); k.restore(); }, ghost: (k, p, x, y, a) => { const el = heroFrame(p.hero, 'run', 2, true); k.globalAlpha = 0.6 * (1 - a); stamp(k, white(el, '#ffd84a'), x, y, p.face < 0); k.globalAlpha = 1; } });
+    for (const q of world.falls) if (q.x < cam.x + vw + 40 && q.x + q.w > cam.x - 40) this.fall(c, q, cam, t, me);
+    for (const q of world.clouds) this.cloud(c, q, cam, t);
+    this.light(c, world, cam, t, me);
+    this.backdrop.front(c, cam, vw);
+    this.blit(world, cam, me);
+  }
+
+  hero(c, p, cam, t, world) {
+    const x = p.x - cam.x; const y = p.y - cam.y;
+    if (p.safe > 20 && p.hurt <= 0 && !p.slide && !p.dash && !p.oven && t % 6 < 2) return;
+    const id = p.hero.id;
+    let anim = 'idle'; let i = Math.floor(t / 9) % ANIMS.idle; let arms = false;
+    if (world.outro) { anim = 'win'; i = Math.floor(t / 7) % ANIMS.win; arms = true; } else if (p.hurt > 6) { anim = 'hurt'; i = 0; } else if (p.slide > 0) { anim = 'slide'; i = 0; } else if (p.special > 0 || p.dash > 0) { anim = 'special'; i = Math.floor(t / 4) % ANIMS.special; arms = true; } else if (p.flying) { anim = 'fly'; i = Math.floor(t / 3) % ANIMS.fly; } else if (!p.ground) { anim = p.vy < 1 ? 'jump' : 'fall'; i = 0; } else if (Math.abs(p.vx) > 0.6) { anim = 'run'; i = Math.floor(p.stride) % ANIMS.run; if (p.vx * p.face < 0) i = ANIMS.run - 1 - i; }
+    c.fillStyle = 'rgba(8,6,20,.32)';
+    const floor = world.grid.floorBelow(p.x, p.y - 2);
+    if (floor !== null && floor - p.y < 120) { const w = Math.round(p.w * (0.75 - (floor - p.y) / 260)); c.beginPath(); c.ellipse(Math.round(x), Math.round(floor - cam.y) + 1, w, 2.4, 0, 0, 7); c.fill(); }
+    const spin = id === 'sausage' && p.special > 0;
+    const flip = spin ? t % 8 < 4 : p.face < 0;
+    const el = heroFrame(id, anim, i, arms);
+    if (p.oven > 0) { c.strokeStyle = t % 6 < 3 ? '#ffb01e' : '#ff6a2e'; c.lineWidth = 3; c.beginPath(); c.ellipse(Math.round(x), Math.round(y - 29), 36, 38, 0, 0, 7); c.stroke(); c.fillStyle = 'rgba(255,140,40,.22)'; c.fill(); }
+    stamp(c, p.hurt > 9 ? white(el) : el, x, y, flip);
+    if (arms || (p.slide > 0 && !p.swing)) return;
+    const [sx, sy] = shoulderAt(id, anim, i);
+    const px = x + sx * p.face; const py = y + sy;
+    let id2 = p.guns[p.gun]; let a = p.aim;
+    if (p.swing > 0) {
+      const w = meleeOf(p); id2 = w.id; const k = 1 - p.swing / p.swingLen;
+      if (w.saw) a = p.swingAim + Math.sin(t * 1.9) * 0.06;
+      else if (w.id === 'faust') a = p.swingAim;
+      else { const e = k < 0.2 ? -1.9 - k : k < 0.6 ? -2.1 + ((k - 0.2) / 0.4) * 3.3 : 1.2 - (k - 0.6); a = p.swingAim + e * p.face; if (k > 0.2 && k < 0.7) this.swoosh(c, px, py, p, w, k); }
+      if (w.id === 'faust' && k > 0.15 && k < 0.6) { this.arm(c, id, id2, px + Math.cos(a) * 16, py + Math.sin(a) * 16, a, p.face, 0, 0); this.swoosh(c, px, py, p, w, k); return; }
+    } else if (p.reload > 0) a += Math.sin((p.reload / p.reloadLen) * Math.PI) * 0.8 * p.face;
+    const pull = p.swing > 0 ? 0 : Math.min(6, Math.round(p.kick / 2) * 2);
+    this.arm(c, id, id2, px, py, a, p.face, id2 === 'senfkanone' ? p.spin % 3 : id2 === 'saege' ? t % 2 : 0, pull);
+  }
+  arm(c, hero, weapon, x, y, a, face, spin, pull) {
+    const turn = face < 0 ? Math.PI - a : a;
+    const step = ((Math.round((turn / TAU) * ANGLES) % ANGLES) + ANGLES) % ANGLES;
+    const el = armedSprite(hero, weapon, step, spin, pull);
+    stamp(c, el, x, y, face < 0);
+  }
+  swoosh(c, x, y, p, w, k) {
+    const a0 = p.swingAim + (-1.8 + (k - 0.2) * 3) * p.face; const a1 = p.swingAim + (-1.2 + (k - 0.2) * 5) * p.face;
+    c.globalAlpha = 0.85 * (1 - k); c.strokeStyle = '#fff6d8';
+    for (const [d, lw] of [[w.range * 1.02, 7], [w.range * 0.84, 4]]) { c.lineWidth = lw; c.beginPath(); c.arc(x, y, d, a0, a1, p.face < 0); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+
+  foe(c, f, cam, t) {
+    const x = f.x - cam.x; const y = f.y - cam.y;
+    let anim = 'walk'; let i = Math.floor(f.def.fly ? t / 2 : Math.abs(f.vx) > 0.2 ? f.stride * 1.6 : f.kind === 'gob' || f.kind === 'deckel' ? 0 : (t + f.id * 9) / 11) % 8;
+    if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : 1; } else if (f.state === 'after') { anim = 'attack'; i = 2; }
+    const el = enemyFrame(f.kind, anim, i);
+    c.fillStyle = 'rgba(8,6,20,.3)';
+    if (f.ground) { c.beginPath(); c.ellipse(Math.round(x), Math.round(y) + 1, f.w * 0.62, 2.6, 0, 0, 7); c.fill(); }
+    const shiver = f.state === 'ready' || f.stun > 0 ? (t % 4 < 2 ? 1 : -1) : 0;
+    let look = el;
+    if (f.flash > 0) look = white(el); else if (f.state === 'fuse' && t % 6 < 3) look = white(el, '#ff5a3a'); else if (f.slow > 0) look = null;
+    stamp(c, look ?? el, x + shiver, y, f.face < 0);
+    if (!look) { c.globalAlpha = 0.38; stamp(c, white(el, '#ffd22e'), x + shiver, y, f.face < 0); c.globalAlpha = 1; }
+    if (f.stun > 20) for (let k = 0; k < 3; k++) { const a = t * 0.12 + k * 2.1; c.fillStyle = '#ffe27a'; c.fillRect(Math.round(x + Math.cos(a) * 13) - 1, Math.round(y - f.h - 6 + Math.sin(a) * 4), 3, 3); }
+    if (f.hp < f.maxHp && f.maxHp > 60) { const w = Math.min(60, f.w + 8); c.fillStyle = '#140b16'; c.fillRect(Math.round(x - w / 2) - 1, Math.round(y - f.h - 16), w + 2, 5); c.fillStyle = '#ff3b2e'; c.fillRect(Math.round(x - w / 2), Math.round(y - f.h - 15), Math.max(0, Math.round((w * f.hp) / f.maxHp)), 3); }
+  }
+
+  boss(c, b, cam, t) {
+    if (b.state === 'gone') return;
+    const x = b.x - cam.x; const y = b.y - cam.y;
+    const m = b.mood; const f = b.face;
+    const calm = b.state === 'sleep';
+    const bob = Math.sin(t * (calm ? 0.03 : 0.09 + m * 0.03)) * (calm ? 2 : 3);
+    const walk = b.state === 'rest' ? t * 0.16 : 0;
+    let near = [72, -40 + bob]; let away = [-76, -30 - bob]; let head = [6, -118 + bob * 0.7]; let body = [0, -52 + bob * 0.4];
+    const k = b.t;
+    if (b.state === 'slam') { const up = Math.min(1, (46 - k) / 26); near = [50 + up * 12, -40 - up * 112]; away = [-40 + up * 62, -30 - up * 118]; head[1] += up * 8; }
+    if (b.state === 'slammed' && b.last === 'slam') { near = [70, -10]; away = [38, -12]; head = [18, -98]; body = [6, -46]; }
+    if (b.state === 'toss') { near = [-20, -150 + bob]; head[0] -= 6; }
+    if (b.state === 'slammed' && b.last === 'toss') near = [92, -84];
+    if (b.state === 'leap') { head[1] += 22; body[1] += 12; near[1] += 16; away[1] += 14; }
+    if (b.state === 'flying') { near = [64, -120]; away = [-68, -118]; head[1] -= 6; }
+    if (b.state === 'roar' || b.state === 'intro' && k < 92 && k > 20) { near = [84, -96 + bob * 2]; away = [-86, -92 - bob * 2]; head[1] -= 10; head[0] += (t % 4 < 2 ? 2 : -2); }
+    if (b.state === 'gas') { head[1] += 14; body[1] += 6; near = [40, -52]; away = [-46, -46]; }
+    if (b.state === 'dying') { head[0] += (t % 4 < 2 ? 3 : -3); near[1] += 24; away[1] += 20; head[1] += 12; }
+    if (calm) { head[1] += 26; near = [46, -14]; away = [-50, -12]; body[1] += 8; }
+    const shine = b.flash > 0 || (b.state === 'dying' && t % 8 < 3);
+    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
+    c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, Math.max(30, 74 - (b.floor - b.y) * 0.2), 5, 0, 0, 7); c.fill();
+    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
+    link([-36, -80 + bob], away); part('fist', away[0], away[1]);
+    part('foot', -24, -Math.max(0, Math.sin(walk)) * 9); part('foot', 24, -Math.max(0, -Math.sin(walk)) * 9);
+    part('body', body[0], body[1]); part('head', head[0], head[1], m);
+    link([40, -80 + bob], near); part('fist', near[0], near[1]);
+    if (calm) { const z = (t * 0.02) % 3; this.fx.texts.length < 40 && t % 70 === 0 && this.fx.text(b.x + 20 * f, b.y - 130 - z, 'Z', '#d0f07a', 16, 60); }
+  }
+
+  root(c, q, floor, cam, t) {
+    const x = q.x - cam.x; const y = floor - cam.y;
+    if (q.t > 0) { c.fillStyle = t % 8 < 4 ? '#ff5a3a' : '#ffc61a'; for (let i = -1; i <= 1; i++) c.fillRect(Math.round(x + i * 9) - 2, Math.round(y - 5 - (t % 8 < 4 ? 2 : 0)), 4, 5); return; }
+    const k = q.t > -3 ? 0 : q.t > -6 || q.t < -34 ? 1 : 2;
+    stamp(c, prop('root', q.t < -37 ? 0 : k), x, y + 2);
+  }
+  gate(c, x, y, cam) {
+    const px = Math.round(x - cam.x);
+    for (let i = 0; i < 9; i++) { const py = Math.round(y - cam.y - i * 22); stamp(c, prop('thorn', i % 3), px - 12, py); stamp(c, prop('thorn', (i + 1) % 3), px + 12, py - 8, true); }
+  }
+  raft(c, q, cam) {
+    const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
+    if (!this.rafts) this.rafts = {};
+    const el = (this.rafts[q.w] ??= bake(q.w + 8, 30, 4, 4, (k) => {
+      k.fillStyle = '#6a4326'; k.fillRect(0, 0, q.w, 11);
+      for (let i = 0; i < q.w; i += 12) { k.fillStyle = '#a87444'; k.fillRect(i, 0, 11, 9); k.fillStyle = '#c98f56'; k.fillRect(i, 0, 11, 3); }
+      for (const p of [8, q.w - 12]) { k.fillStyle = '#e8d8a0'; k.fillRect(p, -1, 4, 13); k.fillStyle = '#5a8a3a'; k.fillRect(p, 12, 3, 9); }
+    }));
+    stamp(c, el, x, y);
+    // Thrusters made from leaf blowers, naturally.
+    for (const p of [14, q.w - 14]) { const h = 4 + ((this.time + p) % 5); c.fillStyle = '#bff4ff'; c.fillRect(x + p - 2, y + 13, 4, h); c.fillStyle = '#5ab8e8'; c.fillRect(x + p - 1, y + 13 + h, 2, 3); }
+  }
+  pickup(c, q, cam, t) {
+    const x = q.x - cam.x; let y = q.y - cam.y;
+    if (q.kind === 'chest') { stamp(c, prop('chest', q.open ? 1 : 0), x, y + 1); return; }
+    if (q.fixed) y += Math.sin(t * 0.07 + q.x) * 3;
+    stamp(c, q.kind === 'heart' ? prop('heart') : prop('scrap', Math.floor(t / 6 + q.id) % 4), x, y - (q.fixed ? 0 : 5));
+  }
+  shot(c, s, cam, t) {
+    const x = s.x - cam.x; const y = s.y - cam.y;
+    const turn = Math.atan2(s.vy, s.vx);
+    const sprite = (name, a = turn, flip = false) => { const el = prop(name); c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(a); if (flip) c.scale(1, -1); c.drawImage(el, -el.ox, -el.oy); c.restore(); };
+    const back = Math.abs(turn) > Math.PI / 2;
+    if (s.kind === 'bullet') { for (const [w, col, l] of [[4, s.side === 'hero' ? '#ff9a1e' : '#ff3b2e', 1.5], [2, '#fff8d0', 1.1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * l, y - s.vy * l); c.stroke(); } }
+    else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
+    else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
+    else if (s.kind === 'acid') { dot(c, '#1f3a10', x, y, s.r + 1.6); dot(c, '#9aea2e', x, y, s.r); dot(c, '#f0ffb0', x - 1.5, y - 1.5, 1.7); }
+    else if (s.kind === 'wave') { for (let i = 0; i < 4; i++) { const h = [12, 22, 17, 8][i] + (t % 4); const dx = -Math.sign(s.vx) * i * 7; c.fillStyle = '#140b16'; c.beginPath(); c.moveTo(x + dx - 7, y + 4); c.lineTo(x + dx + Math.sign(s.vx) * 5, y - h - 2); c.lineTo(x + dx + 7, y + 4); c.fill(); c.fillStyle = i % 2 ? '#9a6238' : '#c98f56'; c.beginPath(); c.moveTo(x + dx - 5, y + 3); c.lineTo(x + dx + Math.sign(s.vx) * 4, y - h + 1); c.lineTo(x + dx + 5, y + 3); c.fill(); } if (t % 3 === 0) this.fx.puffs('dust', s.x, s.y, 1, 1, 7, 18); }
+    else if (s.kind === 'duck') sprite('duck', turn, back);
+    else if (s.kind === 'rocket' || s.kind === 'needle') { if (s.kind === 'rocket') { c.fillStyle = t % 4 < 2 ? '#ffe27a' : '#ff8a1e'; dot(c, c.fillStyle, x - Math.cos(turn) * 15, y - Math.sin(turn) * 15, 4 + (t % 3)); } sprite(s.kind); }
+    else if (s.kind === 'potato' || s.kind === 'toast' || s.kind === 'floret' || s.kind === 'steak') sprite(s.kind, t * 0.2);
+  }
+  fall(c, q, cam, t, me) {
+    const inside = me.x > q.x - 14 && me.x < q.x + q.w + 14 && me.y > q.y + 30;
+    this.veil = (this.veil ?? 0.96) + ((inside ? 0.34 : 0.96) - (this.veil ?? 0.96)) * 0.12;
+    const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
+    c.save(); c.beginPath(); c.rect(x - 5, y, q.w + 10, q.h); c.clip(); c.globalAlpha = this.veil;
+    const off = Math.round((t * 5) % 256);
+    for (let k = -256 + off; k < q.h; k += 256) c.drawImage(this.water, 0, 0, q.w + 10, 256, x - 5, y + k, q.w + 10, 256);
+    c.restore();
+    c.fillStyle = '#ffffff'; c.globalAlpha = 0.9; for (let i = 0; i < q.w; i += 7) { const h = 3 + ((i * 7 + t) % 11); c.fillRect(x + i, y + q.h - h + 1, 5, h); } c.fillRect(x - 4, y, q.w + 8, 3); c.globalAlpha = 1;
+    if (t % 3 === 0) this.fx.puffs('smoke', q.x + Math.random() * q.w, q.y + q.h - 4, 1, 1.2, 9, 30, { look: 'smoke' });
+  }
+  cloud(c, q, cam, t) {
+    const fade = Math.min(1, q.life / 40); const n = Math.round(q.w / 16);
+    c.globalAlpha = 0.5 * fade;
+    for (let i = 0; i < n; i++) { const x = q.x - q.w / 2 + (i + 0.5) * (q.w / n) + Math.sin(t * 0.03 + i) * 6; if (x < cam.x - 30 || x > cam.x + this.vw + 30) continue; const y = q.y - 8 - noise(i * 0.9, t * 0.02, 2) * (q.h - 12); dot(c, i % 3 ? '#a4d048' : '#d0f07a', x - cam.x, y - cam.y, 15); }
+    c.globalAlpha = 1;
+  }
+
+  light(c, world, cam, t, me) {
+    const { vw, vh } = this;
+    const lights = [];
+    for (const l of this.fx.lights) lights.push([l.x, l.y, l.r * (1 - (l.t / l.life) * 0.5), l.color, 1 - l.t / l.life]);
+    for (const q of world.lamps) lights.push([q.x, q.y + 6, 132 + Math.sin(t * 0.2 + q.x) * 5, '255,196,96', 0.62]);
+    for (const p of world.players) if (!p.dead) lights.push([p.x + p.face * 26, p.y - 28, 150, '255,236,200', 0]);
+    for (const s of world.shots) if (s.kind === 'flame' || s.kind === 'rocket') lights.push([s.x, s.y, 64, '255,150,50', 0.24]); else if (s.kind === 'acid') lights.push([s.x, s.y, 40, '160,255,60', 0.4]); else if (s.kind === 'bullet' && s.id % 2) lights.push([s.x, s.y, 34, '255,200,90', 0.3]);
+    for (const q of world.checks) if (q.on) lights.push([q.x, q.y - 50, 110, '255,220,120', 0.3]);
+    for (const q of world.pickups) if (q.kind !== 'scrap' && !q.open) lights.push([q.x, q.y - 14, 60, q.kind === 'heart' ? '255,90,110' : '255,214,110', 0.4 + Math.sin(t * 0.06) * 0.12]);
+    if (this.gloom > 0.02) {
+      const d = this.dark.getContext('2d');
+      d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, vw / 2, vh / 2); d.fillStyle = `rgba(7,5,26,${this.gloom})`; d.fillRect(0, 0, vw / 2, vh / 2);
+      d.globalCompositeOperation = 'destination-out';
+      for (const [x, y, r] of lights) { const px = (x - cam.x) / 2; const py = (y - cam.y) / 2; const w = r * 1.25; if (px > -w && px < vw / 2 + w && py > -w && py < vh / 2 + w) { const g = glow('0,0,0', 64); d.drawImage(g, px - w / 2, py - w / 2, w, w); d.drawImage(g, px - w / 2, py - w / 2, w, w); } }
+      c.imageSmoothingEnabled = true; c.drawImage(this.dark, 0, 0, vw, vh); c.imageSmoothingEnabled = false;
+    }
+    c.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, col, a] of lights) { if (a <= 0 || x < cam.x - r || x > cam.x + vw + r || y < cam.y - r || y > cam.y + vh + r) continue; c.globalAlpha = a * (0.42 + this.gloom * 0.4); c.drawImage(glow(col, 64), x - cam.x - r, y - cam.y - r, r * 2, r * 2); }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    // Slow motion turns the world cold.
+    if (world.slowmo > 0) { c.globalCompositeOperation = 'color'; c.globalAlpha = Math.min(0.6, world.slowmo / 40); c.fillStyle = '#4a6aff'; c.fillRect(0, 0, vw, vh); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    if (!me.dead && me.hp < me.maxHp * 0.3) this.edge(c, `rgba(200,20,30,${0.3 + Math.sin(t * 0.12) * 0.14})`);
+    if (me.hurt > 8) { c.fillStyle = 'rgba(255,50,40,.18)'; c.fillRect(0, 0, vw, vh); }
+  }
+  edge(c, color) { const g = c.createRadialGradient(this.vw / 2, this.vh / 2, this.vh * 0.42, this.vw / 2, this.vh / 2, this.vw * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, color); c.fillStyle = g; c.fillRect(0, 0, this.vw, this.vh); }
+
+  blit(world, cam, me) {
+    const s = this.sc; const k = this.scale;
+    s.imageSmoothingEnabled = false;
+    s.drawImage(this.low, 0, 0, this.screen.width, this.screen.height);
+    s.textAlign = 'center'; s.lineJoin = 'round';
+    for (const q of this.fx.texts) {
+      const pop = q.t < 5 ? 0.6 + q.t * 0.12 : 1;
+      s.globalAlpha = Math.min(1, (q.life - q.t) / 10);
+      s.font = `${Math.round(q.size * k * pop)}px "Bowlby One", sans-serif`;
+      const x = (q.x - cam.x) * k; const y = (q.y - cam.y) * k;
+      s.lineWidth = 3.4 * k; s.strokeStyle = '#160d1a'; s.strokeText(q.s, x, y); s.fillStyle = q.color; s.fillText(q.s, x, y);
+    }
+    s.globalAlpha = 1;
+    // The sausage's tank, right where the eyes are.
+    if (me.hero.id === 'sausage' && !me.dead && me.fuel < 598) {
+      const x = (me.x - cam.x) * k; const y = (me.y - cam.y - 72) * k; const w = 38 * k;
+      s.fillStyle = '#160d1a'; s.fillRect(x - w / 2 - 1.5 * k, y - 1.5 * k, w + 3 * k, 7 * k); s.fillStyle = me.fuel < 150 ? '#ff3b2e' : '#ffc61a'; s.fillRect(x - w / 2, y, (w * me.fuel) / 600, 4 * k);
+    }
+  }
+}
+
+function makeWater() {
+  const el = makeCanvas(260, 256); const c = el.getContext('2d');
+  c.fillStyle = '#5ab4c8'; c.fillRect(0, 0, 260, 256);
+  for (let x = 0; x < 260; x += 2) for (let k = 0; k < 5; k++) { const n = noise(x * 0.31, k * 3, 4); c.fillStyle = ['#3f94b0', '#7fd0d8', '#b4ece8', '#f0fffa'][Math.floor(n * 4)]; if (x < 8 && (k + x) % 3) continue; const y = Math.floor(noise(x * 0.7, k, 9) * 256); const h = 20 + Math.floor(noise(x, k, 3) * 90); c.fillRect(x, y, 2, h); if (y + h > 256) c.fillRect(x, 0, 2, y + h - 256); }
+  return el;
+}

@@ -1,0 +1,315 @@
+// One running level: everything that lives, moves and explodes. Knows nothing about drawing or the browser,
+// so the same code can later run on the host of a multiplayer room.
+import { T, move } from './grid.js';
+import { LEVELS } from '../data/w1l1.js';
+import { FOES } from '../data/foes.js';
+import { updateShots, explode } from './shots.js';
+import { newPlayer, updatePlayer, respawn } from './player.js';
+import { newFoe, updateFoe } from './foes.js';
+import { newBoss, updateBoss } from './boss.js';
+
+export const GRAVITY = 0.62;
+
+export class World {
+  constructor(levelId, seed = 7) {
+    this.level = LEVELS[levelId]();
+    this.grid = this.level.grid;
+    this.seed = seed;
+    this.tick = 0;
+    this.nextId = 1;
+    this.players = [];
+    this.foes = [];
+    this.shots = [];
+    this.pickups = [];
+    this.barrels = [];
+    this.movers = [];
+    this.thorns = [];
+    this.stalaks = [];
+    this.checks = [];
+    this.lamps = [];
+    this.falls = [];
+    this.signs = [];
+    this.turrets = [];
+    this.clouds = [];
+    this.arenas = [];
+    this.boss = null;
+    this.events = [];
+    this.wallHp = new Map();
+    this.shake = 0;
+    this.freeze = 0;
+    this.slowmo = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.comboTime = 0;
+    this.bestCombo = 0;
+    this.kills = 0;
+    this.deaths = 0;
+    this.secrets = new Set();
+    this.found = new Set();
+    this.scrap = 0;
+    this.xp = 0;
+    this.bossDown = false;
+    this.checkpoint = { x: this.level.start.x * T, y: this.level.start.y * T };
+    this.done = false;
+    this.outro = 0;
+    for (const t of this.level.things) this.place(t);
+  }
+
+  /** The same seed always gives the same sequence. */
+  random() {
+    this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+  emit(type, x, y, more) { this.events.push({ type, x, y, ...more }); }
+  shakeBy(n) { this.shake = Math.min(16, Math.max(this.shake, n)); }
+
+  place(t) {
+    const x = (t.x + 0.5) * T;
+    const y = t.y * T;
+    const id = this.nextId++;
+    if (FOES[t.kind]) this.foes.push(newFoe(id, t.kind, x, y));
+    else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T);
+    else if (t.kind === 'mover') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, dy: t.dy * T, time: t.time, vx: 0, vy: 0 });
+    else if (t.kind === 'thorn') this.thorns.push({ x: t.x * T, y, w: t.w * T });
+    else if (t.kind === 'stalak') this.stalaks.push({ id, x, y, vy: 0, state: 'hang', t: 0 });
+    else if (t.kind === 'check') this.checks.push({ x, y, on: false });
+    else if (t.kind === 'barrel') this.barrels.push({ id, x, y, dead: false });
+    else if (t.kind === 'lamp') this.lamps.push({ x, y });
+    else if (t.kind === 'fall') this.falls.push({ x: t.x * T, y, w: t.w * T, h: (t.to - t.y) * T });
+    else if (t.kind === 'sign') this.signs.push({ x, y, text: t.text });
+    else if (t.kind === 'arena') this.arenas.push({ from: t.x * T, to: t.to * T, y, waves: t.waves, wave: -1, state: 'wait' });
+    else this.pickups.push({ id, kind: t.kind, x, y: t.kind === 'chest' ? y : y - 6, vx: 0, vy: 0, weapon: t.weapon, secret: t.secret, w: 16, h: 14, fixed: true, open: false });
+  }
+
+  addPlayer(hero, loadout, slot = 0) {
+    const p = newPlayer(this, hero, loadout, slot);
+    this.players.push(p);
+    return p;
+  }
+
+  targets(side) {
+    const foes = side === 'foe' ? [] : this.foes.filter((f) => !f.dead && f.active);
+    if (side !== 'foe' && this.boss?.awake && !this.boss.dead) foes.push(this.boss);
+    if (side === 'hero') return foes;
+    return foes.concat(this.players.filter((p) => !p.dead));
+  }
+  nearestPlayer(x, y) {
+    let best = null;
+    let least = Infinity;
+    for (const p of this.players) { const d = Math.hypot(p.x - x, p.y - y); if (!p.dead && d < least) { least = d; best = p; } }
+    return best;
+  }
+
+  /** opt: {x: where it came from, push, up, by, shot, blast, pierce, slow, burn, stun}. Returns 'blocked' if a shield stopped it. */
+  damage(f, dmg, opt = {}) {
+    if (f.dead) return null;
+    const dir = Math.sign(f.x - (opt.x ?? f.x)) || 1;
+    if (f.isHero) {
+      if (f.safe > 0 || f.oven > 0 || this.done || this.outro) return null;
+      f.hp -= Math.max(1, Math.round(dmg * (f.hero.armor ?? 1)));
+      f.safe = 55; f.hurt = 14;
+      f.vx = (dir * (opt.push ?? 3)) / Math.sqrt(f.hero.weight); f.vy = Math.min(f.vy, -(opt.up ?? 3));
+      this.shakeBy(5);
+      this.emit('ouch', f.x, f.y - f.h / 2, { hero: f.hero.id, dmg });
+      if (f.hp <= 0) { f.hp = 0; f.dead = true; f.wait = 100; this.deaths++; this.combo = 0; this.score = Math.max(0, this.score - 500); this.emit('death', f.x, f.y - f.h / 2, { hero: f.hero.id }); }
+      return null;
+    }
+    if (f.kind === 'deckel' && !opt.pierce && !opt.blast && !opt.burn && f.stun <= 0 && f.state !== 'after' && dir === -f.face) {
+      f.vx += dir * 0.6;
+      // The lid holds for a while. Then the arm gets tired.
+      f.guard = (f.guard ?? 0) + Math.max(10, dmg);
+      if (f.guard > 110) { f.guard = 0; f.stun = 85; f.state = 'after'; f.t = 40; this.emit('clang', f.x, f.y - 30); this.emit('warn', f.x, f.y - 58, { text: 'Deckel runter!' }); }
+      return 'blocked';
+    }
+    if (f.invulnerable) return 'blocked';
+    f.hp -= dmg;
+    f.flash = 5;
+    f.seen = true;
+    if (opt.slow) f.slow = Math.max(f.slow ?? 0, opt.slow);
+    if (opt.burn) f.burn = Math.max(f.burn ?? 0, opt.burn);
+    if (opt.stun) f.stun = Math.max(f.stun ?? 0, opt.stun);
+    if (!f.isBoss && !f.rooted) {
+      const k = f.heavy ? 0.12 : 1;
+      f.vx += dir * (opt.push ?? 1) * k;
+      if (opt.up && !f.heavy) f.vy -= opt.up;
+    }
+    f.pain = (f.pain ?? 0) + dmg;
+    if (f.hp <= 0) this.defeat(f, opt);
+    return null;
+  }
+
+  defeat(f, opt = {}) {
+    f.dead = true;
+    if (f.isBoss) return;
+    this.kills++;
+    this.combo++;
+    this.comboTime = 200;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.score += Math.round(f.def.score * (1 + Math.min(20, this.combo - 1) * 0.1));
+    this.xp += f.def.xp;
+    this.freeze = Math.max(this.freeze, f.elite ? 9 : 3);
+    this.shakeBy(f.elite ? 10 : 3);
+    this.emit('kill', f.x, f.y - f.h / 2, { kind: f.kind, dir: Math.sign(f.x - (opt.x ?? f.x)) || 1, blast: !!opt.blast });
+    for (let i = 0; i < f.def.scrap; i++) this.drop('scrap', f.x, f.y - f.h / 2);
+    if (this.random() < (f.elite ? 1 : 0.09)) this.drop('heart', f.x, f.y - f.h / 2);
+    if (f.kind === 'zwiebel' && !opt.fuse) explode(this, f.x, f.y - 14, 62, f.def.dmg, 'both');
+  }
+  drop(kind, x, y) {
+    this.pickups.push({ id: this.nextId++, kind, x, y, vx: (this.random() - 0.5) * 5, vy: -3 - this.random() * 4, w: 12, h: 12, t: 0 });
+  }
+
+  hitWall(tx, ty, dmg) {
+    const key = ty * this.grid.w + tx;
+    const hp = (this.wallHp.get(key) ?? 60) - dmg;
+    this.wallHp.set(key, hp);
+    this.emit('chip', (tx + 0.5) * T, (ty + 0.5) * T);
+    if (hp <= 0) this.breakWall(tx, ty);
+  }
+  breakWall(tx, ty) {
+    if (this.grid.at(tx, ty) !== 'X') return;
+    this.grid.cells[ty][tx] = 'c';
+    this.emit('crumble', (tx + 0.5) * T, (ty + 0.5) * T, { tx, ty });
+    for (const [x, y] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) this.breakWall(x, y);
+  }
+
+  step(inputs) {
+    this.events = [];
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - 0.6);
+    if (this.freeze > 0) { this.freeze--; return; }
+    this.tick++;
+    if (this.slowmo > 0) this.slowmo--;
+    if (this.comboTime > 0 && --this.comboTime === 0) this.combo = 0;
+    const foesRun = !(this.slowmo > 0) || this.tick % 3 === 0;
+
+    for (const m of this.movers) {
+      const s = (1 - Math.cos((this.tick / m.time) * Math.PI)) / 2;
+      const x = m.x0 + m.dx * s; const y = m.y0 + m.dy * s;
+      m.vx = x - m.x; m.vy = y - m.y; m.x = x; m.y = y;
+    }
+    this.players.forEach((p, i) => {
+      if (p.dead) { if (--p.wait <= 0) respawn(this, p); return; }
+      updatePlayer(this, p, inputs[i] ?? {});
+      if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; this.emit('poof', p.x, p.y - 20); } }
+    });
+    if (foesRun) {
+      for (const f of this.foes) if (!f.dead) updateFoe(this, f);
+      if (this.boss) updateBoss(this, this.boss);
+      this.updateTraps();
+      this.updateClouds();
+    }
+    for (const t of this.turrets) this.updateTurret(t);
+    this.turrets = this.turrets.filter((t) => t.life > 0);
+    updateShots(this);
+    this.updateBarrels();
+    this.updatePickups();
+    this.updateArenas();
+    this.foes = this.foes.filter((f) => !f.dead);
+
+    for (const c of this.checks) {
+      if (c.on) continue;
+      if (this.players.some((p) => !p.dead && Math.abs(p.x - c.x) < 26 && Math.abs(p.y - c.y) < 60)) {
+        c.on = true;
+        this.checkpoint = { x: c.x, y: c.y };
+        for (const p of this.players) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5);
+        this.emit('check', c.x, c.y);
+      }
+    }
+    if (this.outro && --this.outro === 1) { this.done = true; this.emit('done', 0, 0); }
+  }
+
+  updateTraps() {
+    for (const s of this.stalaks) {
+      if (s.state === 'hang' && this.players.some((p) => !p.dead && Math.abs(p.x - s.x) < 42 && p.y > s.y && p.y - s.y < 260)) { s.state = 'shake'; s.t = 26; this.emit('creak', s.x, s.y); }
+      else if (s.state === 'shake' && --s.t <= 0) s.state = 'fall';
+      else if (s.state === 'fall') {
+        s.vy += GRAVITY; s.y += s.vy;
+        for (const f of this.targets(null)) if (Math.abs(f.x - s.x) < f.w / 2 + 9 && s.y + 40 > f.y - f.h && s.y < f.y) this.damage(f, f.isHero ? 22 : 90, { x: s.x - 1, push: 2 });
+        if (this.grid.solidPx(s.x, s.y + 40)) { s.state = 'gone'; this.emit('crumble', s.x, s.y + 24); this.shakeBy(5); }
+      }
+    }
+    for (const t of this.thorns) for (const f of this.targets(null)) {
+      if (f.isHero && f.x + f.w / 2 > t.x + 4 && f.x - f.w / 2 < t.x + t.w - 4 && f.y > t.y - 13 && f.y < t.y + 6 && f.safe <= 0) { this.damage(f, 14, { x: f.x - f.face, push: 2, up: 9 }); f.vy = -9; }
+    }
+  }
+  updateClouds() {
+    for (const c of this.clouds) {
+      c.life--;
+      if (this.tick % 20) continue;
+      for (const p of this.targets('foe')) if (Math.abs(p.x - c.x) < c.w / 2 + 8 && p.y > c.y - c.h && p.y - p.h < c.y) this.damage(p, c.dmg, { push: 0, up: 0 });
+    }
+    this.clouds = this.clouds.filter((c) => c.life > 0);
+  }
+  updateBarrels() {
+    for (const b of this.barrels) if (!b.dead && b.fuse !== undefined && --b.fuse <= 0) { b.dead = true; explode(this, b.x, b.y - 14, 88, 90, 'both'); }
+  }
+  updateTurret(t) {
+    t.life--;
+    t.vy = Math.min(12, t.vy + GRAVITY); t.vx *= 0.8;
+    move(this.grid, t, this.movers);
+    if (t.cool > 0) t.cool--;
+    let best = null; let least = 330;
+    for (const f of this.targets('hero')) { const d = Math.hypot(f.x - t.x, f.y - t.y); if (d < least && this.grid.clear(t.x, t.y - 20, f.x, f.y - f.h / 2)) { least = d; best = f; } }
+    if (!best) return;
+    t.face = Math.sign(best.x - t.x) || 1;
+    if (t.cool > 0) return;
+    t.cool = 11;
+    const a = Math.atan2(best.y - best.h / 2 - (t.y - 20), best.x - t.x) + (this.random() - 0.5) * 0.1;
+    this.shots.push({ id: this.nextId++, side: 'hero', by: t.by, kind: 'toast', x: t.x + t.face * 10, y: t.y - 20, vx: Math.cos(a) * 10, vy: Math.sin(a) * 10, dmg: 12, life: 45, r: 5, g: 0, t: 0, push: 2 });
+    this.emit('toast', t.x, t.y - 22);
+    if (t.life === 0) this.emit('poof', t.x, t.y - 12);
+  }
+  updatePickups() {
+    for (const q of this.pickups) {
+      if (!q.fixed) {
+        q.t++;
+        const p = q.t > 24 ? this.nearestPlayer(q.x, q.y) : null;
+        const d = p ? Math.hypot(p.x - q.x, p.y - 24 - q.y) : 999;
+        if (d < 95 && (q.kind === 'scrap' || p.hp < p.maxHp)) { q.x += ((p.x - q.x) / d) * 7; q.y += ((p.y - 24 - q.y) / d) * 7; } else { q.vy = Math.min(10, q.vy + 0.45); q.vx *= q.ground ? 0.8 : 0.98; move(this.grid, q, this.movers); }
+        if (q.y > this.grid.h * T + 60) q.gone = true;
+      }
+      for (const p of this.players) {
+        if (p.dead || q.gone || q.open) continue;
+        const reach = q.kind === 'chest' ? 26 : 20;
+        if (Math.abs(p.x - q.x) > reach + 4 || q.y < p.y - p.h - 12 || q.y > p.y + 12) continue;
+        if (q.kind === 'scrap') { this.scrap += q.fixed ? 5 : 1; this.score += 10; this.emit('scrap', q.x, q.y); q.gone = true; }
+        else if (q.kind === 'heart') { if (p.hp >= p.maxHp) continue; p.hp = Math.min(p.maxHp, p.hp + 35); this.emit('heal', q.x, q.y); q.gone = true; }
+        else if (q.kind === 'chest') {
+          q.open = true;
+          this.found.add(q.weapon);
+          for (const who of this.players) if (!who.guns.includes(q.weapon)) { who.guns.push(q.weapon); who.gun = who.guns.length - 1; who.reload = 0; }
+          if (q.secret) { this.secrets.add(q.secret); this.score += 1500; this.xp += 60; }
+          for (let i = 0; i < 8; i++) this.drop('scrap', q.x, q.y - 16);
+          this.emit('chest', q.x, q.y, { weapon: q.weapon, secret: !!q.secret });
+        }
+      }
+    }
+    this.pickups = this.pickups.filter((q) => !q.gone);
+  }
+
+  updateArenas() {
+    for (const a of this.arenas) {
+      if (a.state === 'done') continue;
+      if (a.state === 'wait') {
+        const inside = this.players.filter((p) => !p.dead);
+        if (inside.length && inside.every((p) => p.x > a.from + 40 && p.x < a.to - 30 && p.y <= a.y + 4)) { a.state = 'fight'; a.wave = 0; a.t = 50; this.emit('gate', a.from, a.y); }
+        continue;
+      }
+      if (this.players.every((p) => p.dead)) { a.state = 'wait'; for (const f of this.foes) if (f.arena === a) f.dead = true; continue; }
+      // Nobody leaves while the waves last.
+      for (const f of [...this.players, ...this.foes.filter((q) => q.arena === a)]) f.x = Math.max(a.from + f.w / 2 + 6, Math.min(a.to - f.w / 2 - 6, f.x));
+      if (this.foes.some((f) => f.arena === a && !f.dead)) continue;
+      if (a.t > 0) {
+        if (--a.t > 0) continue;
+        if (a.wave >= a.waves.length) { a.state = 'done'; this.emit('gate', a.to, a.y); this.drop('heart', (a.from + a.to) / 2, a.y - 60); this.score += 1000; continue; }
+        a.waves[a.wave].forEach((kind, i) => {
+          const x = i % 2 ? a.to - 40 - i * 14 : a.from + 40 + i * 14;
+          const f = newFoe(this.nextId++, kind, x, FOES[kind].fly ? a.y - 130 : a.y);
+          f.arena = a; f.active = f.seen = true; f.stun = 30;
+          this.foes.push(f);
+          this.emit('poof', x, f.y - 20);
+        });
+        a.wave++;
+      } else a.t = 55;
+    }
+  }
+}

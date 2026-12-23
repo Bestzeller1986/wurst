@@ -1,0 +1,18 @@
+export const FEATS = [
+  { id: 'first', name: 'Erster Biss', text: 'Besiege deinen ersten Gegner', stat: 'kills', goal: 1 },
+  { id: 'k100', name: 'Gemüse schnippeln', text: 'Besiege 100 Gegner', stat: 'kills', goal: 100 },
+  { id: 'k500', name: 'Eintopf', text: 'Besiege 500 Gegner', stat: 'kills', goal: 500 },
+  { id: 'boss', name: 'Iss dein Gemüse', text: 'Besiege den Brokkolossus', stat: 'bosses', goal: 1 },
+  { id: 'boss5', name: 'Fünf am Tag', text: 'Besiege den Brokkolossus fünfmal', stat: 'bosses', goal: 5 },
+  { id: 'clean', name: 'Haltbar bis übermorgen', text: 'Schaffe ein Level, ohne zu sterben', stat: 'deathless', goal: 1 },
+  { id: 'fast', name: 'Schnellimbiss', text: 'Schaffe ein Level in unter 5 Minuten', stat: 'fastWin', goal: 1 },
+  { id: 'nose', name: 'Trüffelschwein', text: 'Finde 3 Verstecke', stat: 'secrets', goal: 3 },
+  { id: 'c10', name: 'Zehn auf einen Streich', text: 'Schaffe eine 10er-Kombo', stat: 'combo', goal: 10 },
+  { id: 'c25', name: 'Buffet eröffnet', text: 'Schaffe eine 25er-Kombo', stat: 'combo', goal: 25 },
+  { id: 'dead', name: 'Abgelaufen', text: 'Stirb 10-mal. Übung macht den Meister.', stat: 'deaths', goal: 10 },
+  { id: 'rich', name: 'Schrottplatzbesitzer', text: 'Sammle insgesamt 500 Schrott', stat: 'scrapTotal', goal: 500 },
+  { id: 'smith', name: 'Pimp my Wumme', text: 'Kaufe 5 Verbesserungen', stat: 'upgrades', goal: 5 },
+  { id: 'crew', name: 'Grillparty', text: 'Schalte alle neun Figuren frei', stat: 'heroes', goal: 9 },
+  { id: 'all', name: 'Jeder darf mal', text: 'Schaffe ein Level mit 5 verschiedenen Figuren', stat: 'heroWins', goal: 5 },
+  { id: 'score', name: 'Punktegrill', text: 'Hole 40.000 Punkte in einem Level', stat: 'score', goal: 40000 },
+];

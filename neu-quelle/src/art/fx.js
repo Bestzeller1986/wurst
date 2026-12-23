@@ -1,0 +1,185 @@
+// Smoke, fire, sparks, scraps and numbers.
+import { bake, dot, light } from './bake.js';
+
+const FIRE = ['#ffffff', '#fff2a0', '#ffc61a', '#ff8a1e', '#e0481c', '#8a2a24', '#4a2c38', '#33283a'];
+const LOOK = {
+  fire: FIRE,
+  veg: ['#ffffff', '#f0ffb0', '#b8e84a', '#6cb934', '#3f8c31', '#2a5a2e', '#263a2c', '#1f2a28'],
+  shadow: ['#ffffff', '#e8c0ff', '#b070ff', '#7a3ae0', '#4a2496', '#2e1a5c', '#221640', '#1a1230'],
+  quack: ['#ffffff', '#fff8b0', '#ffe02e', '#ffb01e', '#ff7a3a', '#c4583a', '#6a4a48', '#443a44'],
+  smoke: ['#d8d4e0', '#b8b2c8', '#9690aa', '#767090', '#5a5474', '#46415e', '#383450', '#2e2a42'],
+  dust: ['#f0dcb0', '#dcc090', '#c0a074', '#a08460', '#806850', '#685444', '#54443a', '#443832'],
+  spore: ['#f0ffb0', '#d0f07a', '#b0d85a', '#90b848', '#74983c', '#5c7a34', '#4a622e', '#3c4e2a'],
+};
+const puffs = new Map();
+function puff(look, shade, size) {
+  const key = `${look}${shade}|${size}`;
+  if (!puffs.has(key)) puffs.set(key, bake(size * 2 + 6, size * 2 + 6, size + 3, size + 3, (c) => {
+    const col = LOOK[look][shade];
+    for (const [x, y, r] of [[0, 0, 0.78], [-0.4, 0.2, 0.5], [0.42, 0.12, 0.5], [0.05, -0.42, 0.52]]) dot(c, col, x * size, y * size, r * size);
+    if (shade < 7) for (const [x, y, r] of [[-0.2, -0.3, 0.42], [0.2, -0.45, 0.26]]) dot(c, light(col, 0.35), x * size, y * size, r * size);
+  }, { outline: shade > 3 ? LOOK[look][7] : null, shade: 0 }));
+  return puffs.get(key);
+}
+const glows = new Map();
+export function glow(color, r) {
+  const key = `${color}|${r}`;
+  if (!glows.has(key)) {
+    const el = document.createElement('canvas'); el.width = el.height = r * 2;
+    const c = el.getContext('2d'); const g = c.createRadialGradient(r, r, 0, r, r, r);
+    g.addColorStop(0, `rgba(${color},.85)`); g.addColorStop(0.35, `rgba(${color},.32)`); g.addColorStop(1, `rgba(${color},0)`);
+    c.fillStyle = g; c.fillRect(0, 0, r * 2, r * 2); glows.set(key, el);
+  }
+  return glows.get(key);
+}
+const COLORS = { gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
+const r = (a, b) => a + Math.random() * (b - a);
+
+export class Effects {
+  constructor(limit = 520) { this.list = []; this.lights = []; this.texts = []; this.lines = []; this.limit = limit; }
+  add(p) { if (this.list.length < this.limit) this.list.push({ t: 0, life: 30, vx: 0, vy: 0, g: 0, drag: 0.94, ...p }); }
+  light(x, y, radius, color, life) { this.lights.push({ x, y, r: radius, color, life, t: 0 }); }
+  puffs(look, x, y, n, speed, size, life, more = {}) { for (let i = 0; i < n; i++) { const a = r(0, 6.28); const v = r(0.2, 1) * speed; this.add({ kind: 'puff', look, x: x + Math.cos(a) * size * 0.4, y: y + Math.sin(a) * size * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.3, size: size * r(0.6, 1.1), life: life * r(0.6, 1.2), g: -0.02, ...more }); } }
+  sparks(x, y, n, speed, colors, more = {}) { for (let i = 0; i < n; i++) { const a = more.a === undefined ? r(0, 6.28) : more.a + r(-0.7, 0.7); const v = r(0.3, 1) * speed; this.add({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: colors[i % colors.length], life: r(8, 22), g: 0.12, drag: 0.95, len: 1.6, ...more, a: undefined }); } }
+  bits(x, y, n, speed, colors, more = {}) { for (let i = 0; i < n; i++) this.add({ kind: 'bit', x, y, vx: r(-1, 1) * speed + (more.push ?? 0), vy: r(-1.3, 0.3) * speed, color: colors[i % colors.length], size: r(2, more.big ?? 5), life: r(35, 75), g: 0.34, drag: 0.985, floor: true, turn: r(0, 6), spin: r(-0.3, 0.3) }); }
+  text(x, y, s, color, size = 13, life = 46) { this.texts.push({ x, y, s: String(s), color, size, life, t: 0, vx: r(-0.4, 0.4) }); }
+  boom(x, y, radius, look) {
+    const k = radius / 70;
+    this.puffs(look, x, y, Math.round(15 * k) + 5, 3.6 * k, 17 * k + 3, 34, { hot: true });
+    this.puffs('smoke', x, y - 8, Math.round(7 * k) + 2, 2, 14 * k + 3, 60, { delay: 12, vy: -0.9 });
+    this.sparks(x, y, Math.round(18 * k), 9, [LOOK[look][1], LOOK[look][2], LOOK[look][3]], { len: 2.4 });
+    this.add({ kind: 'ring', x, y, size: radius, life: 13, color: LOOK[look][1] });
+    this.light(x, y, radius * 2.6, look === 'veg' ? '190,255,110' : look === 'shadow' ? '180,110,255' : '255,190,90', 20);
+  }
+
+  /** Turns one event of the simulation into something to see. */
+  event(e, world) {
+    const { x, y } = e;
+    const p = world.players.find((q) => q.id === e.id);
+    switch (e.type) {
+      case 'boom': this.boom(x, y, e.radius, 'fire'); break;
+      case 'quack': this.boom(x, y, e.radius, 'quack'); this.text(x, y - 20, 'QUAK!', '#ffe02e', 15); break;
+      case 'veg': this.boom(x, y, e.radius, 'veg'); this.bits(x, y, 7, 5, ['#3f8f3a', '#6cb934', '#a8c66a']); break;
+      case 'shadow': this.boom(x, y, e.radius, 'shadow'); break;
+      case 'shot': {
+        const w = e.weapon; const a = e.a;
+        if (w === 'flamme') { this.light(x, y, 70, '255,150,60', 4); break; }
+        if (w === 'senfkanone') { this.sparks(x, y, 2, 3, ['#ffd22e', '#fff2a0'], { a, life: 8 }); this.light(x, y, 50, '255,220,90', 4); break; }
+        const big = { schrot: 2, sniper: 2, granat: 1.6, rakete: 2 }[w] ?? 1.1;
+        this.add({ kind: 'muzzle', x, y, a, size: big, life: 4, look: w === 'tesla' ? '#9af0ff' : '#ffe27a' });
+        this.sparks(x, y, Math.round(3 * big), 5 * big, w === 'tesla' ? ['#9af0ff', '#fff'] : ['#fff2a0', '#ffb01e'], { a });
+        if (w !== 'tesla') this.puffs('smoke', x, y, Math.round(big), 0.7, 4 * big, 22);
+        this.light(x, y, 90 * big, '255,210,120', 5);
+        if (['pistole', 'mp', 'schrot', 'sturm', 'sniper'].includes(w)) this.add({ kind: 'bit', x: x - Math.cos(a) * 22, y: y - Math.sin(a) * 22 - 2, vx: -Math.sign(Math.cos(a) || 1) * r(1, 2.6), vy: r(-4.4, -2.6), color: w === 'schrot' ? '#d8311f' : '#ffc61a', size: w === 'schrot' ? 3.4 : 2.4, life: 50, g: 0.32, drag: 0.99, floor: true, turn: 0, spin: 0.5 });
+        break;
+      }
+      case 'rail': this.lines.push({ pts: [[x, y], [e.x2, e.y2]], life: 14, t: 0, color: '#aef4ff', w: 5 }); this.sparks(e.x2, e.y2, 12, 6, ['#fff', '#aef4ff']); break;
+      case 'arc': this.lines.push({ pts: e.pts, life: 9, t: 0, color: '#8af0ff', w: 3, zig: true }); for (const q of e.pts) { this.light(q[0], q[1], 80, '120,220,255', 7); this.sparks(q[0], q[1], 4, 4, ['#fff', '#8af0ff']); } break;
+      case 'spark': this.sparks(x, y, e.flesh ? 3 : 6, 4.5, e.flesh ? ['#fff', '#ffe27a'] : ['#fff2a0', '#ffb01e', '#fff'], { a: e.a }); if (!e.flesh) this.puffs('dust', x, y, 1, 0.6, 5, 16); break;
+      case 'clang': this.sparks(x, y, 9, 6, ['#fff', '#ffe27a', '#aee0ff']); this.light(x, y, 50, '255,240,180', 5); break;
+      case 'smash': this.add({ kind: 'star', x, y, size: e.light ? 9 : 19, life: e.light ? 5 : 8, turn: r(0, 3) }); this.sparks(x, y, e.light ? 4 : 10, 6, ['#fff', '#ffe27a', '#ff8a1e']); break;
+      case 'splat': this.bits(x, y, 3, 2.2, ['#ffd22e', '#ffe98a', '#e0a01e'], { big: 3.4 }); break;
+      case 'acidsplat': this.puffs('spore', x, y, 3, 1, 6, 20); this.bits(x, y, 4, 2.6, ['#b8ff3a', '#7ad82e'], { big: 3 }); break;
+      case 'kill': {
+        const cols = COLORS[e.kind]; const big = e.kind === 'griller' || e.kind === 'keiler';
+        this.puffs('smoke', x, y, big ? 9 : 4, 2.4, big ? 15 : 9, 28); this.bits(x, y, big ? 26 : 11, big ? 7 : 5, cols, { push: e.dir * 2.4, big: big ? 8 : 5.6 });
+        this.add({ kind: 'star', x, y, size: big ? 40 : 24, life: 8, turn: r(0, 3) });
+        this.add({ kind: 'corpse', foe: e.kind, x, y: y + 20, vx: e.dir * r(3, 5), vy: r(-8, -5), life: 60, g: 0.4, drag: 0.995, turn: 0, spin: e.dir * r(0.12, 0.25) });
+        break;
+      }
+      case 'ouch': this.sparks(x, y, 9, 5, ['#ff3b4e', '#fff', '#ffb0a0']); break;
+      case 'death': this.boom(x, y, 40, e.hero === 'sausage' ? 'quack' : 'fire'); this.bits(x, y, 14, 6, ['#d8311f', '#ffc61a', '#fff6e0']); break;
+      case 'jump': case 'airjump': this.puffs('dust', x, y, e.type === 'jump' ? 4 : 6, 1.4, 5, 18); break;
+      case 'land': this.puffs('dust', x - 10, y, e.hard ? 5 : 2, 1.4, 6, 20); this.puffs('dust', x + 10, y, e.hard ? 5 : 2, 1.4, 6, 20); break;
+      case 'dust': case 'step': this.puffs('dust', x, y - 2, e.type === 'dust' ? 2 : 1, 0.7, e.type === 'dust' ? 8 : 4, 18); break;
+      case 'slide': this.puffs('dust', x - e.dir * 10, y - 2, 7, 1.8, 6, 24); break;
+      case 'flap': this.puffs('smoke', x - 4, y - 6, 1, 0.5, 6, 18, { vy: 1.6 }); break;
+      case 'poof': this.puffs('smoke', x, y, 9, 2.2, 11, 26); break;
+      case 'puff': this.puffs('spore', x, y, 16, 3.2, 12, 60); break;
+      case 'fart': for (let i = -6; i <= 6; i++) this.puffs('spore', x + i * 60, y + 20, 3, 1.4, 14, 70); this.text(x, y - 60, 'PFFFRRRT', '#d0f07a', 20, 80); break;
+      case 'crumble': this.bits(x, y, 10, 4, ['#7b78a6', '#565484', '#3d3b66'], { big: 7 }); this.puffs('dust', x, y, 4, 1.6, 10, 30); break;
+      case 'chip': this.bits(x, y, 3, 2.6, ['#7b78a6', '#a9a4c9']); break;
+      case 'creak': this.bits(x, y, 5, 1, ['#a9a4c9', '#565484'], { big: 3 }); break;
+      case 'quake': for (let i = -4; i <= 4; i++) this.puffs('dust', x + i * 22, y - 3, 2, 1.8, 11, 34); this.bits(x, y, 16, 6, ['#7a4a2e', '#5b3526', '#6cb934']); this.add({ kind: 'ring', x, y: y - 4, size: 90, life: 14, color: '#fff2c0' }); break;
+      case 'root': this.bits(x, y, 9, 5, ['#7a4a2e', '#5b3526', '#7d9f48']); this.puffs('dust', x, y, 4, 1.8, 9, 26); break;
+      case 'rumble': break;
+      case 'scrap': this.sparks(x, y, 5, 3, ['#ffe27a', '#fff']); break;
+      case 'heal': this.sparks(x, y, 12, 3, ['#ff6a7a', '#ffe0e0'], { g: -0.08 }); this.text(x, y - 14, '+35', '#ff7a8a', 15); break;
+      case 'chest': this.sparks(x, y - 20, 34, 6, ['#ffe27a', '#fff', '#ffc61a'], { life: 40 }); this.light(x, y - 20, 150, '255,220,120', 40); break;
+      case 'check': this.sparks(x, y - 60, 24, 5, ['#ffe27a', '#fff', '#ffc61a']); this.light(x, y - 50, 140, '255,220,120', 30); break;
+      case 'alert': this.text(x, y, '!', '#ff3b2e', 20, 26); break;
+      case 'warn': this.text(x, y, e.text, '#ffe27a', 17, 70); break;
+      case 'burn': this.puffs('fire', x, y, 2, 0.8, 5, 16, { hot: true }); break;
+      case 'spit': this.puffs('spore', x, y, 3, 1.2, 5, 16); break;
+      case 'toast': this.add({ kind: 'muzzle', x, y, a: -1.2, size: 0.8, life: 3, look: '#ffe27a' }); break;
+      case 'ghost': if (p) this.add({ kind: 'ghost', x, y, life: 14, hero: p.hero.id, face: p.face }); break;
+      case 'whirl': this.add({ kind: 'ring', x, y, size: 50, life: 10, color: '#ffe02e' }); break;
+      case 'special': this.light(x, y, 170, '255,240,190', 16); this.sparks(x, y, 18, 6, ['#fff', '#ffe27a']); break;
+      case 'bosshurt': this.boom(x, y, 90, 'veg'); break;
+      case 'bossdead': this.boom(x, y, 150, 'veg'); this.boom(x, y, 100, 'fire'); this.bits(x, y, 60, 10, ['#3f8f3a', '#6cb934', '#a8c66a', '#ffc61a'], { big: 10 }); break;
+      case 'roar': for (let i = 0; i < 3; i++) this.add({ kind: 'ring', x, y: y + 20, size: 170, life: 26, delay: i * 9, color: '#fff2c0' }); this.text(x, y - 30, 'GEMÜÜÜSE!', '#ff5a3a', 26, 80); break;
+      default:
+    }
+  }
+
+  step(grid) {
+    for (const p of this.list) {
+      if (p.delay > 0) { p.delay--; continue; }
+      p.t++;
+      p.vx *= p.drag; p.vy = p.vy * p.drag + p.g;
+      if (p.floor && p.vy > 0 && grid.solidPx(p.x, p.y + p.vy + 1)) { p.vy *= -0.4; p.vx *= 0.7; p.spin *= 0.5; if (Math.abs(p.vy) < 0.8) p.vy = 0; }
+      p.x += p.vx; p.y += p.vy;
+      if (p.spin) p.turn += p.spin;
+    }
+    this.list = this.list.filter((p) => p.t < p.life);
+    for (const l of this.lights) l.t++;
+    this.lights = this.lights.filter((l) => l.t < l.life);
+    for (const l of this.lines) l.t++;
+    this.lines = this.lines.filter((l) => l.t < l.life);
+    for (const q of this.texts) { q.t++; q.y -= 1.5 * Math.max(0, 1 - q.t / 18); q.x += q.vx; }
+    this.texts = this.texts.filter((q) => q.t < q.life);
+  }
+
+  draw(c, cam, vw, vh, tools) {
+    for (const p of this.list) {
+      if (p.delay > 0) continue;
+      const x = p.x - cam.x; const y = p.y - cam.y;
+      if (x < -80 || y < -80 || x > vw + 80 || y > vh + 80) continue;
+      const k = p.t / p.life;
+      if (p.kind === 'puff') {
+        const shade = Math.min(7, Math.floor(p.hot ? k * 8 : 1 + k * 5));
+        const s = puff(p.look, shade, Math.max(2, Math.round((p.size * (k < 0.15 ? 0.6 + k * 3 : 1.05 - Math.max(0, k - 0.4) * 1.2)) / 2) * 2));
+        c.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy));
+      } else if (p.kind === 'spark') {
+        c.strokeStyle = p.color; c.lineWidth = k < 0.5 ? 2 : 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * p.len, y - p.vy * p.len); c.stroke();
+      } else if (p.kind === 'bit') {
+        if (k > 0.75 && p.t % 4 < 2) continue;
+        const s = Math.max(1, Math.round(p.size)); const w = Math.max(1, Math.round(s * Math.abs(Math.cos(p.turn))) + 1);
+        c.fillStyle = '#140b16'; c.fillRect(Math.round(x - w / 2) - 1, Math.round(y - s / 2) - 1, w + 2, s + 2); c.fillStyle = p.color; c.fillRect(Math.round(x - w / 2), Math.round(y - s / 2), w, s);
+      } else if (p.kind === 'ring') {
+        c.strokeStyle = p.color; c.lineWidth = Math.max(1, 7 * (1 - k)); c.globalAlpha = 1 - k * 0.7; c.beginPath(); c.arc(x, y, p.size * (0.3 + 0.8 * Math.sqrt(k)), 0, 7); c.stroke(); c.globalAlpha = 1;
+      } else if (p.kind === 'star') {
+        c.save(); c.translate(x, y); c.rotate(p.turn); const s = p.size * (1.1 - k * 0.8);
+        for (const [f, col] of [[1, '#ffb01e'], [0.68, '#fff8d8']]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; const d = s * f * (i % 2 ? 0.38 : 1); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); } c.fill(); }
+        c.restore();
+      } else if (p.kind === 'muzzle') {
+        c.save(); c.translate(x, y); c.rotate(p.a); const s = p.size * (p.t < 2 ? 1 : 0.7);
+        for (const [f, col] of [[1, p.look], [0.6, '#ffffff']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-2, -4 * s * f); c.lineTo(9 * s * f, -8 * s * f); c.lineTo(9 * s * f, -3 * s * f); c.lineTo(24 * s * f, 0); c.lineTo(9 * s * f, 3 * s * f); c.lineTo(9 * s * f, 8 * s * f); c.lineTo(-2, 4 * s * f); c.fill(); }
+        c.restore();
+      } else if (p.kind === 'corpse' || p.kind === 'ghost') tools[p.kind](c, p, x, y, k);
+    }
+    for (const l of this.lines) {
+      const k = 1 - l.t / l.life;
+      for (const [w, col] of [[l.w * 2.4 * k, l.color], [Math.max(1, l.w * k * 0.8), '#ffffff']]) {
+        c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = col === '#ffffff' ? 1 : 0.55 * k; c.beginPath();
+        l.pts.forEach(([px, py], i) => {
+          if (!i) { c.moveTo(px - cam.x, py - cam.y); return; }
+          if (l.zig) { const [ax, ay] = l.pts[i - 1]; for (let j = 1; j < 6; j++) c.lineTo(ax + ((px - ax) * j) / 6 - cam.x + r(-8, 8), ay + ((py - ay) * j) / 6 - cam.y + r(-8, 8)); }
+          c.lineTo(px - cam.x, py - cam.y);
+        });
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+  }
+}

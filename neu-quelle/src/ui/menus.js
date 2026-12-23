@@ -1,0 +1,151 @@
+import { el, picture, trim, bar, nr, clock } from './dom.js';
+import { HEROES, HERO_IDS } from '../data/heroes.js';
+import { WEAPONS, GUNS, MELEE, UPGRADES, UPGRADE_PRICE, upgradesFor, tuned } from '../data/weapons.js';
+import { FEATS } from '../data/feats.js';
+import { isOpen, statOf, levelOf, levelStart, buyUpgrade, store, wipe } from '../core/save.js';
+import { heroFrame, ANIMS } from '../art/heroes.js';
+import { weaponSprite } from '../art/weapons.js';
+import { prop } from '../art/props.js';
+import { play, setVolume } from '../core/audio.js';
+
+export class Menus {
+  /** app: {save, start(), resume(), restart(), quit(), preview(canvas)} */
+  constructor(root, app) {
+    this.root = root; this.app = app; this.timers = [];
+    addEventListener('keydown', (e) => this.keys(e));
+    root.addEventListener('click', (e) => { if (e.target.closest('button')) play('click'); });
+  }
+  show(name, data) {
+    this.timers.forEach(clearInterval); this.timers = [];
+    this.name = name; this.data = data;
+    this.root.replaceChildren(...(name ? [this[name](data)] : []));
+    if (name && matchMedia('(hover: hover)').matches) this.root.querySelector('[data-first]')?.focus({ preventScroll: true });
+  }
+  redraw() { const at = this.root.querySelector('.body, .split > *')?.scrollTop; this.show(this.name, this.data); const b = this.root.querySelector('.body, .split > *'); if (b && at) b.scrollTop = at; }
+
+  /** Arrow keys walk to the nearest button in that direction. */
+  keys(e) {
+    if (!this.name || e.defaultPrevented) return;
+    if (e.code === 'Escape') { if (this.name === 'pause') this.app.resume(); else this.root.querySelector('[data-back]')?.click(); return; }
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+    if (!dir || /INPUT/.test(document.activeElement?.tagName)) return;
+    e.preventDefault();
+    const all = [...this.root.querySelectorAll('button:not([disabled]), input')];
+    const now = all.includes(document.activeElement) ? document.activeElement.getBoundingClientRect() : null;
+    if (!now) { all[0]?.focus(); return; }
+    let best = null; let least = 1e9;
+    for (const b of all) { const r = b.getBoundingClientRect(); const dx = r.left + r.width / 2 - now.left - now.width / 2; const dy = r.top + r.height / 2 - now.top - now.height / 2; const along = dx * dir[0] + dy * dir[1]; if (along < 4) continue; const cost = along + Math.abs(dx * dir[1] + dy * dir[0]) * 2.4; if (cost < least) { least = cost; best = b; } }
+    if (best) { best.focus(); play('move'); }
+  }
+  head(title, back = 'title') {
+    return el('div', { class: 'head' }, el('button', { class: 'btn small', 'data-back': true, onclick: () => this.show(back) }, 'Zurück'), el('h2', {}, title), el('div', { class: 'gap' }), this.coin());
+  }
+  coin() { const c = picture(prop('scrap', 0)); c.style.height = '26px'; return el('span', { class: 'coin' }, c, el('span', { 'aria-label': 'Schrott' }, nr(this.app.save.scrap))); }
+  /** A hero that moves. */
+  live(id, anim = 'idle', arms = true) {
+    const c = picture({ width: 84 * 3, height: 82 * 3 }, HEROES[id].name); const q = c.getContext('2d'); let i = 0;
+    const paint = () => { q.clearRect(0, 0, c.width, c.height); q.drawImage(heroFrame(id, anim, i, arms, 3), -14 * 3, -7 * 3); };
+    paint(); this.timers.push(setInterval(() => { i = (i + 1) % ANIMS[anim]; paint(); }, anim === 'idle' ? 130 : 95));
+    return c;
+  }
+  need(item) { const u = item.unlock; const have = Math.min(u.goal, statOf(this.app.save, u.stat)); return el('div', { class: 'need' }, el('b', {}, 'Noch gesperrt'), el('span', {}, u.text), u.goal > 1 ? el('div', { class: 'row' }, bar(have / u.goal), el('span', {}, `${nr(have)} von ${nr(u.goal)}`)) : null); }
+
+  title() {
+    const s = this.app.save; const lv = levelOf(s.xp); const from = levelStart(lv); const to = levelStart(lv + 1);
+    const go = (name, page, cls = '') => el('button', { class: `btn ${cls}`, 'data-first': cls === 'hot', onclick: () => this.show(page) }, name);
+    return el('div', { class: 'page clear' }, el('div', { class: 'title' },
+      el('h1', { class: 'logo' }, 'Bruce, Bob', el('em', {}, '& Sausage')),
+      el('div', { class: 'items' }, go('Kampagne', 'campaign', 'hot'), go('Charaktere', 'heroes'), go('Waffenarsenal', 'arsenal'), go('Bestwerte', 'records'), go('Erfolge', 'feats'), go('Einstellungen', 'settings')),
+      el('div', { class: 'me' }, el('span', { class: 'lv' }, lv), el('span', {}, s.name || 'Namenlose Legende'), el('div', { style: 'width:120px;display:flex' }, bar((s.xp - from) / (to - from))), this.coin())));
+  }
+
+  campaign() {
+    const s = this.app.save; const best = s.best['1-1'];
+    const shot = el('canvas', { class: 'pix', width: 640, height: 360, 'aria-hidden': 'true' }); this.app.preview(shot);
+    const found = s.stats.secretIds.filter((x) => x.startsWith('1-1')).length;
+    const kit = (pic, name, sub, page) => el('button', { class: 'kit', onclick: () => this.show(page, { back: 'campaign' }) }, pic, el('span', {}, el('b', {}, name), el('small', {}, sub)), el('small', {}, 'ändern'));
+    return el('div', { class: 'page' }, this.head('Kampagne'), el('div', { class: 'body', style: 'overflow:hidden' }, el('div', { class: 'level' },
+      el('div', { class: 'shot' }, shot, el('h3', {}, el('small', {}, 'Welt 1: The Green Hell'), 'Grün ist die Hölle')),
+      el('div', { class: 'col' },
+        el('div', {}, best ? `Bestwert ${nr(best.score)} Punkte, schnellste Zeit ${clock(best.time)}` : 'Noch nicht geschafft', el('br'), `Verstecke gefunden: ${found} von 3`),
+        kit(picture(trim(heroFrame(s.hero, 'idle', 0, true, 2), 0.62)), HEROES[s.hero].name, HEROES[s.hero].special, 'heroes'),
+        kit(picture(trim(weaponSprite(s.guns[0], 2))), s.guns.map((id) => WEAPONS[id].name).join(' + '), `Nahkampf: ${WEAPONS[s.melee].name}`, 'arsenal'),
+        el('button', { class: 'btn hot', style: 'min-height:58px;font-size:23px', 'data-first': true, onclick: () => this.app.start() }, 'Los geht’s'),
+        el('small', { style: 'font-size:16px;color:#d8cdb8' }, 'Das ist das erste Level. Weitere folgen, sobald sie fertig sind.')))));
+  }
+
+  heroes(data = {}) {
+    const s = this.app.save; const id = data.id ?? s.hero; const h = HEROES[id]; const open = isOpen(s, h);
+    const stat = (name, v, c) => el('div', { class: 'stat' }, el('span', {}, name), bar(v, c));
+    const look = (n) => this.show('heroes', { ...data, id: n });
+    return el('div', { class: 'page' }, this.head('Charaktere', data.back ?? 'title'),
+      el('div', { style: 'flex:1;min-height:0' }, el('div', { class: 'pick' }, el('div', { class: `stage ${open ? '' : 'lock'}` }, this.live(id, open && data.id === s.hero ? 'win' : 'idle')),
+        el('div', { class: 'info' }, el('div', {}, el('h3', {}, h.name), el('div', { class: 'sub' }, h.title)), el('p', {}, h.about),
+          stat('Leben', h.hp / 200, '#ff5a4a'), stat('Tempo', (h.speed - 1.8) / 3.2, '#6ad8ff'), stat('Sprung', (h.jump - 8.6) / 3.2, '#8fce3a'), stat('Nahkampf', h.melee / 2, '#ff8a2e'),
+          el('div', { class: 'spec' }, el('b', {}, h.special), el('div', {}, h.specialText)), el('div', { class: 'pm' }, el('span', {}, h.plus), el('span', {}, h.minus)),
+          open ? el('button', { class: 'btn hot', disabled: s.hero === id, onclick: () => { s.hero = id; store(s); play('hello', { hero: id }); this.show('heroes', { ...data, id }); } }, s.hero === id ? 'Ausgewählt' : 'Auswählen') : this.need(h)))),
+      el('div', { class: 'faces' }, HERO_IDS.map((n) => el('button', { class: `face ${n === id ? 'on' : ''} ${isOpen(s, HEROES[n]) ? '' : 'lock'}`, 'aria-label': HEROES[n].name, onclick: () => look(n) }, picture(trim(heroFrame(n, 'idle', 0, true, 2), 0.62))))));
+  }
+
+  arsenal(data = {}) {
+    const s = this.app.save; const id = data.id ?? s.guns[0]; const w = WEAPONS[id]; const t = tuned(id, s.ups[id]); const open = isOpen(s, w); const melee = w.kind === 'melee';
+    const using = (n) => s.guns.includes(n) || s.melee === n;
+    const cell = (n) => el('button', { class: `gun ${n === id ? 'on' : ''} ${isOpen(s, WEAPONS[n]) ? '' : 'lock'}`, onclick: () => this.show('arsenal', { ...data, id: n }) }, picture(trim(weaponSprite(n, 2))), el('b', {}, WEAPONS[n].name), el('small', {}, WEAPONS[n].cls), using(n) ? el('span', { class: 'use' }, 'dabei') : null);
+    const line = (name, v, max, text) => el('div', { class: 'stat' }, el('span', {}, name), el('div', { class: 'row' }, bar(v / max), el('span', { style: 'min-width:74px' }, text)));
+    const equip = () => { if (melee) s.melee = id; else if (s.guns.includes(id)) { if (s.guns.length > 1) s.guns = s.guns.filter((n) => n !== id); } else s.guns = [id, s.guns[0]]; store(s); this.redraw(); };
+    const label = melee ? (s.melee === id ? 'Dabei' : 'Mitnehmen') : s.guns.includes(id) ? (s.guns.length > 1 ? 'Ablegen' : 'Dabei') : 'Mitnehmen';
+    const upgrade = (key) => { const have = s.ups[id]?.[key] ?? 0; const price = UPGRADE_PRICE[have]; return el('div', { class: 'up' }, el('span', {}, UPGRADES[key]), el('div', { class: 'pips', role: 'img', 'aria-label': `Stufe ${have} von 3` }, [0, 1, 2].map((i) => el('i', { class: i < have ? 'full' : '' }))), el('button', { class: 'btn small', style: 'min-width:104px', disabled: price === undefined || s.scrap < price, onclick: () => { if (buyUpgrade(s, id, key)) play('buy'); this.redraw(); } }, price === undefined ? 'Fertig' : `${price} Schrott`)); };
+    return el('div', { class: 'page' }, this.head('Waffenarsenal', data.back ?? 'title'), el('div', { style: 'flex:1;min-height:0' }, el('div', { class: 'split' },
+      el('div', { class: 'guns' }, [...GUNS, ...MELEE].map(cell)),
+      el('div', { class: 'info' }, (() => { const p = picture(trim(weaponSprite(id, 4)), w.name); p.style.cssText = `height:clamp(70px,20vh,150px);object-fit:contain;align-self:center${open ? '' : ';filter:brightness(0) opacity(.75)'}`; return p; })(),
+        el('div', {}, el('h3', {}, w.name), el('div', { class: 'sub' }, w.cls)), el('p', {}, w.text),
+        open ? (w.hero ? el('b', {}, 'Hat Sausage immer dabei.') : el('button', { class: 'btn hot', disabled: label === 'Dabei', onclick: equip }, label)) : this.need(w),
+        line('Schaden', Math.min(100, t.dmg * (t.pellets ?? 1)), 100, `${nr(t.dmg)}${t.pellets ? ` × ${t.pellets}` : ''}`), line('Tempo', Math.min(14, 60 / t.rate), 14, `${(60 / t.rate).toFixed(1).replace('.', ',')} pro s`), line('Reichweite', Math.min(900, t.range), 900, `${nr(t.range / 24)} Felder`),
+        melee ? null : line('Magazin', t.mag, 140, nr(t.mag)), melee ? null : line('Nachladen', 60 / t.reload, 1.4, `${(t.reload / 60).toFixed(1).replace('.', ',')} s`),
+        open ? upgradesFor(id).map(upgrade) : null))));
+  }
+
+  records() {
+    const s = this.app.save; const b = s.best['1-1'];
+    return el('div', { class: 'page' }, this.head('Bestwerte'), el('div', { class: 'body' },
+      b ? el('p', { style: 'margin-bottom:10px;font-size:19px' }, `Level 1: ${nr(b.score)} Punkte, schnellste Zeit ${clock(b.time)}, höchste Kombo ${b.combo}, meiste Gegner ${b.kills}`) : null,
+      s.runs.length ? el('table', {}, el('tr', {}, ['', 'Punkte', 'Figur', 'Zeit', 'Gegner', 'Kombo'].map((x) => el('th', {}, x))), s.runs.map((r, i) => el('tr', {}, el('td', { class: 'big' }, `${i + 1}.`), el('td', { class: 'big' }, nr(r.score)), el('td', {}, HEROES[r.hero]?.name ?? '?'), el('td', {}, clock(r.time)), el('td', {}, r.kills), el('td', {}, r.combo)))) : el('p', { style: 'font-size:20px' }, 'Noch leer. Schaff das erste Level, dann steht hier dein Name in Fett. Also im Bratfett.'),
+      el('p', { style: 'margin-top:14px;color:#d8cdb8' }, 'Diese Werte werden nur auf diesem Gerät gespeichert.')));
+  }
+  feats() {
+    const s = this.app.save;
+    return el('div', { class: 'page' }, this.head(`Erfolge: ${FEATS.filter((f) => statOf(s, f.stat) >= f.goal).length} von ${FEATS.length}`), el('div', { class: 'body' }, el('div', { class: 'feats' }, FEATS.map((f) => { const v = Math.min(f.goal, statOf(s, f.stat)); return el('div', { class: `feat ${v >= f.goal ? 'done' : ''}` }, el('b', {}, f.name), el('small', {}, f.text), v >= f.goal ? el('small', { style: 'color:var(--senf)' }, 'Geschafft') : el('div', { class: 'row' }, bar(v / f.goal), el('small', {}, `${nr(v)} / ${nr(f.goal)}`))); }))));
+  }
+  settings(data = {}) {
+    const s = this.app.save; const o = s.settings;
+    const slide = (name, key, min, max) => el('label', {}, name, el('input', { type: 'range', min, max, step: 0.05, value: o[key], oninput: (e) => { o[key] = +e.target.value; setVolume(o.music, o.sound); this.app.apply(); store(s); if (key === 'sound') play('scrap'); } }));
+    const flip = (name, on, act) => el('div', { class: 'line' }, el('span', {}, name), el('div', {}, el('button', { class: 'btn small', 'aria-pressed': String(on), onclick: act }, on ? 'An' : 'Aus')));
+    const reset = el('button', { class: 'btn small', onclick: () => { if (reset.dataset.sure) { wipe(s); this.show('title'); } else { reset.dataset.sure = 1; reset.classList.add('red'); reset.textContent = 'Wirklich alles löschen?'; } } }, 'Spielstand löschen');
+    return el('div', { class: 'page' }, this.head('Einstellungen', data.back ?? 'title'), el('div', { class: 'body' }, el('div', { class: 'set' },
+      el('label', {}, 'Dein Name', el('input', { type: 'text', maxlength: 14, value: s.name, autocomplete: 'off', placeholder: 'Namenlose Legende', oninput: (e) => { s.name = e.target.value.trim(); store(s); } })),
+      slide('Musik', 'music', 0, 1), slide('Geräusche', 'sound', 0, 1), slide('Größe der Tasten', 'buttons', 0.8, 1.3),
+      flip('Bildwackeln', o.shake, () => { o.shake = !o.shake; this.app.apply(); store(s); this.redraw(); }),
+      document.fullscreenEnabled ? flip('Vollbild', !!document.fullscreenElement, () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => this.redraw()).catch(() => {}); }) : null,
+      el('div', { class: 'line' }, el('span', {}, 'Tastatur'), el('span', { style: 'font-size:17px' }, 'Laufen A D oder Pfeile, Springen Leertaste, Schießen J oder Maus, Nahkampf K, Waffe Q oder Mausrad, Spezial L oder F, Nachladen R, Pause Esc')),
+      data.back ? null : el('div', { class: 'line' }, el('span', {}, 'Neu anfangen'), el('div', {}, reset)))));
+  }
+
+  loading() {
+    const lines = ['Senf wird scharf gestellt.', 'Der Brokkoli macht noch Liegestütze.', 'Bob sucht den Eingang.', 'Sausage hat vergessen, worum es geht.', 'Bruce kämmt sich noch.', 'Zwiebeln werden zum Weinen gebracht.'];
+    this.fill = el('i', { style: 'width:0%' });
+    return el('div', { class: 'page', style: 'background:rgba(9,10,22,.9)' }, el('div', { class: 'center' }, (() => { const c = this.live(this.app.save.hero, 'run'); c.style.height = '46vh'; return c; })()), el('div', { class: 'load' }, el('div', { style: 'font-size:22px' }, lines[Math.floor(Math.random() * lines.length)]), el('div', { class: 'bar' }, this.fill)));
+  }
+  pause() {
+    return el('div', { class: 'page' }, el('div', { class: 'center' }, el('h2', {}, 'Pause'), el('div', { class: 'stack' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.resume() }, 'Weiter'), el('button', { class: 'btn', onclick: () => this.app.restart() }, 'Level neu starten'), el('button', { class: 'btn', onclick: () => this.show('settings', { back: 'pause' }) }, 'Einstellungen'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Zum Hauptmenü'))));
+  }
+  result(r) {
+    const cell = (n, v) => el('div', {}, el('span', {}, n), el('b', {}, v));
+    return el('div', { class: 'page' }, el('div', { class: 'result' }, el('div', { class: 'stage' }, this.live(r.hero, 'win')), el('div', { class: 'col' },
+      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, 'Gemüse geputzt!'),
+      el('div', { class: 'sum' }, r.parts.map(([n, v]) => cell(n, nr(v))), el('div', { class: 'big' }, el('span', {}, r.record ? 'Neuer Bestwert' : 'Gesamt'), el('span', {}, nr(r.score)))),
+      el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}, Verstecke ${r.secrets} von ${r.allSecrets}, Tode ${r.deaths}`),
+      el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),
+      r.news.length ? el('div', { class: 'newlist' }, r.news.map((n) => el('span', {}, `${{ hero: 'Neue Figur', weapon: 'Neue Waffe', feat: 'Erfolg' }[n.type]}: ${n.name}`))) : null,
+      el('div', { class: 'row' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü')))));
+  }
+}

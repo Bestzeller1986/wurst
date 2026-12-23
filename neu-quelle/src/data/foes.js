@@ -1,0 +1,13 @@
+// xp and score are paid on defeat; fly: ignores the ground; heavy: hard to push.
+export const FOES = {
+  gob: { name: 'Gabel-Goblin', hp: 34, w: 22, h: 40, dmg: 12, speed: 1.6, xp: 10, score: 100, scrap: 1 },
+  kroete: { name: 'Spuckkröte', hp: 48, w: 34, h: 30, dmg: 11, speed: 0, xp: 14, score: 150, scrap: 2 },
+  brumm: { name: 'Brummsel', hp: 22, w: 26, h: 22, dmg: 10, speed: 1.5, xp: 10, score: 120, scrap: 1, fly: true },
+  zwiebel: { name: 'Knallzwiebel', hp: 20, w: 24, h: 32, dmg: 30, speed: 2.9, xp: 12, score: 130, scrap: 1 },
+  deckel: { name: 'Deckelritter', hp: 70, w: 26, h: 44, dmg: 16, speed: 1.1, xp: 22, score: 250, scrap: 3 },
+  keiler: { name: 'Keiler Kevin', hp: 200, w: 58, h: 42, dmg: 24, speed: 6, xp: 45, score: 500, scrap: 6, heavy: true },
+  pflanze: { name: 'Fräulein Schnapp', hp: 60, w: 30, h: 44, dmg: 18, speed: 0, xp: 16, score: 160, scrap: 2, rooted: true },
+  pilz: { name: 'Sporenheini', hp: 40, w: 32, h: 36, dmg: 6, speed: 0, xp: 12, score: 140, scrap: 1, rooted: true },
+  griller: { name: 'Grillmeister', hp: 420, w: 46, h: 66, dmg: 5, speed: 0.9, xp: 90, score: 1200, scrap: 14, heavy: true, elite: true },
+};
+export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000 };

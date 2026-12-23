@@ -1,0 +1,101 @@
+// The Brokkolossus: three phases, five attacks and very bad breath.
+import { move } from './grid.js';
+import { BOSS } from '../data/foes.js';
+import { shoot } from './shots.js';
+import { newFoe } from './foes.js';
+
+const GRAVITY = 0.62;
+export function newBoss(id, x, y, from, to) {
+  return { id, isBoss: true, def: BOSS, kind: 'boss', x, y, homeX: x, floor: y, from, to, vx: 0, vy: 0, w: BOSS.w, h: BOSS.h, hp: BOSS.hp, maxHp: BOSS.hp, face: -1, awake: false, dead: false, state: 'sleep', t: 0, clock: 0, mood: 0, flash: 0, stun: 0, roots: [], last: '', heavy: true, invulnerable: false };
+}
+
+const PLAN = [['slam', 'toss', 'leap'], ['slam', 'toss', 'leap', 'roots', 'call'], ['slam', 'toss', 'leap', 'roots', 'gas', 'leap']];
+const set = (b, state, t) => { b.state = state; b.t = t; };
+
+export function updateBoss(world, b) {
+  const players = world.players.filter((q) => !q.dead);
+  if (b.state === 'gone') return;
+  b.clock++;
+  if (b.flash > 0) b.flash--;
+  b.stun = b.burn = b.slow = 0;
+  if (!b.awake) {
+    if (players.length && players.every((q) => q.x > b.from + 40)) { b.awake = true; b.invulnerable = true; set(b, 'intro', 150); world.emit('bossintro', b.x, b.y - 90); }
+    return;
+  }
+  for (const q of players) q.x = Math.max(b.from + q.w / 2, Math.min(b.to - q.w / 2, q.x));
+  if (b.hp <= 0 && b.state !== 'dying') { b.dead = true; b.roots = []; set(b, 'dying', 190); world.clouds = []; for (const s of world.shots) if (s.side === 'foe') s.life = 0; for (const f of world.foes) if (f.x > b.from) world.defeat(f, { fuse: true }); world.freeze = 20; world.emit('bosshurt', b.x, b.y - 90); }
+  if (b.state === 'dying') {
+    if (--b.t % 9 === 0) { world.emit('boom', b.x + (world.random() - 0.5) * 120, b.y - world.random() * 160, { radius: 40 + world.random() * 40 }); world.shakeBy(8); }
+    if (b.t <= 0) {
+      set(b, 'gone', 0); world.bossDown = true; world.xp += b.def.xp; world.score += b.def.score; world.outro = 260; world.shakeBy(16);
+      world.emit('bossdead', b.x, b.y - 80); for (let i = 0; i < 40; i++) world.drop('scrap', b.x + (world.random() - 0.5) * 60, b.y - 60 - world.random() * 80);
+    }
+    return;
+  }
+  if (!players.length) { // Everyone is down: the boss takes a breath and starts over.
+    if (b.state !== 'sleep') { b.awake = false; b.hp = b.maxHp; b.mood = 0; b.x = b.homeX; b.y = b.floor; b.vx = b.vy = 0; b.roots = []; b.invulnerable = false; world.clouds = []; set(b, 'sleep', 0); for (const f of world.foes) if (f.x > b.from) f.dead = true; world.emit('bossreset', b.x, b.y); }
+    return;
+  }
+  const p = world.nearestPlayer(b.x, b.y);
+  const mood = b.hp < b.maxHp * 0.33 ? 2 : b.hp < b.maxHp * 0.68 ? 1 : 0;
+  if (mood > b.mood && b.ground !== false) { b.mood = mood; b.invulnerable = true; set(b, 'roar', 95); world.emit('roar', b.x, b.y - 120); world.shakeBy(14); for (let i = 0; i < 3; i++) world.drop('heart', b.x, b.y - 120); }
+  b.t--;
+  ACT[b.state](world, b, p);
+  b.vy = Math.min(14, b.vy + GRAVITY);
+  const fell = b.vy; const was = b.ground;
+  move(world.grid, b, []);
+  b.x = Math.max(b.from + 50, Math.min(b.to - 50, b.x));
+  if (b.ground && !was && fell > 6) landing(world, b);
+  updateRoots(world, b);
+  for (const q of players) if (Math.abs(q.x - b.x) < (q.w + b.w) / 2 - 8 && q.y > b.y - b.h + 20 && q.y - q.h < b.y) world.damage(q, 14, { x: b.x, push: 8, up: 5 });
+}
+
+function wave(world, b, dir, v) { shoot(world, { kind: 'wave', side: 'foe', dmg: 18, x: b.x + dir * 60, y: b.floor - 3, vx: dir * v, vy: 0, r: 9, life: 130, pierce: true, hitBy: new Set() }); }
+function landing(world, b) {
+  world.shakeBy(13); world.emit('quake', b.x, b.y);
+  for (const dir of [-1, 1]) wave(world, b, dir, 4.6 + b.mood * 0.7);
+}
+function choose(world, b) {
+  const plan = PLAN[b.mood].filter((x) => x !== b.last && !(x === 'call' && world.foes.some((f) => f.x > b.from)));
+  b.last = plan[Math.floor(world.random() * plan.length)];
+  const time = { slam: 46, toss: 34, leap: 34, roots: 40, gas: 70, call: 50 }[b.last];
+  set(b, b.last, Math.round(time * (1 - b.mood * 0.12)));
+  world.emit('grunt', b.x, b.y - 110);
+}
+const rest = (b) => set(b, 'rest', [62, 48, 34][b.mood]);
+
+const ACT = {
+  intro(world, b) { if (b.t === 90) { world.emit('roar', b.x, b.y - 120); world.shakeBy(12); } if (b.t <= 0) { b.invulnerable = false; rest(b); } },
+  roar(world, b) { b.vx = 0; if (b.t % 12 === 0) world.shakeBy(7); if (b.t <= 0) { b.invulnerable = false; rest(b); } },
+  rest(world, b, p) { b.face = Math.sign(p.x - b.x) || 1; b.vx += (b.face * (0.7 + b.mood * 0.35) - b.vx) * 0.1; if (b.t <= 0) { b.vx = 0; choose(world, b); } },
+  slam(world, b) {
+    b.vx = 0;
+    if (b.t > 0) return;
+    for (const dir of [-1, 1]) { wave(world, b, dir, 5 + b.mood * 0.8); if (b.mood === 2) wave(world, b, dir, 3.2); }
+    world.shakeBy(12); world.emit('quake', b.x + b.face * 50, b.floor);
+    for (const q of world.targets('foe')) if (Math.abs(q.x - b.x - b.face * 60) < 60 && q.y > b.floor - 50) world.damage(q, 24, { x: b.x, push: 9, up: 6 });
+    set(b, 'slammed', 26);
+  },
+  slammed(world, b) { if (b.t <= 0) rest(b); },
+  toss(world, b, p) {
+    b.vx = 0; b.face = Math.sign(p.x - b.x) || 1;
+    if (b.t > 0) return;
+    const n = 3 + b.mood * 2;
+    for (let i = 0; i < n; i++) { const time = 46 + i * 5; const to = p.x + (i - (n - 1) / 2) * 62; shoot(world, { kind: 'floret', side: 'foe', dmg: 40, radius: 44, x: b.x + b.face * 40, y: b.y - 130, vx: (to - b.x - b.face * 40) / time, vy: (p.y - b.y + 130) / time - 0.15 * time, g: 0.3, r: 8, life: 170 }); }
+    world.emit('toss', b.x, b.y - 130); set(b, 'slammed', 24);
+  },
+  leap(world, b, p) { b.vx = 0; if (b.t <= 0) { b.vy = -14.5; b.ground = false; b.vx = Math.max(-8, Math.min(8, (p.x - b.x) / 44)); b.leapX = b.vx; set(b, 'flying', 200); world.emit('leap', b.x, b.y); } },
+  flying(world, b) { b.vx = b.leapX; if (b.ground && b.t < 190) { b.vx = 0; rest(b); } if (b.t <= 0) rest(b); },
+  roots(world, b, p) { b.vx = 0; if (b.t > 0) return; const n = 4 + b.mood; for (let i = 0; i < n; i++) b.roots.push({ x: Math.max(b.from + 20, Math.min(b.to - 20, p.x + (i - (n - 1) / 2) * 74 + (world.random() - 0.5) * 24)), t: 46 + i * 5, hit: false }); world.emit('rumble', b.x, b.floor); set(b, 'slammed', 40); },
+  gas(world, b) { b.vx = 0; if (b.t === 40) world.emit('warn', b.x, b.y - 150, { text: 'Hoch mit dir!' }); if (b.t > 0) return; world.clouds.push({ kind: 'gas', x: (b.from + b.to) / 2, y: b.floor, w: b.to - b.from, h: 46, life: 170, dmg: 9 }); world.emit('fart', b.x, b.floor - 30); set(b, 'slammed', 120); },
+  call(world, b) { b.vx = 0; if (b.t > 0) return; for (const x of [b.from + 60, b.to - 60]) { const f = newFoe(world.nextId++, 'zwiebel', x, b.floor); f.active = f.seen = true; f.stun = 25; world.foes.push(f); world.emit('poof', x, b.floor - 16); } set(b, 'slammed', 20); },
+};
+
+function updateRoots(world, b) {
+  for (const r of b.roots) {
+    r.t--;
+    if (r.t === 0) world.emit('root', r.x, b.floor);
+    if (r.t <= 0 && r.t > -26) for (const q of world.targets('foe')) if (Math.abs(q.x - r.x) < 17 + q.w / 2 && q.y > b.floor - 84) world.damage(q, 18, { x: r.x, push: 4, up: 9 });
+  }
+  b.roots = b.roots.filter((r) => r.t > -40);
+}

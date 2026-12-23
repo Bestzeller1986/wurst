@@ -1,0 +1,88 @@
+// Plays the built page in Chrome: node build.mjs && node tests/browser.mjs [name]
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+
+const only = process.argv[2];
+const url = process.env.PAGE ?? new URL('../dist/index.html', import.meta.url).href;
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+const PAD = { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true };
+const PC = { viewport: { width: 1280, height: 720 } };
+let failed = 0;
+
+async function check(name, options, fn, prepare) {
+  if (only && !name.includes(only)) return;
+  const context = await browser.newContext(options);
+  if (prepare) await context.addInitScript(prepare);
+  const page = await context.newPage();
+  const errors = []; const foreign = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('request', (r) => { if (!r.url().startsWith(url.replace(/index\.html$/, '')) && !/^(data|blob):/.test(r.url())) foreign.push(r.url()); });
+  try {
+    await page.goto(`${url}#pruefen`); await page.waitForSelector('.logo');
+    await fn(page, context); assert.deepEqual(errors, []); assert.deepEqual(foreign, []); console.log(`ok   ${name}`);
+  } catch (e) { failed++; console.log(`FAIL ${name}: ${e.message.split('\n').slice(0, 4).join(' ')}`); }
+  await context.close();
+}
+const state = (page) => page.evaluate(() => ({ mode: spiel.mode, x: spiel.me?.x, y: spiel.me?.y, ground: spiel.me?.ground, shots: spiel.world?.shots.length, gun: spiel.me?.gun, cd: spiel.me?.specialCool, scale: visualViewport.scale }));
+const start = async (page, tap = false) => { const go = (t) => page.getByRole('button', { name: t })[tap ? 'tap' : 'click'](); await go('Kampagne'); await go('Los geht’s'); await page.waitForFunction(() => spiel.mode === 'play', null, { timeout: 40000 }); await page.evaluate(() => { spiel.world.foes = []; }); };
+const touch = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) }); };
+const middle = async (page, key) => { const b = await page.locator(`[data-key=${key}]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+await check('jeder Menüpunkt öffnet und führt zurück', PC, async (page) => {
+  for (const [name, title] of [['Kampagne', 'Kampagne'], ['Charaktere', 'Charaktere'], ['Waffenarsenal', 'Waffenarsenal'], ['Bestwerte', 'Bestwerte'], ['Erfolge', 'Erfolge'], ['Einstellungen', 'Einstellungen']]) { await page.getByRole('button', { name }).click(); await page.getByRole('heading', { name: title }).first().waitFor(); await page.getByRole('button', { name: 'Zurück' }).click(); await page.waitForSelector('.logo'); }
+});
+await check('Figur und Waffe wählen, gesperrte nicht, bleibt gespeichert', PC, async (page) => {
+  await page.getByRole('button', { name: 'Charaktere' }).click();
+  for (const name of ['Manni Mettigel', 'Nudel-Nick', 'Dr. Schraube', 'Nebel', 'Kalle Kaktus', 'Panzer-Uschi']) { await page.getByRole('button', { name }).click(); await page.getByText('Noch gesperrt').waitFor(); assert.equal(await page.getByRole('button', { name: 'Auswählen' }).count(), 0); }
+  await page.getByRole('button', { name: 'Bob' }).click(); await page.getByRole('button', { name: 'Auswählen' }).click();
+  await page.getByRole('button', { name: 'Zurück' }).click(); await page.getByRole('button', { name: 'Waffenarsenal' }).click();
+  await page.getByRole('button', { name: 'Blanke Fäuste' }).click(); await page.getByRole('button', { name: 'Mitnehmen' }).click();
+  await page.evaluate(() => { spiel.save.scrap = 50; spiel.menus.show('arsenal', { id: 'pistole' }); }); await page.getByRole('button', { name: '40 Schrott' }).first().click();
+  await page.reload(); await page.waitForSelector('.logo');
+  assert.deepEqual(await page.evaluate(() => [spiel.save.hero, spiel.save.melee, spiel.save.scrap, spiel.save.ups.pistole.dmg]), ['bob', 'faust', 10, 1]);
+});
+await check('Tastatur und Maus: laufen, springen, schießen, wechseln, Spezial, Pause', PC, async (page) => {
+  await start(page); const a = await state(page);
+  await page.keyboard.down('KeyD'); await page.waitForTimeout(700); const b = await state(page); assert.ok(b.x > a.x + 40, `läuft ${b.x - a.x}`);
+  await page.keyboard.down('Space'); await page.waitForFunction(() => !spiel.me.ground); await page.keyboard.up('Space'); await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyJ'); await page.waitForFunction(() => spiel.world.shots.length > 0); await page.keyboard.up('KeyJ');
+  await page.mouse.move(900, 200); await page.mouse.down(); await page.waitForFunction(() => spiel.me.aim < -0.1 && spiel.world.shots.length > 0); await page.mouse.up();
+  const g = (await state(page)).gun; await page.keyboard.press('KeyQ', { delay: 80 }); await page.waitForFunction((x) => spiel.me.gun !== x, g);
+  await page.keyboard.press('KeyL', { delay: 80 }); await page.waitForFunction(() => spiel.me.specialCool > 0);
+  await page.keyboard.press('Escape'); await page.getByRole('heading', { name: 'Pause' }).waitFor(); const t = await page.evaluate(() => spiel.world.tick); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => spiel.world.tick), t);
+  await page.keyboard.press('Enter'); await page.waitForFunction(() => spiel.mode === 'play');
+});
+for (const [name, size] of [['iPhone', PHONE], ['iPad', PAD]]) await check(`${name}: Daumen links, zwei Tasten rechts gleichzeitig`, size, async (page) => {
+  await start(page, true); const send = await touch(page); const h = size.viewport.height; const a = await state(page);
+  await send('touchStart', [[120, h - 90, 1]]); await send('touchMove', [[175, h - 90, 1]]); await page.waitForTimeout(600); const b = await state(page); assert.ok(b.x > a.x + 40, `läuft ${b.x - a.x}`);
+  const jump = await middle(page, 'jump'); const fire = await middle(page, 'fire');
+  await send('touchStart', [[175, h - 90, 1], [...jump, 2]]); await page.waitForFunction(() => !spiel.me.ground);
+  await send('touchStart', [[175, h - 90, 1], [...jump, 2], [...fire, 3]]); await page.waitForFunction(() => spiel.world.shots.length > 0);
+  await send('touchEnd', []); await page.waitForTimeout(500);
+  const g = (await state(page)).gun; await send('touchStart', [[...await middle(page, 'swap'), 4]]); await page.waitForFunction((x) => spiel.me.gun !== x, g); await send('touchEnd', []);
+  await send('touchStart', [[...await middle(page, 'special'), 5]]); await page.waitForFunction(() => spiel.me.specialCool > 0); await send('touchEnd', []);
+  const boxes = await page.locator('[data-key]').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, r.width]; }));
+  for (const [l, t, r, u, w] of boxes) { assert.ok(l >= 0 && t >= 0 && r <= size.viewport.width && u <= h && w >= 60, `Taste ${[l, t, r, u]}`); }
+  for (let i = 0; i < boxes.length; i++) for (let j = 0; j < i; j++) { const [A, B] = [boxes[i], boxes[j]]; const d = Math.hypot((A[0] + A[2] - B[0] - B[2]) / 2, (A[1] + A[3] - B[1] - B[3]) / 2); assert.ok(d > (A[4] + B[4]) / 2, 'Tasten überlappen sich'); }
+});
+await check('iPhone: zwei Finger zoomen nie, Pause geht mit dem zweiten Finger', PHONE, async (page) => {
+  await start(page, true); const send = await touch(page);
+  for (const [y1, y2] of [[200, 200], [4, 200], [330, 60]]) { await send('touchStart', [[300, y1, 1], [500, y2, 2]]); for (let i = 1; i < 12; i++) await send('touchMove', [[300 - i * 15, y1, 1], [500 + i * 15, y2, 2]]); await send('touchEnd', []); assert.equal((await state(page)).scale, 1); }
+  await send('touchStart', [[120, 300, 1]]); const b = await page.locator('#pause').boundingBox(); await send('touchStart', [[120, 300, 1], [b.x + 20, b.y + 20, 2]]); await page.waitForFunction(() => spiel.mode === 'pause'); await send('touchEnd', []);
+  await page.getByRole('button', { name: 'Weiter' }).tap(); await page.waitForFunction(() => spiel.mode === 'play');
+});
+await check('iPhone: alles passt auf den Schirm, Listen lassen sich schieben', PHONE, async (page) => {
+  for (const n of ['title', 'campaign', 'heroes', 'arsenal', 'records', 'feats', 'settings']) {
+    await page.evaluate((x) => spiel.menus.show(x), n);
+    const bad = await page.evaluate(() => [...document.querySelectorAll('#menu button')].filter((b) => { const r = b.getBoundingClientRect(); const box = b.closest('.body, .info, .guns, .col'); if (box && box.scrollHeight > box.clientHeight) return r.left < 0 || r.right > innerWidth; return r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5; }).map((b) => b.textContent));
+    assert.deepEqual(bad, [], n);
+  }
+});
+await check('ohne Speicher und mit kaputtem Speicher spielbar', PC, async (page) => { await start(page); }, () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('gesperrt'); } }); });
+await check('kaputter Spielstand', PC, async (page) => { await start(page); }, () => { try { localStorage.setItem('wurst-neubau', '{"hero":7,"stats":[],"guns":{},"best":5,"runs":[null]}'); } catch { /* data url */ } });
+await check('Bild läuft flüssig genug', PC, async (page) => {
+  await start(page); const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 60; i++) { spiel.tick(); spiel.render.draw(spiel.world, spiel.me); } return (performance.now() - t) / 60; }); console.log(`     ${ms.toFixed(1)} ms je Bild ohne Grafikkarte`); assert.ok(ms < 60);
+});
+await browser.close();
+process.exit(failed ? 1 : 0);

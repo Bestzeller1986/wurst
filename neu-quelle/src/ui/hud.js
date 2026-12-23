@@ -1,0 +1,63 @@
+import { el, picture, trim, nr } from './dom.js';
+import { heroFrame } from '../art/heroes.js';
+import { weaponSprite } from '../art/weapons.js';
+import { prop } from '../art/props.js';
+import { gunOf, ammoOf } from '../game/player.js';
+import { WEAPONS } from '../data/weapons.js';
+
+const ICON = {
+  jump: '<svg viewBox="0 0 24 24"><path d="M12 2 22 13h-6v9H8v-9H2z"/></svg>',
+  fire: '<svg viewBox="0 0 24 24"><path d="M10 1h4v5.3A6 6 0 0 1 17.700 10H23v4h-5.300A6 6 0 0 1 14 17.700V23h-4v-5.300A6 6 0 0 1 6.300 14H1v-4h5.300A6 6 0 0 1 10 6.300zm2 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
+  special: '<svg viewBox="0 0 24 24"><path d="M14 1 4 14h6l-2 9L20 9h-7z"/></svg>',
+};
+const HINTS = {
+  move: ['A und D zum Laufen, Leertaste zum Springen', 'Links ziehen zum Laufen, Pfeil-Taste zum Springen'],
+  shoot: ['Schießen mit J oder der Maus, zuschlagen mit K', 'Zielkreuz halten zum Schießen. Ganz nah wird zugeschlagen.'],
+  slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
+};
+
+export class Hud {
+  constructor(root, pad, onPause) {
+    this.root = root; this.pad = pad; this.onPause = onPause;
+  }
+  build(world, p) {
+    this.shown = {}; this.world = world; this.p = p; this.ghost = 1;
+    const part = (cls) => el('div', { class: cls });
+    this.lifeBar = el('i'); this.lifeGhost = el('u'); this.lifeText = el('span');
+    this.sp = part('sp'); this.sp.append(el('i'));
+    this.ammo = part('ammo'); this.gunPic = el('span'); this.ammoText = el('span', { class: 'big' }); this.gunName = el('span'); this.ammo.append(this.gunPic, this.ammoText, this.gunName);
+    this.points = part('big'); this.coins = el('span'); const c = picture(prop('scrap', 0)); c.style.height = '20px';
+    this.combo = part('combo'); this.tip = part('tip'); this.tip.hidden = true;
+    this.bossBar = el('i'); this.boss = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }, world.boss?.def.name ?? ''), el('div', { class: 'bar' }, this.bossBar, el('b', { style: 'left:33%' }), el('b', { style: 'left:68%' })));
+    const pause = el('button', { id: 'pause', 'aria-label': 'Pause', onclick: () => this.onPause() }, el('i'), el('i'));
+    pause.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { e.preventDefault(); e.stopPropagation(); this.onPause(); } });
+    this.root.replaceChildren(el('div', { class: 'hp' }, el('div', { class: 'mug' }, picture(trim(heroFrame(p.hero.id, 'idle', 0, true, 2), 0.62))), el('div', { class: 'life' }, el('div', { class: 'bar' }, this.lifeGhost, this.lifeBar, this.lifeText), this.sp, this.ammo)), el('div', { class: 'score' }, this.points, el('span', { class: 'coin' }, c, this.coins)), this.combo, this.boss, this.tip, pause);
+    const button = (key, s, x, y) => { const b = el('div', { 'data-key': key, style: `--s:${s}px;--x:${x}px;--y:${y}px` }); b.innerHTML = ICON[key] ?? ''; return b; };
+    this.spBtn = button('special', 66, 100, 104); this.spBtn.append(el('span', { class: 'cd' })); this.swapBtn = button('swap', 62, 12, 112);
+    this.stick = el('div', { id: 'stick' }, el('i'));
+    this.pad.replaceChildren(this.stick, el('div', { class: 'stickhint' }), button('fire', 94, 96, 2), button('jump', 88, 0, 14), this.spBtn, this.swapBtn);
+    return [this.pad.querySelectorAll('[data-key]'), this.stick];
+  }
+  set(key, value, apply) { if (this.shown[key] !== value) { this.shown[key] = value; apply(value); } }
+  card(big, small) { this.root.querySelector('.card')?.remove(); const c = el('div', { class: 'card' }, el('span', { class: 'big' }, big), el('span', {}, small ?? '')); this.root.append(c); setTimeout(() => c.remove(), 2850); }
+  update(touch) {
+    const { world: w, p } = this; const life = p.hp / p.maxHp;
+    this.ghost += (life - this.ghost) * (life < this.ghost ? 0.06 : 1);
+    this.set('life', Math.ceil(p.hp), (v) => { this.lifeBar.style.width = `${life * 100}%`; this.lifeText.textContent = `${v} / ${p.maxHp}`; });
+    this.set('ghost', Math.round(this.ghost * 100), (v) => { this.lifeGhost.style.width = `${v}%`; });
+    const cd = p.specialCool / (p.hero.cooldown * 60);
+    this.set('cd', Math.round(cd * 50), (v) => { this.sp.firstChild.style.width = `calc(${100 - v * 2}% - 4px)`; this.sp.classList.toggle('ok', v === 0); this.spBtn.classList.toggle('ok', v === 0); this.spBtn.style.setProperty('--cd', `${v * 2}%`); });
+    const id = p.guns[p.gun];
+    this.set('gun', id, () => { this.gunPic.replaceChildren(picture(trim(weaponSprite(id, 2)))); this.gunName.textContent = WEAPONS[id].name.split(' „')[0]; });
+    this.set('next', p.guns[(p.gun + 1) % p.guns.length] + p.guns.length, () => { this.swapBtn.replaceChildren(picture(trim(weaponSprite(p.guns[(p.gun + 1) % p.guns.length], 2)))); this.swapBtn.style.opacity = p.guns.length > 1 ? 1 : 0.35; });
+    const ammo = p.reload > 0 ? 'lädt' : `${ammoOf(p)}/${gunOf(p).mag}`;
+    this.set('ammo', ammo, () => { this.ammoText.textContent = ammo; this.ammo.classList.toggle('low', p.reload > 0 || ammoOf(p) < gunOf(p).mag * 0.25); });
+    this.set('score', w.score, (v) => { this.points.textContent = nr(v); });
+    this.set('scrap', w.scrap, (v) => { this.coins.textContent = nr(v); });
+    this.set('combo', w.combo, (v) => { this.combo.hidden = v < 3; this.combo.replaceChildren(`${v}×`, el('small', {}, v >= 20 ? 'WURSTWAHNSINN' : v >= 10 ? 'BRATFETT!' : 'KOMBO')); });
+    const b = w.boss;
+    this.set('boss', b && b.awake && !b.dead ? Math.round((b.hp / b.maxHp) * 200) : -1, (v) => { this.boss.hidden = v < 0; this.bossBar.style.width = `${v / 2}%`; });
+    const sign = w.signs.find((s) => Math.abs(s.x - p.x) < 70 && Math.abs(s.y - p.y) < 60);
+    this.set('tip', sign ? sign.text + touch : '', (v) => { this.tip.hidden = !v; if (v) this.tip.textContent = HINTS[sign.text][touch ? 1 : 0]; });
+  }
+}

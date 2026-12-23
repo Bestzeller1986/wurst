@@ -1,0 +1,114 @@
+// What is remembered on this device: profile, unlocks, upgrades, personal bests and settings.
+import { HEROES, HERO_IDS } from '../data/heroes.js';
+import { WEAPONS, GUNS, MELEE, UPGRADE_PRICE, upgradesFor } from '../data/weapons.js';
+import { FEATS } from '../data/feats.js';
+
+const KEY = 'wurst-neubau';
+const fresh = () => ({
+  v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', guns: ['pistole'], melee: 'schlaeger', ups: {},
+  stats: { kills: 0, scrapTotal: 0, bosses: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
+  best: {}, runs: [], feats: [], seen: [],
+  settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1 },
+});
+const num = (v, d) => (Number.isFinite(v) && v >= 0 ? v : d);
+
+/** Takes whatever was stored and returns a complete, sane save. */
+export function repair(raw) {
+  const d = fresh();
+  if (!raw || typeof raw !== 'object') return d;
+  const s = { ...d, ...raw };
+  s.name = typeof raw.name === 'string' ? raw.name.slice(0, 14) : '';
+  s.xp = num(raw.xp, 0); s.scrap = num(raw.scrap, 0);
+  s.stats = { ...d.stats };
+  for (const [k, v] of Object.entries(raw.stats ?? {})) if (typeof d.stats[k] === 'number') s.stats[k] = num(v, 0); else if (Array.isArray(d.stats[k])) s.stats[k] = Array.isArray(v) ? v : []; else if (k === 'found' && v && typeof v === 'object') s.stats.found = { ...v };
+  s.ups = {};
+  for (const [id, u] of Object.entries(raw.ups ?? {})) if (WEAPONS[id] && u) s.ups[id] = Object.fromEntries(upgradesFor(id).map((k) => [k, Math.min(3, Math.floor(num(u[k], 0)))]));
+  s.settings = { ...d.settings, ...(raw.settings ?? {}) };
+  for (const k of ['music', 'sound']) s.settings[k] = Math.min(1, num(s.settings[k], d.settings[k]));
+  s.settings.buttons = Math.max(0.8, Math.min(1.3, num(s.settings.buttons, 1)));
+  for (const k of ['runs', 'feats', 'seen']) if (!Array.isArray(s[k])) s[k] = [];
+  if (!s.best || typeof s.best !== 'object') s.best = {};
+  if (!HEROES[s.hero] || !isOpen(s, HEROES[s.hero])) s.hero = 'sausage';
+  s.guns = (Array.isArray(s.guns) ? s.guns : []).filter((id, i, all) => GUNS.includes(id) && !WEAPONS[id].hero && isOpen(s, WEAPONS[id]) && all.indexOf(id) === i).slice(0, 2);
+  if (!s.guns.length) s.guns = ['pistole'];
+  if (!MELEE.includes(s.melee) || !isOpen(s, WEAPONS[s.melee])) s.melee = 'schlaeger';
+  return s;
+}
+export function load() { try { return repair(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); } }
+/** Returns false when the browser does not allow storing (private mode, full disk). */
+export function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+export const wipe = (s) => { const d = fresh(); d.settings = s.settings; Object.assign(s, d); store(s); };
+
+/** Level n starts at 75 * n * (n - 1) points. */
+export const levelOf = (xp) => Math.floor((1 + Math.sqrt(1 + (4 * xp) / 75)) / 2);
+export const levelStart = (n) => 75 * n * (n - 1);
+
+export function statOf(s, name) {
+  if (name === 'level') return levelOf(s.xp);
+  if (name === 'secrets') return s.stats.secretIds.length;
+  if (name === 'heroWins') return s.stats.heroWins.length;
+  if (name === 'heroes') return HERO_IDS.filter((id) => isOpen(s, HEROES[id])).length;
+  if (name === 'upgrades') return Object.values(s.ups).reduce((n, u) => n + Object.values(u).reduce((a, b) => a + b, 0), 0);
+  if (name === 'score') return Math.max(0, ...Object.values(s.best).map((b) => b.score ?? 0));
+  if (name.startsWith('found.')) return s.stats.found[name.slice(6)] ? 1 : 0;
+  return s.stats[name] ?? 0;
+}
+export const isOpen = (s, item) => !item.unlock || statOf(s, item.unlock.stat) >= item.unlock.goal;
+
+export function buyUpgrade(s, id, key) {
+  const have = s.ups[id]?.[key] ?? 0;
+  const price = UPGRADE_PRICE[have];
+  if (price === undefined || s.scrap < price || !upgradesFor(id).includes(key) || !isOpen(s, WEAPONS[id])) return false;
+  s.scrap -= price;
+  (s.ups[id] ??= {})[key] = have + 1;
+  store(s);
+  return true;
+}
+
+/** Everything that has been unlocked but not announced yet. */
+export function news(s) {
+  const list = [];
+  const check = (key, open, entry) => { if (open && !s.seen.includes(key)) { s.seen.push(key); list.push(entry); } };
+  for (const id of HERO_IDS) if (HEROES[id].unlock) check(`h.${id}`, isOpen(s, HEROES[id]), { type: 'hero', id, name: HEROES[id].name });
+  for (const id of [...GUNS, ...MELEE]) if (WEAPONS[id].unlock) check(`w.${id}`, isOpen(s, WEAPONS[id]), { type: 'weapon', id, name: WEAPONS[id].name });
+  for (const f of FEATS) if (statOf(s, f.stat) >= f.goal && !s.feats.includes(f.id)) { s.feats.push(f.id); list.push({ type: 'feat', id: f.id, name: f.name }); }
+  return list;
+}
+
+/** Books progress from a running level into the save. Only the difference since the last call is added. */
+export class Run {
+  constructor(save, world, hero) { this.save = save; this.world = world; this.hero = hero; this.was = { kills: 0, scrap: 0, xp: 0, deaths: 0 }; this.closed = false; }
+  flush() {
+    const { save: s, world: w, was } = this;
+    s.stats.kills += w.kills - was.kills; s.stats.deaths += w.deaths - was.deaths; s.xp += w.xp - was.xp;
+    s.scrap += w.scrap - was.scrap; s.stats.scrapTotal += w.scrap - was.scrap;
+    this.was = { kills: w.kills, scrap: w.scrap, xp: w.xp, deaths: w.deaths };
+    s.stats.combo = Math.max(s.stats.combo, w.bestCombo);
+    for (const id of w.found) s.stats.found[id] = 1;
+    for (const n of w.secrets) { const key = `${w.level.id}#${n}`; if (!s.stats.secretIds.includes(key)) s.stats.secretIds.push(key); }
+    return store(s);
+  }
+  /** Ends the level. Returns what the result screen shows. */
+  finish() {
+    const { save: s, world: w } = this;
+    if (this.closed) return this.result;
+    this.closed = true;
+    const time = Math.round(w.tick / 60);
+    const parts = [['Gegner und Kombos', w.score]];
+    const add = (name, n) => { if (n > 0) { parts.push([name, n]); w.score += n; } };
+    add('Zeitbonus', Math.max(0, w.level.par - time) * 20);
+    if (!w.deaths) add('Nicht gestorben', 5000);
+    if (w.secrets.size === w.level.secrets) add('Alle Verstecke', 3000);
+    const before = levelOf(s.xp - (this.was.xp));
+    s.stats.wins++; if (w.bossDown) s.stats.bosses++; if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
+    if (!s.stats.heroWins.includes(this.hero)) s.stats.heroWins.push(this.hero);
+    this.flush();
+    const old = s.best[w.level.id];
+    const run = { score: w.score, time, kills: w.kills, combo: w.bestCombo, hero: this.hero, level: w.level.id, deaths: w.deaths, day: new Date().toISOString().slice(0, 10) };
+    s.best[w.level.id] = { score: Math.max(old?.score ?? 0, run.score), time: Math.min(old?.time ?? 1e9, time), kills: Math.max(old?.kills ?? 0, run.kills), combo: Math.max(old?.combo ?? 0, run.combo) };
+    s.runs = [...s.runs, run].sort((a, b) => b.score - a.score).slice(0, 10);
+    this.result = { ...run, parts, secrets: w.secrets.size, allSecrets: w.level.secrets, scrap: w.scrap, xp: w.xp, record: !old || run.score > old.score, levelBefore: before, levelNow: levelOf(s.xp), news: news(s) };
+    this.stored = store(s);
+    return this.result;
+  }
+}

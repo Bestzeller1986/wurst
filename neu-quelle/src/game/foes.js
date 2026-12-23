@@ -1,0 +1,143 @@
+import { T, move } from './grid.js';
+import { FOES } from '../data/foes.js';
+import { shoot, explode } from './shots.js';
+
+const GRAVITY = 0.62;
+
+export function newFoe(id, kind, x, y) {
+  const def = FOES[kind];
+  return { id, kind, def, x, y, homeX: x, homeY: y, vx: 0, vy: 0, w: def.w, h: def.h, hp: def.hp, maxHp: def.hp, face: -1, ground: false, state: 'idle', t: 0, clock: (id * 37) % 100, active: false, seen: false, flash: 0, stun: 0, slow: 0, burn: 0, heavy: def.heavy, rooted: def.rooted, elite: def.elite, stride: 0 };
+}
+
+const set = (f, state, t = 0) => { f.state = state; f.t = t; };
+const touch = (world, f, dmg = f.def.dmg, grow = 0) => {
+  for (const p of world.targets('foe')) if (Math.abs(p.x - f.x) < (p.w + f.w) / 2 + grow && p.y > f.y - f.h && p.y - p.h < f.y) world.damage(p, dmg, { x: f.x, push: f.heavy ? 8 : 4, up: f.heavy ? 5 : 3 });
+};
+/** Would the next step lead over an edge? */
+const edge = (world, f, dir) => !world.grid.solidPx(f.x + dir * (f.w / 2 + 6), f.y + 8) && !world.grid.solidPx(f.x + dir * (f.w / 2 + 6), f.y + 8 + T * 2);
+
+export function updateFoe(world, f) {
+  const p = world.nearestPlayer(f.x, f.y);
+  if (!p) { f.vx *= 0.8; if (!f.def.fly) { f.vy = Math.min(12, f.vy + GRAVITY); move(world.grid, f, world.movers); } return; }
+  const dx = p.x - f.x; const dy = p.y - f.y; const far = Math.abs(dx);
+  if (!f.active) { if (far < 430 && Math.abs(dy) < 330) f.active = true; else return; }
+  f.clock++;
+  if (f.flash > 0) f.flash--;
+  if (f.burn > 0) { f.burn--; if (f.burn % 15 === 0) { world.damage(f, 5, { push: 0, pierce: true }); world.emit('burn', f.x, f.y - f.h / 2); if (f.dead) return; } }
+  if (f.slow > 0) { f.slow--; if (f.clock % 2) { settle(world, f); return; } }
+  if (f.stun > 0) { f.stun--; f.vx *= 0.85; settle(world, f); return; }
+  if (!f.seen && far < 330 && Math.abs(dy) < 150) { f.seen = true; if (f.kind !== 'pilz') world.emit('alert', f.x, f.y - f.h - 8); }
+  AI[f.kind](world, f, p, dx, dy, far);
+  if (!f.dead) settle(world, f);
+}
+
+function settle(world, f) {
+  if (f.def.fly) {
+    f.x += f.vx; f.y += f.vy;
+    if (world.grid.solidPx(f.x, f.y - f.h / 2)) { f.x -= f.vx; f.y -= f.vy; f.vx *= -0.6; f.vy = -1.5; }
+    return;
+  }
+  f.vy = Math.min(12, f.vy + GRAVITY);
+  move(world.grid, f, world.movers);
+  f.stride += Math.abs(f.vx) * 0.09;
+  if (f.y > world.grid.h * T + 80) f.dead = true;
+}
+const walk = (f, want, change = 0.25) => { f.vx += Math.max(-change, Math.min(change, want - f.vx)); };
+
+const AI = {
+  gob(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.5); if (f.t <= 0) { set(f, 'strike', 14); f.vx = f.face * 5.5; world.emit('swing', f.x, f.y, {}); } return; }
+    if (f.state === 'strike') { f.vx *= 0.88; touch(world, { ...f, x: f.x + f.face * 16 }, f.def.dmg, 6); if (f.t <= 0) set(f, 'after', 34); return; }
+    if (f.state === 'after') { walk(f, 0); if (f.t <= 0) set(f, 'walk'); return; }
+    if (!f.seen) { if (f.clock % 160 < 80) { f.face = f.clock % 320 < 160 ? 1 : -1; walk(f, edge(world, f, f.face) ? 0 : f.face * 0.6); } else walk(f, 0); return; }
+    f.face = Math.sign(dx) || 1;
+    if (far < 58 && Math.abs(dy) < 40 && f.ground) { set(f, 'ready', 20); return; }
+    if (f.ground && (f.wall || (dy < -60 && far < 90 && f.clock % 70 === 0))) f.vy = -9.6;
+    walk(f, f.ground && edge(world, f, f.face) && dy < 40 ? 0 : f.face * f.def.speed * (0.9 + (f.id % 5) * 0.09));
+  },
+  kroete(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 8);
+    if (f.state === 'ready') { if (f.t <= 0) {
+      set(f, 'strike', 12);
+      const time = Math.max(26, Math.min(60, far / 5.5));
+      shoot(world, { kind: 'acid', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 16, y: f.y - 18, vx: dx / time, vy: (dy - 4) / time - 0.11 * time, g: 0.22, r: 5, life: 150 });
+      world.emit('spit', f.x + f.face * 16, f.y - 18);
+    } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 60 + (f.id % 4) * 10); return; }
+    if (f.ground) { f.vx *= 0.7; if (far < 300 && f.t <= 0) set(f, 'ready', 30); else if (f.clock % 95 === 0 && f.seen) { const d = far < 110 ? -f.face : f.face; if (!edge(world, { ...f, w: f.w + 90 }, d)) { f.vy = -6.6; f.vx = d * 2.6; } } }
+  },
+  brumm(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f);
+    if (f.state === 'ready') { f.vx *= 0.85; f.vy *= 0.85; if (f.t <= 0) { const d = Math.hypot(dx, dy - 20) || 1; f.vx = (dx / d) * 7; f.vy = ((dy - 20) / d) * 7; set(f, 'strike', 30); world.emit('buzz', f.x, f.y); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 70 + (f.id % 5) * 8); return; }
+    const tx = f.seen ? p.x - f.face * 110 : f.homeX + Math.sin(f.clock * 0.02) * 60;
+    const ty = f.seen ? p.y - 120 + Math.sin(f.clock * 0.07) * 18 : f.homeY + Math.sin(f.clock * 0.05) * 12;
+    f.vx += Math.max(-0.12, Math.min(0.12, (tx - f.x) * 0.01 - f.vx * 0.08)); f.vy += Math.max(-0.14, Math.min(0.14, (ty - f.y) * 0.012 - f.vy * 0.08));
+    if (f.seen && f.t <= 0 && Math.hypot(dx, dy) < 230) set(f, 'ready', 24);
+  },
+  zwiebel(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'fuse') { walk(f, 0, 0.3); if (f.t % 8 === 0) world.emit('beep', f.x, f.y); if (f.t <= 0) { world.defeat(f, { fuse: true, blast: true }); explode(world, f.x, f.y - 14, 74, f.def.dmg / 0.4, 'both'); } return; }
+    if (!f.seen) { f.vx *= 0.8; return; }
+    f.face = Math.sign(dx) || 1;
+    if (far < 44 && Math.abs(dy) < 50) { set(f, 'fuse', 34); f.vy = -4; return; }
+    if (f.ground && f.wall) f.vy = -10;
+    walk(f, f.ground && edge(world, f, f.face) && dy < 30 ? 0 : f.face * f.def.speed, 0.2);
+  },
+  deckel(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t <= 0) { set(f, 'strike', 16); f.vx = f.face * 7; world.emit('swing', f.x, f.y, {}); } return; }
+    if (f.state === 'strike') { f.vx *= 0.92; touch(world, f, f.def.dmg, 14); if (f.t <= 0) set(f, 'after', 52); return; }
+    if (f.state === 'after') { walk(f, 0); if (f.t <= 0) set(f, 'walk', 24); return; }
+    // Turning around with a heavy lid takes time. That is the gap to use.
+    const want = Math.sign(dx) || 1;
+    if (want !== f.face) { f.turn = (f.turn ?? 0) + 1; walk(f, 0); if (f.turn > 42) { f.face = want; f.turn = 0; } return; }
+    f.turn = 0;
+    if (!f.seen) { walk(f, 0); return; }
+    if (far < 74 && Math.abs(dy) < 44 && f.t <= 0) { set(f, 'ready', 24); return; }
+    walk(f, f.ground && edge(world, f, f.face) ? 0 : f.face * f.def.speed);
+  },
+  keiler(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'strike') {
+      f.vx += f.face * 0.35; f.vx = Math.max(-f.def.speed, Math.min(f.def.speed, f.vx)); touch(world, f, f.def.dmg);
+      if (f.clock % 6 === 0) world.emit('dust', f.x - f.face * 26, f.y);
+      if (f.wall || edge(world, f, f.face)) { f.vx = -f.face * 3; f.vy = -4; f.stun = f.wall ? 75 : 20; world.shakeBy(f.wall ? 9 : 2); world.emit('smash', f.x + f.face * 28, f.y - 20); set(f, 'idle', 40); } else if (f.t <= 0) set(f, 'idle', 46);
+      return;
+    }
+    if (f.state === 'ready') { f.vx = -f.face * 0.4; if (f.clock % 8 === 0) world.emit('dust', f.x + f.face * 10, f.y); if (f.t <= 0) set(f, 'strike', 90); return; }
+    walk(f, 0, 0.35); touch(world, f, 12);
+    if (!f.seen) return;
+    f.face = Math.sign(dx) || 1;
+    if (f.t <= 0 && Math.abs(dy) < 90) { set(f, 'ready', 38); world.emit('snort', f.x, f.y - 26); }
+  },
+  pflanze(world, f, p, dx, dy, far) {
+    f.t--; f.vx = 0;
+    if (f.state === 'ready') { if (f.t <= 0) { set(f, 'strike', 14); world.emit('chomp', f.x + f.face * 24, f.y - 32); } return; }
+    if (f.state === 'strike') { for (const q of world.targets('foe')) if ((q.x - f.x) * f.face > -14 && Math.abs(q.x - f.x) < 56 && q.y > f.y - 62 && q.y - q.h < f.y - 4) world.damage(q, f.def.dmg, { x: f.x, push: 6 }); if (f.t <= 0) set(f, 'idle', 48); return; }
+    f.face = Math.sign(dx) || 1;
+    if (far < 66 && Math.abs(dy) < 60 && f.t <= 0) set(f, 'ready', 19);
+  },
+  pilz(world, f, p, dx, dy, far) {
+    f.t--; f.vx = 0;
+    if (f.state === 'ready') { if (f.t <= 0) { set(f, 'strike', 40); world.clouds.push({ kind: 'spore', x: f.x, y: f.y, w: 130, h: 60, life: 200, dmg: f.def.dmg }); world.emit('puff', f.x, f.y - 30); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 170); return; }
+    if (far < 84 && Math.abs(dy) < 60 && f.t <= 0) set(f, 'ready', 28);
+  },
+  griller(world, f, p, dx, dy, far) {
+    f.t--; touch(world, f, 10);
+    if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }
+    if (f.state === 'strike') {
+      walk(f, f.face * 0.35);
+      if (f.t % 3 === 0) { const a = Math.sin(f.t * 0.12) * 0.3 - 0.05; shoot(world, { kind: 'flame', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 50, y: f.y - 36, vx: f.face * Math.cos(a) * 6.4, vy: Math.sin(a) * 6.4, r: 8, life: 27, pierce: true }); }
+      if (f.t % 12 === 0) world.emit('flameloop', f.x, f.y);
+      if (f.t <= 0) set(f, 'idle', 85);
+      return;
+    }
+    f.face = Math.sign(dx) || 1;
+    walk(f, far > 110 && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
+    if (far < 200 && f.t <= 0 && Math.abs(dy) < 110) { set(f, 'ready', 44); world.emit('alert', f.x, f.y - 84); }
+    if (far > 200 && f.t <= -80) { set(f, 'idle', 60); for (const v of [4, 6]) shoot(world, { kind: 'steak', side: 'foe', dmg: 14, x: f.x, y: f.y - 50, vx: f.face * v, vy: -7, g: 0.3, r: 6, life: 120 }); }
+  },
+};

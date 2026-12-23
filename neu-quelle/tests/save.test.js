@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { repair, levelOf, levelStart, isOpen, buyUpgrade, news, Run, statOf } from '../src/core/save.js';
+import { HEROES } from '../src/data/heroes.js';
+import { WEAPONS } from '../src/data/weapons.js';
+import { World } from '../src/game/world.js';
+
+test('a broken save is repaired, not a crash', () => {
+  for (const raw of [null, 5, 'x', {}, { stats: null, ups: null, settings: null }, { guns: 'a', hero: 'quatsch', xp: -4, stats: { kills: 'viele', secretIds: 3 }, runs: {} }]) { const s = repair(raw); assert.equal(s.hero, 'sausage'); assert.deepEqual(s.guns, ['pistole']); assert.equal(s.xp, 0); assert.equal(s.stats.kills, 0); news(s); }
+});
+test('locked things cannot be brought along', () => { const s = repair({ hero: 'uschi', guns: ['rakete', 'senfkanone'], melee: 'hammer' }); assert.equal(s.hero, 'sausage'); assert.deepEqual(s.guns, ['pistole']); assert.equal(s.melee, 'schlaeger'); });
+test('levels', () => { for (let n = 1; n < 30; n++) { assert.equal(levelOf(levelStart(n)), n); if (n > 1) assert.equal(levelOf(levelStart(n) - 1), n - 1); } });
+test('every unlock points to something that is really counted', () => {
+  const s = repair({});
+  for (const [id, x] of [...Object.entries(HEROES), ...Object.entries(WEAPONS)]) if (x.unlock) { assert.equal(isOpen(s, x), false, id); assert.equal(typeof statOf(s, x.unlock.stat), 'number'); assert.ok(x.unlock.stat.includes('.') || ['level', 'secrets'].includes(x.unlock.stat) || x.unlock.stat in s.stats, id); }
+});
+test('upgrades cost scrap and end after three steps', () => {
+  const s = repair({ scrap: 400 });
+  for (const left of [360, 270, 90]) { assert.equal(buyUpgrade(s, 'pistole', 'dmg'), true); assert.equal(s.scrap, left); }
+  assert.equal(buyUpgrade(s, 'pistole', 'dmg'), false); assert.equal(buyUpgrade(s, 'rakete', 'dmg'), false); assert.equal(s.scrap, 90);
+});
+test('a finished level is booked once and unlocks what it promises', () => {
+  const s = repair({}); const w = new World('1-1'); const run = new Run(s, w, 'bruce');
+  w.kills = 100; w.scrap = 250; w.xp = 1300; w.score = 9000; w.tick = 60 * 200; w.bossDown = true; [1, 2, 3].forEach((n) => w.secrets.add(n)); ['mp', 'schrot', 'flamme', 'ente'].forEach((n) => w.found.add(n));
+  run.flush(); run.flush(); assert.equal(s.stats.kills, 100); assert.equal(s.scrap, 250);
+  const r = run.finish(); assert.equal(run.finish(), r); assert.equal(s.stats.wins, 1);
+  assert.equal(r.score, 9000 + 100 * 20 + 5000 + 3000); assert.equal(r.record, true);
+  for (const id of ['manni', 'nick', 'schraube', 'nebel', 'kalle', 'uschi']) assert.ok(r.news.some((n) => n.id === id), id);
+  assert.equal(news(s).length, 0);
+});

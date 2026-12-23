@@ -1,0 +1,181 @@
+// Paints the ground pixel by pixel: grass, earth, rock, ruins, cave walls and planks.
+import { T } from '../game/grid.js';
+import { makeCanvas } from './bake.js';
+import { hash, noise, cells, rgb } from './noise.js';
+import { growProps } from './props.js';
+
+export const CHUNK = 12 * T;
+const ramp = (list) => list.map(rgb);
+const EARTH = ramp(['#9a6238', '#7a4a2e', '#5b3526', '#40251f', '#2a181b', '#190f17', '#100a12']);
+const GRASS = ramp(['#e2f25c', '#a6da3e', '#6cb934', '#3f8c31', '#24622c', '#17402a']);
+const ROCK = ramp(['#a9a4c9', '#7b78a6', '#565484', '#3d3b66', '#29274a', '#1a1733', '#100d22']);
+const MOSS = ramp(['#8ff0b4', '#4fc08c', '#2c8a70', '#1d5a58']);
+const BRICK = ramp(['#d9c79a', '#b9a47a', '#99865f', '#7a6a4e', '#564a3c', '#35302e', '#100a12']);
+const WALL = ramp(['#37325c', '#2c284e', '#231f41', '#1a1733', '#120f26']);
+const WOOD = ramp(['#e0aa62', '#b87a3e', '#8f5a2e', '#643b22', '#3a2118']);
+const OUT = rgb('#140b16');
+const DEEP = [5, 12, 24, 40, 60, 84];
+
+/** Distance in pixels to the next pixel where mask is 0, up to about 100. */
+function distances(mask, w, h) {
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = mask[i] ? 200 : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!d[i]) continue;
+    let m = d[i];
+    if (x) m = Math.min(m, d[i - 1] + 1);
+    if (y) { m = Math.min(m, d[i - w] + 1); if (x) m = Math.min(m, d[i - w - 1] + 1.41); if (x < w - 1) m = Math.min(m, d[i - w + 1] + 1.41); }
+    d[i] = m;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x;
+    if (!d[i]) continue;
+    let m = d[i];
+    if (x < w - 1) m = Math.min(m, d[i + 1] + 1);
+    if (y < h - 1) { m = Math.min(m, d[i + w] + 1); if (x) m = Math.min(m, d[i + w - 1] + 1.41); if (x < w - 1) m = Math.min(m, d[i + w + 1] + 1.41); }
+    d[i] = m;
+  }
+  return d;
+}
+const steps = (list, v, x, y) => {
+  // A checker pattern softens the border between two shades, as in hand-made pixel art.
+  let k = 0;
+  while (k < DEEP.length && v > DEEP[k]) k++;
+  if (k > 0 && v - DEEP[k - 1] < 3 && (x + y) % 2) k--;
+  return list[Math.min(k, list.length - 1)];
+};
+
+export function paintChunk(grid, n) {
+  const M = 60;
+  const W = CHUNK + M * 2;
+  const H = grid.h * T;
+  const x0 = n * CHUNK - M;
+  const tile = (px, py) => grid.at(Math.floor(px / T), Math.floor(py / T));
+  const isSolid = (c) => c === '#' || c === 'R';
+  const mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) mask[y * W + x] = isSolid(tile(x0 + x, y)) ? 1 : 0;
+  const inside = distances(mask, W, H);
+  const inverse = mask.map((v) => 1 - v);
+  const outside = distances(inverse, W, H);
+  // Rock where a cave is close by.
+  const rocky = new Map();
+  const nearCave = (tx, ty) => {
+    const key = ty * grid.w + tx;
+    if (!rocky.has(key)) {
+      let yes = false;
+      for (let j = -3; j <= 3 && !yes; j++) for (let i = -3; i <= 3 && !yes; i++) yes = grid.at(tx + i, ty + j) === 'c' || grid.at(tx + i, ty + j) === 'X';
+      rocky.set(key, yes);
+    }
+    return rocky.get(key);
+  };
+  const el = makeCanvas(CHUNK, H);
+  const c = el.getContext('2d');
+  const image = c.createImageData(CHUNK, H);
+  const out = image.data;
+  const up = new Uint16Array(W).fill(99);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const m = y * W + x;
+    up[x] = mask[m] ? Math.min(999, up[x] + 1) : 0;
+    if (x < M || x >= W - M) continue;
+    if (inside[m] > 96) { const q = (y * CHUNK + x - M) * 4; const deep = EARTH[6]; out[q] = deep[0]; out[q + 1] = deep[1]; out[q + 2] = deep[2]; out[q + 3] = 255; continue; }
+    if (!mask[m] && tile(x0 + x, y) === '.') continue;
+    const gx = x0 + x;
+    const i = (y * CHUNK + x - M) * 4;
+    let col = null;
+    let f = 1;
+    const wob = noise(gx * 0.16, y * 0.16, 3);
+    if (mask[m]) {
+      const u = up[x];
+      const bite = u > 9 ? wob * 4.5 - 0.6 : 0;
+      const depth = inside[m] - bite;
+      const kind = tile(gx, y);
+      const jx = Math.floor((gx + (noise(gx * 0.06, y * 0.06, 8) - 0.5) * 40) / T);
+      const rock = kind === '#' && nearCave(jx, Math.floor((y + (wob - 0.5) * 30) / T));
+      if (depth <= 0) col = null;
+      else if (depth <= 1.3 && u > 1) col = OUT;
+      else if (kind === 'R') {
+        const row = Math.floor(y / 12); const bx = gx + (row % 2) * 12;
+        const id = hash(Math.floor(bx / 24), row, 2);
+        const lx = ((bx % 24) + 24) % 24; const ly = y % 12;
+        const mortar = lx < 1 || ly < 1 || (id > 0.8 && Math.abs(lx - 12 - wob * 6 + ly * 0.5) < 0.8);
+        let k = 1 + Math.floor(id * 2.6) + (ly > 9 || lx > 21 ? 1 : 0) - (ly === 1 || lx === 1 ? 1 : 0);
+        k += depth > 34 ? 1 : 0; k += depth > 62 ? 1 : 0; k += depth > 90 ? 1 : 0;
+        if (noise(gx * 0.4, y * 0.4, 12) > 0.82) k++;
+        col = mortar ? BRICK[depth > 50 ? 6 : 5] : BRICK[Math.max(0, Math.min(6, k))];
+      } else if (rock) {
+        const [edge, id, ox, oy] = cells(gx, y, 21, 4);
+        let k = depth + (id - 0.5) * 14 + (noise(gx * 0.3, y * 0.3, 6) - 0.5) * 6;
+        if (edge < 1.5) k += 26; else if (oy < -3 && ox < 2) k -= 9;
+        col = steps(ROCK, k, gx, y);
+      } else {
+        const k = depth + (noise(gx * 0.09, y * 0.13, 5) - 0.5) * 16;
+        col = steps(EARTH, k, gx, y);
+        const [, id, ox, oy] = cells(gx, y, 30, 7);
+        const r = 3 + id * 14; const d = Math.hypot(ox, oy * 1.35);
+        if (id < 0.34 && depth > 8 && d < r) { const s = d > r - 1.2 ? 4 : ox + oy < -r * 0.35 ? 1 : ox + oy > r * 0.5 ? 3 : 2; col = steps(ROCK, DEEP[Math.min(5, s)] - 2 + (depth > 45 ? 20 : 0), gx, y); f = 0.95; }
+        else if (depth < 70 && Math.abs(noise(gx * 0.05, y * 0.02, 15) - 0.5) < 0.012) col = EARTH[Math.min(6, 3 + (depth > 26 ? 1 : 0))];
+      }
+      if (col && col !== OUT || u <= 1) {
+        // Something green grows on everything that sees the sky.
+        const above = u <= 14 ? grid.at(Math.floor(gx / T), Math.floor((y - u) / T)) : '#';
+        const list = rock ? MOSS : GRASS;
+        const full = kind === 'R' ? 2.5 : rock ? 2 : 5;
+        const limit = full + noise(gx * 0.36, 1, 21) * full * 1.35 + (hash(gx, 3) > 0.78 ? 2.5 : 0);
+        if (above !== '#' && above !== 'R' && above !== 'X' && !(kind === 'R' && noise(gx * 0.05, 0, 31) < 0.3)) {
+          if (u <= limit) col = list[Math.min(list.length - 1, Math.floor(((u - 1) / limit) * (list.length - 1) + (hash(gx, u) > 0.8 ? 1 : 0)))];
+          else if (u <= limit + 1.6) { col = OUT; }
+        }
+      }
+    }
+    if (!col) {
+      const here = tile(gx, y);
+      const jy = y + (noise(gx * 0.07, y * 0.07, 19) - 0.5) * 34;
+      const back = tile(gx + (noise(gx * 0.07, y * 0.07, 18) - 0.5) * 34, jy);
+      if (here === 'c' || here === 'X' || ((here === '=' || mask[m]) && nearCave(Math.floor(gx / T), Math.floor(y / T))) || (here === '=' && back === 'c')) {
+        const open = here !== 'X' && back === '.' ;
+        if (!open || mask[m]) {
+          const [edge, id, ox, oy] = cells(gx, y * 1.15, 34, 14);
+          let k = 1 + id * 1.8 + (oy < -7 && ox < 3 ? -0.8 : 0) + (edge < 2 ? 1.5 : 0);
+          const o = outside[m];
+          if (o < 7) k += 2; else if (o < 15) k += 1;
+          col = WALL[Math.max(0, Math.min(4, Math.floor(k + ((gx + y) % 2) * 0.35)))];
+        }
+      }
+    }
+    if (tile(gx, y) === '=' ) {
+      const ly = y % T; const id = hash(Math.floor(gx / 17), 5);
+      const lx = ((gx % 17) + 17) % 17;
+      const ty = Math.floor(y / T); const tx = Math.floor(gx / T);
+      if (ly < 9) {
+        const k = ly === 0 ? 0 : ly < 5 ? 1 + (noise(gx * 0.12, ly * 0.8, 41) > 0.6 ? 1 : 0) : ly < 7 ? 3 : 4;
+        col = lx < 1 || ly === 8 ? OUT : WOOD[Math.min(4, k + (id > 0.7 ? 1 : 0))];
+        if (ly < 4 && (lx === 3 || lx === 13) && ly === 2) col = OUT;
+      } else {
+        const left = grid.at(tx - 1, ty) !== '='; const right = grid.at(tx + 1, ty) !== '=';
+        const px = left ? (gx % T) - 6 : right ? T - 6 - (gx % T) : 99;
+        if ((left || right) && px >= 0 && px < 11 - (ly - 9) * 0.8 && ly < 21) col = px < 1 || px > 9.4 - (ly - 9) * 0.8 ? OUT : WOOD[3];
+      }
+    }
+    if (!col) continue;
+    out[i] = col[0] * f; out[i + 1] = col[1] * f; out[i + 2] = col[2] * f; out[i + 3] = 255;
+  }
+  c.putImageData(image, 0, 0);
+  growProps(c, grid, n * CHUNK, CHUNK, nearCave);
+  return el;
+}
+
+/** A cracked block that can be smashed. */
+export function crackedBlock() {
+  const el = makeCanvas(T, T);
+  const c = el.getContext('2d');
+  const image = c.createImageData(T, T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const [edge, id, ox, oy] = cells(x + 3, y + 5, 11, 77);
+    const k = edge < 1.4 ? 5 : 1 + Math.floor(id * 2) + (oy < -1 && ox < 1 ? -1 : 0);
+    const col = x < 1 || y < 1 || x > T - 2 || y > T - 2 ? OUT : ROCK[Math.max(0, k)];
+    image.data.set([col[0], col[1], col[2] * 0.86, 255], (y * T + x) * 4);
+  }
+  c.putImageData(image, 0, 0);
+  return el;
+}

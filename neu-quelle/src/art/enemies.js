@@ -1,0 +1,224 @@
+import { bake, cel, oval, box, poly, flat, dot, line, limb, joint, dark, light } from './bake.js';
+
+const INK = '#1c1020';
+const WHITE = '#fff6e0';
+const eye = (c, x, y, r, px = 1, py = 0, iris = INK, pr = r * 0.5) => { dot(c, INK, x, y, r + 0.9); dot(c, WHITE, x, y, r); dot(c, iris, x + px, y + py, pr); };
+const legPair = (c, p, moving, { hip, w, len, stride, color, shoe }) => {
+  for (const [q, shade] of [[p + Math.PI, 0.3], [p, 0]]) {
+    const foot = moving ? [Math.cos(q) * stride, -Math.max(0, Math.sin(q)) * 6] : [shade ? -5 : 5, 0];
+    const from = [shade ? -3 : 3, -hip];
+    const to = [foot[0], foot[1] - 3];
+    limb(c, dark(color, shade), w, [from, joint(from, to, Math.max(len, Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + 0.2), 1), to]);
+    oval(c, dark(shoe, shade), foot[0] + 2, foot[1] - 2.4, w * 0.9 + 1.5, 2.8, 0, 1);
+  }
+};
+
+// anims: walk, attack (0 = getting ready, 1 = striking, 2 = after)
+const PAINT = {
+  gob(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    legPair(c, p, anim === 'walk', { hip: 13, w: 4.4, len: 7, stride: 10, color: '#7d9a35', shoe: '#6b3d28' });
+    c.save(); c.translate(0, -13 - Math.abs(Math.sin(p)) * 1.6); c.rotate([-0.25, 0.35, 0.1][at] ?? 0.1);
+    poly(c, '#8a4a32', [[-9, 2], [-8, -13], [7, -13], [10, 2], [5, 6], [1, 2], [-4, 6]], 3);
+    line(c, '#e0c080', 1.6, [[-8, -4], [9, -4]]);
+    const reach = [-6, 15, 6][at] ?? 2;
+    c.save(); c.translate(4 + reach, -8); c.rotate(at === 0 ? -0.35 : 0);
+    line(c, dark('#8a96a8', 0.7), 4.4, [[-16, 0], [22, 0]]); line(c, '#aab4c4', 2.6, [[-16, 0], [22, 0]]);
+    for (const y of [-4, 0, 4]) line(c, '#dfe5f0', 1.8, [[22, y], [31, y]]); line(c, '#aab4c4', 2.4, [[22, -4], [22, 4]]);
+    c.restore();
+    oval(c, '#9dbb42', 4 + reach * 0.8, -7, 3.6, 3.4, 0, 1);
+    c.translate(1, -15); c.rotate(at === 1 ? -0.2 : 0);
+    poly(c, '#9dbb42', [[-6, -8], [-22, -15], [-7, -1]], 1.5); poly(c, '#d98a7a', [[-8, -7], [-17, -12], [-8, -4]], 0, 0);
+    cel(c, '#9dbb42', () => { c.moveTo(-9, -6); c.quadraticCurveTo(-7, -17, 3, -16); c.quadraticCurveTo(13, -14, 11, -4); c.quadraticCurveTo(7, 4, -3, 2); c.quadraticCurveTo(-9, 0, -9, -6); }, 3, 1);
+    poly(c, '#b4d050', [[8, -9], [20, -5], [9, -2]], 1.4);
+    eye(c, 1, -8, 3.2, 1.2, 0, '#c4322b', 1.4); eye(c, 8, -9, 2.6, 0.9, 0, '#c4322b', 1.2);
+    line(c, INK, 1.8, [[-3, -13], [4, -10.6]]); line(c, INK, 1.8, [[6, -11.4], [11, -13]]);
+    poly(c, '#4a0f1e', [[-3, -2], [8, -1.4], [4, 2 + (at === 1 ? 2 : 0)], [-1, 1]], 0, 0.8); poly(c, WHITE, [[0, -1.8], [2, -1.6], [1, 1]], 0, 0); poly(c, WHITE, [[4, -1.6], [6, -1.4], [5, 1]], 0, 0);
+    // A colander for a helmet.
+    cel(c, '#aab4c4', () => { c.moveTo(-10, -10); c.quadraticCurveTo(-8, -21, 2, -21); c.quadraticCurveTo(12, -20, 13, -11); c.closePath(); }, 3, 1);
+    for (const [x, y] of [[-5, -13], [0, -13.4], [5, -13.4], [-2, -17], [3.4, -17.2]]) dot(c, '#3a404c', x, y, 0.9);
+    c.restore();
+  },
+  kroete(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    const puff = at === 0 ? 5 : 0;
+    const hop = anim === 'walk' ? Math.max(0, Math.sin(p)) * 3 : 0;
+    c.translate(0, -hop);
+    for (const s of [-1, 1]) { oval(c, dark('#4f8a6a', s < 0 ? 0.3 : 0), s * 12 - 2, -8, 8, 7, s * 0.4, 2); oval(c, '#e0a03c', s * 14, -1.8 + hop * 0.4, 7, 2.6, 0, 1); }
+    cel(c, '#5aa27c', () => { c.moveTo(-17, -6); c.quadraticCurveTo(-18, -26, 2, -27); c.quadraticCurveTo(20, -26, 19, -8); c.quadraticCurveTo(2, 1, -17, -6); }, 5, 1);
+    for (const [x, y, r] of [[-11, -17, 2.2], [-6, -23, 1.8], [-13, -10, 1.6], [2, -24, 1.4]]) oval(c, '#8a5a9c', x, y, r, r, 0, 0.8);
+    oval(c, '#e6d9a0', 9, -7 - puff * 0.4, 9 + puff, 6 + puff, 0, 3);
+    oval(c, '#5aa27c', 2, -28, 6, 6, 0, 1.5); oval(c, '#5aa27c', 13, -27, 5, 5, 0, 1.5);
+    eye(c, 3, -28.6, 3.8, 0.8, 0, '#7a1f5c', 1.7); eye(c, 14, -27.6, 3.2, 0.7, 0, '#7a1f5c', 1.4);
+    if (at === 1) { oval(c, '#4a0f1e', 17, -16, 5, 5.4, 0, 0); dot(c, '#b8f03c', 18, -15, 2.6); } else line(c, INK, 1.6, [[2, -15], [12, -13.6], [20, -17]]);
+    line(c, '#b8f03c', 1.6, [[17, -15], [17, -11]]);
+  },
+  brumm(c, anim, i, p) {
+    const f = i % 2 ? 1 : -1;
+    const at = anim === 'attack';
+    c.translate(0, -16); c.rotate(at ? 0.7 : 0.08);
+    c.globalAlpha = 0.75;
+    for (const [x, a] of [[-4, -0.5], [3, 0.1]]) { c.save(); c.translate(x, -8); c.rotate(a + f * 0.35); dot(c, INK, 0, -9, 5.8, 11); dot(c, '#bfe8f4', 0, -9, 4.8, 10); line(c, '#fff', 1, [[0, -1], [-1, -16]]); c.restore(); }
+    c.globalAlpha = 1;
+    for (const x of [-5, 0, 5]) line(c, INK, 1.6, [[x, 5], [x - 3 + f, 12]]);
+    oval(c, '#3f5a8a', -7, 0, 12, 9.5, 0.2, 4); for (const x of [-13, -8, -3]) line(c, '#7fb0d8', 1.6, [[x, -6], [x - 1, 5]]);
+    oval(c, '#4c6ea8', 7, -3, 9, 8.4, 0, 3);
+    oval(c, '#d8311f', 5, -7, 6, 6.4, 0, 2); oval(c, '#d8311f', 14, -6, 4.6, 5.4, 0, 1.5);
+    dot(c, '#ff9a80', 3.6, -9, 1.7); dot(c, '#ff9a80', 13, -8, 1.3);
+    poly(c, '#c9ccd6', [[11, 1], [24, 7], [10, 5]], 1);
+    line(c, INK, 2.2, [[-1, -15], [8, -12]]); line(c, INK, 2.2, [[11, -11.6], [17, -14]]);
+  },
+  zwiebel(c, anim, i, p) {
+    const at = anim === 'attack';
+    const hot = at && i % 2;
+    const w = Math.sin(p) * 2;
+    legPair(c, p, true, { hip: 7, w: 2.6, len: 4.5, stride: 8, color: '#8a5a3a', shoe: '#5a2f4a' });
+    c.translate(0, -7 - Math.abs(Math.sin(p)) * 2);
+    const skin = hot ? '#ffe27a' : '#b0508f';
+    const body = () => { c.moveTo(0, 3); c.bezierCurveTo(-19, 3, -19, -20, -4, -24); c.quadraticCurveTo(-1, -26, -2 + w, -31); c.lineTo(3 + w, -31); c.quadraticCurveTo(3, -26, 6, -24); c.bezierCurveTo(20, -19, 18, 3, 0, 3); };
+    cel(c, skin, body, 4, 1);
+    c.save(); c.beginPath(); body(); c.clip();
+    for (const x of [-11, -5, 8, 13]) { c.strokeStyle = hot ? '#d8a02e' : '#83356a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -28); c.quadraticCurveTo(x * 1.5, -11, x * 0.3, 4); c.stroke(); }
+    c.restore();
+    line(c, '#e8d9a8', 1.8, [[0 + w, -31], [3 + w * 2, -36], [8 + w, -37]]);
+    dot(c, '#ff8b2e', 8 + w, -37, 2.6); dot(c, '#fff0a0', 8 + w, -37, 1.3);
+    eye(c, 0, -12, 4.2, 1, 0, INK, at ? 1 : 1.8); eye(c, 9, -12, 3.6, 0.8, 0, INK, at ? 0.9 : 1.6);
+    line(c, INK, 1.8, [[-5, -18], [3, -15.4]]); line(c, INK, 1.8, [[6, -15.6], [13, -18]]);
+    line(c, '#7fd8ff', 1.8, [[-1, -7], [-2, -2]]);
+    box(c, WHITE, -1, -5.6, 11, 4, 1, 0.6); for (const x of [2, 4.6, 7.2]) line(c, INK, 0.8, [[x, -5.6], [x, -1.6]]);
+  },
+  deckel(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    legPair(c, p, anim === 'walk', { hip: 14, w: 5.6, len: 7.5, stride: 8, color: '#5a6478', shoe: '#3a404c' });
+    c.save(); c.translate(0, -14 - Math.abs(Math.sin(p)) * 1.2); c.rotate([-0.2, 0.25, 0][at] ?? 0);
+    box(c, '#8a5a9c', -10, -19, 20, 23, 4, 4); line(c, '#5b2a6b', 3, [[-10, -3], [10, -3]]); dot(c, '#ffc61a', 3, -3, 2.2);
+    c.translate(1, -20);
+    oval(c, '#e8a878', 2, -7, 8, 8.4, 0, 2.5);
+    cel(c, '#aab4c4', () => { c.moveTo(-10, -4); c.lineTo(-9, -15); c.quadraticCurveTo(1, -21, 12, -14); c.lineTo(12, -9); c.lineTo(1, -8); c.lineTo(0, -2); c.closePath(); }, 3, 1);
+    flat(c, INK, 2, -8, 9, 3); dot(c, '#ff4b3a', 5, -6.6, 1.2); dot(c, '#ff4b3a', 9, -6.6, 1.2);
+    poly(c, '#d8311f', [[-3, -17], [-14, -25], [-16, -14], [-8, -13]], 2);
+    line(c, '#6b3d28', 3, [[3, 0], [10, 1]]);
+    c.restore();
+    // The pot lid is a shield as tall as the knight.
+    c.save(); c.translate([10, 21, 17][at] ?? 15, -24);
+    cel(c, '#c2ccd9', () => c.ellipse(0, 0, 6.5, 19, 0.06, 0, 7), 4, 1.2); line(c, '#f4f8ff', 1.8, [[-3, -12], [-3.4, 2]]); oval(c, '#3a404c', 5, 0, 3.4, 5, 0, 1); dot(c, '#8d96a8', -1, 11, 1.2); dot(c, '#8d96a8', -1, -14, 1.2);
+    c.restore();
+  },
+  keiler(c, anim, i, p) {
+    const run = anim === 'attack';
+    const q = run ? p * 1.0 : p;
+    const s = run ? 13 : 7;
+    for (const [x, o, shade] of [[-17, 0, 0.35], [15, 1.6, 0.35], [-22, 3.1, 0], [11, 4.7, 0]]) {
+      const f = [x + Math.cos(q + o) * s, -Math.max(0, Math.sin(q + o)) * 6];
+      limb(c, dark('#6b4638', shade), 6.4, [[x, -17], [(x + f[0]) / 2 + 2, -9], [f[0], f[1] - 3]]); box(c, dark('#2f2026', shade), f[0] - 4, f[1] - 4, 8, 4, 1, 1);
+    }
+    c.translate(0, -Math.abs(Math.sin(q)) * (run ? 3 : 1.2));
+    line(c, '#6b4638', 2.4, [[-33, -29], [-39, -34], [-36, -39]]);
+    cel(c, '#855a45', () => { c.moveTo(-34, -20); c.bezierCurveTo(-37, -44, -10, -47, 8, -45); c.bezierCurveTo(28, -42, 30, -14, 18, -11); c.bezierCurveTo(-4, -6, -30, -8, -34, -20); }, 7, 1);
+    for (let k = 0; k < 9; k++) poly(c, k % 2 ? '#3a262c' : '#54363a', [[-28 + k * 5, -40 - Math.sin(k * 0.4) * 5], [-31 + k * 5, -52 - (k % 3) * 2.4], [-22 + k * 5, -42 - Math.sin(k * 0.4) * 5]], 1);
+    c.save(); c.translate(17, -29); c.rotate(run ? 0.35 : 0.05 + Math.sin(p) * 0.05);
+    poly(c, '#6b4638', [[-6, -12], [-12, -24], [2, -15]], 1.5);
+    cel(c, '#96694f', () => { c.moveTo(-12, -12); c.quadraticCurveTo(2, -18, 11, -9); c.lineTo(25, -3); c.lineTo(25, 8); c.lineTo(8, 11); c.quadraticCurveTo(-12, 12, -12, -12); }, 4, 1);
+    oval(c, '#d98a7a', 25, 2.4, 4, 6, 0, 1.5); dot(c, INK, 25.6, 0.4, 1); dot(c, INK, 25.6, 4.4, 1);
+    cel(c, '#fff0c8', () => { c.moveTo(14, 8); c.quadraticCurveTo(24, 10, 23, -5); c.quadraticCurveTo(17, 1, 11, 3); c.closePath(); }, 1.4, 1);
+    eye(c, 6, -6, 3, 1, 0, '#ff4b3a', 1.4); line(c, INK, 2.6, [[0, -12], [10, -8]]);
+    line(c, '#ffc61a', 2, [[24, 8], [27, 13], [30, 8]]);
+    c.restore();
+    poly(c, '#d8311f', [[2, -44], [14, -43], [12, -13], [4, -12]], 2); flat(c, WHITE, 5, -33, 6, 9); line(c, INK, 1.4, [[7, -31], [7, -26]]);
+  },
+  pflanze(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    const sway = Math.sin(p) * 4;
+    const head = [[-8, -26], [24, -34], [8, -36]][at] ?? [sway, -40];
+    for (const s of [-1, 1]) for (const k of [0, 1]) { c.save(); c.scale(s, 1); cel(c, k ? '#3f8a4a' : '#2f6e44', () => { c.moveTo(0, -2); c.quadraticCurveTo(12, -18 + k * 8, 25 - k * 3, -8 + k * 6); c.quadraticCurveTo(14, -4, 0, 0); }, 2, 1); c.restore(); }
+    limb(c, '#5aa24a', 5.4, [[0, 0], [-6 - sway * 0.4, -14], [head[0] * 0.4, -25], [head[0], head[1] + 4]]);
+    c.save(); c.translate(head[0], head[1]); c.rotate(at === 1 ? 0.1 : at === 0 ? -0.5 : -0.1);
+    const open = at === 0 ? 0.75 : at === 1 ? 0.12 : 0.35 + Math.sin(p) * 0.1;
+    for (const s of [1, -1]) {
+      c.save(); c.rotate(s * open);
+      cel(c, s > 0 ? '#c23a6b' : '#e0527f', () => { c.moveTo(-9, 0); c.quadraticCurveTo(-6, s * 15, 10, s * 13); c.quadraticCurveTo(23, s * 9, 24, 0); c.closePath(); }, 3, 1);
+      for (let k = 0; k < 5; k++) poly(c, WHITE, [[2 + k * 4.4, 0], [6 + k * 4.4, 0], [4 + k * 4.4, -s * 5]], 0, 0.7);
+      for (const [x, y] of [[1, 7], [9, 9], [15, 5]]) dot(c, '#ffb3c8', x, s * y, 1.3);
+      c.restore();
+    }
+    for (let k = 0; k < 5; k++) { const a = 2 + k * 0.55; poly(c, '#ffc61a', [[-8, -2], [-8 + Math.cos(a) * 14, Math.sin(a) * 14], [-8, 3]], 1); }
+    c.restore();
+  },
+  pilz(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    const sq = at === 0 ? 0.75 : at === 1 ? 1.15 : 1 + Math.sin(p) * 0.03;
+    c.scale(1 / Math.sqrt(sq), sq);
+    cel(c, '#e6d9b0', () => { c.moveTo(-9, 0); c.quadraticCurveTo(-6, -12, -8, -20); c.lineTo(8, -20); c.quadraticCurveTo(7, -10, 10, 0); c.closePath(); }, 3, 1);
+    cel(c, '#7a4fb0', () => { c.moveTo(-23, -17); c.quadraticCurveTo(-20, -40, 1, -40); c.quadraticCurveTo(22, -40, 24, -17); c.quadraticCurveTo(1, -10, -23, -17); }, 6, 1);
+    for (const [x, y, r] of [[-12, -26, 4], [2, -33, 4.6], [14, -25, 3.6], [-2, -21, 2.4]]) dot(c, '#7ef0c0', x, y, r, r * 0.8);
+    if (at < 0) { line(c, INK, 1.6, [[-4, -10], [0, -9]]); line(c, INK, 1.6, [[4, -9], [8, -10]]); dot(c, INK, 3, -4, 1.4); } else { eye(c, -1, -10, 3, 0.8); eye(c, 6, -10, 2.8, 0.8); oval(c, '#4a0f1e', 3, -3.4, 4, 2.6, 0, 0); }
+  },
+  griller(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    legPair(c, p, anim === 'walk', { hip: 19, w: 10, len: 10.5, stride: 12, color: '#3c4450', shoe: '#23262f' });
+    c.save(); c.translate(0, -19 - Math.abs(Math.sin(p)) * 2); c.rotate([-0.15, 0.12, 0][at] ?? 0.03);
+    box(c, '#c23a2c', -31, -34, 13, 30, 5, 4); box(c, '#8d96a8', -28, -39, 7, 6, 1, 1.5); flat(c, WHITE, -29, -22, 9, 7); line(c, INK, 1.6, [[-27, -20], [-22, -17]]);
+    cel(c, '#8a9a3c', () => { c.moveTo(-21, 2); c.quadraticCurveTo(-27, -34, -8, -39); c.lineTo(12, -39); c.quadraticCurveTo(28, -32, 22, 3); c.quadraticCurveTo(0, 12, -21, 2); }, 7, 1);
+    cel(c, '#f0ede0', () => { c.moveTo(-9, -31); c.lineTo(17, -31); c.lineTo(22, 6); c.quadraticCurveTo(4, 14, -12, 6); c.closePath(); }, 5, 1);
+    for (const [x, y, r] of [[0, -6, 4], [12, -16, 2.6], [8, 2, 3]]) dot(c, '#b03a24', x, y, r, r * 0.8);
+    line(c, '#e0a03c', 2.6, [[-20, -30], [-10, -10], [12, -8]]);
+    c.save(); c.translate(16, -15); c.rotate([-0.5, 0, 0][at] ?? 0.25);
+    limb(c, '#8a9a3c', 11, [[-10, -8], [0, 2], [12, 0]]); box(c, '#4a5164', 8, -5, 30, 9, 2, 3); poly(c, '#d98324', [[37, -8], [46, -10], [46, 9], [37, 7]], 2.5); oval(c, '#9dbb42', 13, 2, 6, 5.6, 0, 2);
+    c.restore();
+    c.translate(3, -39);
+    cel(c, '#9dac46', () => { c.moveTo(-11, 1); c.quadraticCurveTo(-13, -17, 1, -18); c.quadraticCurveTo(15, -17, 14, -2); c.quadraticCurveTo(4, 7, -11, 1); }, 4, 1);
+    eye(c, 1, -9, 3, 1, 0, '#ff8b2e', 1.4); eye(c, 9, -9, 2.8, 1, 0, '#ff8b2e', 1.3); line(c, INK, 2.8, [[-4, -14], [5, -11.6]]); line(c, INK, 2.8, [[7, -11.6], [14, -14]]);
+    poly(c, '#4a0f1e', [[-4, -3], [13, -4], [8, 3], [0, 3]], 0, 1); poly(c, WHITE, [[-2, 0], [1, -6], [3, 0]], 0.6, 0.8); poly(c, WHITE, [[8, 0], [10, -7], [12, -1]], 0.6, 0.8);
+    for (const [x, y] of [[-6, -26], [8, -27], [1, -30]]) oval(c, WHITE, x, y, 9, 8, 0, 2.5); box(c, WHITE, -11, -23, 24, 8, 2, 2);
+    c.restore();
+  },
+};
+const SIZE = { griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
+export const FRAMES = { walk: 8, attack: 3 };
+
+const cache = new Map();
+export function enemyFrame(kind, anim, i, res = 1) {
+  const key = `${kind}|${anim}|${i}|${res}`;
+  if (!cache.has(key)) {
+    const [w, h, x, y] = SIZE[kind] ?? [96, 76, 44, 62];
+    // The boar gallops while attacking, so its attack frames keep cycling.
+    const p = anim === 'attack' && kind === 'keiler' ? (i / 3) * Math.PI * 2 : (i / FRAMES.walk) * Math.PI * 2;
+    cache.set(key, bake(w, h, x, y, (c) => PAINT[kind](c, anim, i, p), { res }));
+  }
+  return cache.get(key);
+}
+
+// The Brokkolossus is put together from big parts that the game moves separately.
+const floret = (c, x, y, r, color) => {
+  for (let k = 0; k < 9; k++) { const a = k * 0.7 + x; oval(c, k % 2 ? color : light(color, 0.1), x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.5, r * 0.46, r * 0.42, 0, 4, 0.9); }
+  oval(c, color, x, y - r * 0.2, r * 0.66, r * 0.55, 0, 5, 0.9);
+  for (let k = 0; k < 16; k++) { const a = k * 2.4; const d = r * 0.2 * Math.sqrt(k) * 0.95; dot(c, k % 3 ? light(color, 0.28) : dark(color, 0.3), x + Math.cos(a) * d, y - r * 0.15 + Math.sin(a) * d * 0.8, 1.7); }
+};
+const BOSS = {
+  head(c, mood) {
+    const g = ['#3f8f3a', '#4a8a30', '#7a7a28'][mood] ?? '#3f8f3a';
+    cel(c, '#a8c66a', () => { c.moveTo(-31, 34); c.quadraticCurveTo(-39, -14, -20, -26); c.lineTo(24, -26); c.quadraticCurveTo(43, -10, 35, 34); c.quadraticCurveTo(2, 46, -31, 34); }, 9, 1.4);
+    if (mood < 2) floret(c, -42, -28, 25, g);
+    floret(c, 40, -31, 25, g); floret(c, -20, -47, 28, g); if (mood < 1) floret(c, 18, -52, 28, g); else { oval(c, '#d8e8a0', 18, -34, 16, 9, 0, 3); for (const x of [10, 17, 24]) dot(c, '#a8c66a', x, -35, 2); }
+    if (mood) { line(c, dark('#a8c66a', 0.5), 2.4, [[-26, 4], [-18, 12], [-24, 20]]); poly(c, WHITE, [[18, -14], [35, -9], [33, -3], [17, -8]], 1); }
+    for (const [x, r] of [[-9, 10], [17, 9]]) { dot(c, INK, x, -1, r + 1.6); dot(c, mood === 2 ? '#ffd0a0' : WHITE, x, -1, r); dot(c, '#c4322b', x + 3, 1, r * 0.5); dot(c, INK, x + 3.6, 1, r * 0.25); }
+    line(c, '#2f5a2a', 6, [[-24, -17], [-1, -8]]); line(c, '#2f5a2a', 6, [[10, -8], [31, -16]]);
+    const o = [5, 9, 14][mood];
+    c.fillStyle = '#3a0c1a'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(-18, 17); c.lineTo(26, 16); c.quadraticCurveTo(28, 20 + o * 1.3, 4, 20 + o * 1.4); c.quadraticCurveTo(-20, 20 + o * 1.3, -18, 17); c.fill(); c.stroke();
+    for (let k = 0; k < 6; k++) poly(c, '#fff0c8', [[-15 + k * 7, 17], [-9 + k * 7, 17], [-12 + k * 7, 23 + (k % 2) * 3]], 1, 0.9);
+  },
+  body(c) {
+    cel(c, '#94b658', () => { c.moveTo(-36, -42); c.quadraticCurveTo(-50, 4, -31, 36); c.lineTo(33, 36); c.quadraticCurveTo(53, 2, 38, -42); c.quadraticCurveTo(0, -56, -36, -42); }, 12, 1.4);
+    for (const x of [-22, -6, 11, 26]) { c.strokeStyle = '#6f9140'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, -44); c.quadraticCurveTo(x * 1.3, 0, x * 0.9, 36); c.stroke(); }
+    floret(c, -40, -36, 19, '#3f8f3a'); floret(c, 42, -36, 19, '#3f8f3a');
+    poly(c, '#7a4a2c', [[-40, 14], [42, 10], [42, 20], [-38, 25]], 3, 1.4); oval(c, '#e0a03c', 2, 17, 13, 11, 0, 4, 1.4); poly(c, '#d8311f', [[-4, 12], [8, 12], [2, 24]], 1, 1);
+    line(c, '#c9d98a', 3, [[-18, -30], [0, -25]]); line(c, '#c9d98a', 3, [[6, -25], [24, -30]]);
+  },
+  fist(c) { floret(c, 0, 0, 27, '#3a8436'); for (const x of [-12, 0, 12]) line(c, '#1f4a2a', 2.6, [[x, 4], [x + 2, 15]]); },
+  foot(c) { cel(c, '#7d9f48', () => { c.moveTo(-15, -22); c.lineTo(13, -22); c.quadraticCurveTo(29, -6, 27, 4); c.lineTo(-20, 4); c.closePath(); }, 5, 1.4); for (const x of [6, 14, 22]) oval(c, '#e8e0b0', x, 1, 4, 3.4, 0, 1); },
+};
+export function bossPart(part, mood = 0, res = 1) {
+  const key = `boss|${part}|${mood}|${res}`;
+  if (!cache.has(key)) cache.set(key, bake(part === 'head' ? 160 : 124, part === 'head' ? 148 : 112, part === 'head' ? 78 : 62, part === 'head' ? 92 : 60, (c) => BOSS[part](c, mood), { res, shade: 0.18 }));
+  return cache.get(key);
+}

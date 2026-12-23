@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/game/world.js';
+import { T } from '../src/game/grid.js';
+import { HERO_IDS, HEROES } from '../src/data/heroes.js';
+import { GUNS, MELEE, tuned } from '../src/data/weapons.js';
+import { newFoe } from '../src/game/foes.js';
+import { makeBot } from './bot.js';
+import { gunOf, ammoOf } from '../src/game/player.js';
+
+const make = (hero = 'bruce', load = {}) => { const w = new World('1-1'); w.foes = []; w.arenas = []; const p = w.addPlayer(hero, { guns: ['pistole'], melee: 'faust', ...load }); return { w, p }; };
+const run = (w, input, n, each) => { for (let i = 0; i < n; i++) { w.step([typeof input === 'function' ? input(i) : input]); each?.(i); } };
+const foe = (w, kind, x, y) => { const f = newFoe(w.nextId++, kind, x, y); f.active = f.seen = true; w.foes.push(f); return f; };
+
+test('nine heroes, each with different values', () => {
+  assert.equal(HERO_IDS.length, 9);
+  assert.equal(new Set(HERO_IDS.map((id) => [HEROES[id].hp, HEROES[id].speed, HEROES[id].special].join())).size, 9);
+});
+test('heroes run at their own speed and jump over three tiles', () => {
+  for (const id of HERO_IDS) {
+    const { w, p } = make(id);
+    run(w, {}, 5); const x = p.x; run(w, { x: 1 }, 60);
+    assert.ok(Math.abs((p.x - x) / 60 - HEROES[id].speed) < 0.7, id);
+    run(w, {}, 30); const y = p.y; let top = y;
+    run(w, { jump: true }, 30, () => { top = Math.min(top, p.y); });
+    assert.ok(y - top > 3 * T, `${id} jumps ${y - top}`);
+  }
+});
+test('sausage flies ten seconds, then falls and refills on the ground', () => {
+  const { w, p } = make('sausage');
+  let flown = 0;
+  run(w, {}, 5);
+  run(w, { jump: true }, 900, () => { if (p.flying) flown++; });
+  assert.ok(Math.abs(flown - 600) <= 2, `${flown}`);
+  run(w, {}, 200); const f = p.fuel; assert.ok(p.ground); run(w, {}, 60); assert.ok(p.fuel > f || p.fuel === 600);
+});
+test('every gun hurts a target in front and has to be reloaded', () => {
+  for (const id of GUNS) {
+    const { w, p } = make('sausage', { guns: [id] });
+    p.gun = p.guns.indexOf(id);
+    run(w, {}, 5);
+    const f = foe(w, 'griller', p.x + 110, p.y); f.stun = 9999;
+    run(w, { fire: true }, 150);
+    assert.ok(f.hp < f.maxHp, `${id} does damage`);
+    assert.ok(ammoOf(p) < gunOf(p).mag || p.reload > 0, `${id} uses ammo`);
+    run(w, {}, 5); p.ammo[id] = 0; run(w, {}, 400); assert.equal(ammoOf(p), gunOf(p).mag, `${id} reloads`);
+  }
+});
+test('every melee weapon hits, and a swing hits once', () => {
+  for (const id of MELEE) {
+    const { w, p } = make('bruce', { melee: id }); run(w, {}, 5);
+    const f = foe(w, 'griller', p.x + 40, p.y); f.stun = 9999;
+    run(w, (i) => ({ melee: i === 0 }), 60);
+    assert.ok(Math.abs(f.maxHp - f.hp - tuned(id).dmg * 1.3) < 0.01, `${id}: ${f.maxHp - f.hp}`);
+  }
+});
+test('the pot lid stops bullets from the front, not from behind', () => {
+  const { w, p } = make(); run(w, {}, 5);
+  const f = foe(w, 'deckel', p.x + 120, p.y);
+  f.face = -1; w.damage(f, 10, { x: p.x, shot: true }); assert.equal(f.hp, 70);
+  w.damage(f, 10, { x: f.x + 50, shot: true }); assert.equal(f.hp, 60);
+});
+test('dying brings the hero back to the last checkpoint with full life', () => {
+  const { w, p } = make(); run(w, {}, 5);
+  w.checkpoint = { x: 900, y: 25 * T }; p.safe = 0; w.damage(p, 999, { x: 0 });
+  assert.equal(p.dead, true); run(w, {}, 101);
+  assert.equal(p.dead, false); assert.equal(p.hp, p.maxHp); assert.ok(Math.abs(p.x - 900) < 5);
+});
+test('falling into a hole costs life and puts the hero back on firm ground', () => {
+  const { w, p } = make(); p.x = 48 * T; p.y = 27 * T; run(w, {}, 45); p.x = 51.5 * T; p.y = 28 * T;
+  run(w, {}, 80); assert.ok(p.hp < p.maxHp); assert.ok(p.x < 50 * T);
+});
+test('all nine specials work', () => {
+  for (const id of HERO_IDS) {
+    const { w, p } = make(id); p.x = 44 * T; p.y = 27 * T; run(w, {}, 10);
+    const f = foe(w, 'griller', p.x + 60, p.y); f.stun = 9999;
+    run(w, (i) => ({ special: i === 0 }), 140);
+    const effect = { nick: w.slowmo > 0, uschi: p.oven > 0 }[id] ?? f.hp < f.maxHp;
+    assert.ok(effect, id); assert.ok(p.specialCool > 0 || id === 'nebel', id);
+  }
+});
+test('secrets and weapon chests', () => {
+  const { w, p } = make();
+  for (const id of ['mp', 'flamme', 'schrot', 'ente']) { const q = w.pickups.find((c) => c.weapon === id); p.x = q.x; p.y = q.y; p.vy = 0; run(w, {}, 3); assert.ok(p.guns.includes(id), id); }
+  assert.equal(w.secrets.size, 3);
+});
+test('the courtyard fights three waves and then lets go', () => {
+  const w = new World('1-1'); const p = w.addPlayer('bruce', { guns: ['pistole'] });
+  const a = w.arenas[0]; p.x = a.from + 120; p.y = a.y; let waves = 0;
+  for (let i = 0; i < 3000 && a.state !== 'done'; i++) { p.safe = 9; w.step([{}]); if (i % 20 === 0) for (const f of w.foes) if (f.arena === a) f.dead = true; waves = Math.max(waves, a.wave); }
+  assert.equal(a.state, 'done'); assert.equal(waves, 3);
+});
+test('the boss goes through three moods, falls, and ends the level', () => {
+  const { w, p } = make(); const b = w.boss; p.x = b.from + 90; p.y = b.floor;
+  const states = new Set(); const moods = new Set();
+  for (let i = 0; i < 9000 && !w.done; i++) { p.safe = 9; w.step([{ x: Math.sin(i / 60) }]); states.add(b.state); moods.add(b.mood); if (i > 200 && !b.dead && i % 2 === 0) w.damage(b, 1.2, { x: 0 }); }
+  assert.deepEqual([...moods], [0, 1, 2]); assert.equal(w.done, true); assert.equal(w.bossDown, true);
+  for (const s of ['slam', 'toss', 'leap', 'roots', 'gas']) assert.ok(states.has(s), s);
+});
+test('the boss starts over when everyone is down', () => {
+  const { w, p } = make(); const b = w.boss; p.x = b.from + 90; p.y = b.floor; run(w, {}, 200); w.damage(b, 500, { x: 0 });
+  w.checkpoint = { x: 256 * T, y: 28 * T }; p.safe = 0; p.oven = 0; w.damage(p, 999, {}); run(w, {}, 5); assert.equal(b.hp, b.maxHp); assert.equal(b.awake, false);
+});
+test('the lid gives way after enough hits', () => { const { w, p } = make(); const f = foe(w, 'deckel', p.x + 120, p.y); f.face = -1; for (let i = 0; i < 14; i++) w.damage(f, 10, { x: p.x, shot: true }); assert.ok(f.hp < 70); });
+test('a simple player finishes the whole level with every hero, with real damage', () => {
+  for (const id of HERO_IDS) {
+    const w = new World('1-1', 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot();
+    for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
+    assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
+  }
+});
