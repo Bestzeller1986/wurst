@@ -28,6 +28,7 @@ export function explode(world, x, y, radius, dmg, side, look = 'boom', by = null
   for (let ty = Math.floor((y - radius * 0.7) / T); ty <= Math.floor((y + radius * 0.7) / T); ty++) {
     for (let tx = Math.floor((x - radius * 0.7) / T); tx <= Math.floor((x + radius * 0.7) / T); tx++) if (g.at(tx, ty) === 'X') world.breakWall(tx, ty);
   }
+  if (world.guest) return;
   for (const b of world.barrels) if (!b.dead && Math.hypot(b.x - x, b.y - 14 - y) < radius + 12) b.fuse ??= 8;
 }
 

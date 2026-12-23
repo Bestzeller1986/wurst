@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/game/world.js';
+import { report, takeReport, snapshot, apply, guestStep } from '../src/net/sync.js';
+import { newFoe } from '../src/game/foes.js';
+import { makeBot } from './bot.js';
+
+const LOAD = { guns: ['pistole'], melee: 'schlaeger' };
+/** Host and guests in one process. Messages take `lag` ticks and are turned into text like on the wire. */
+function game(heroes, lag = 5) {
+  const make = (guest) => { const w = new World('1-1', 11, heroes.length); w.guest = guest; heroes.forEach((h, i) => w.addPlayer(h, LOAD, i)); return w; };
+  const host = make(false); const guests = heroes.slice(1).map(() => make(true));
+  const toHost = guests.map(() => []); const toGuest = guests.map(() => []); const heard = guests.map(() => []); const last = guests.map(() => ({})); let bag = []; let tick = 0; let bytes = 0;
+  return { host, guests, heard, get bytes() { return bytes; }, step(inputs) {
+    tick++;
+    guests.forEach((g, i) => {
+      while (toGuest[i][0]?.at <= tick) heard[i].push(...apply(g, i + 1, JSON.parse(toGuest[i].shift().m)));
+      const input = inputs[i + 1]?.(g, g.players[i + 1]) ?? {};
+      guestStep(g, i + 1, input); toHost[i].push({ at: tick + lag, m: JSON.stringify(report(g.players[i + 1], input)) });
+      while (toHost[i][0]?.at <= tick) last[i] = takeReport(host, host.players[i + 1], JSON.parse(toHost[i].shift().m)) ?? last[i];
+    });
+    host.step([inputs[0]?.(host, host.players[0]) ?? {}, ...last]);
+    bag.push(...host.events);
+    if (tick % 3 === 0) { guests.forEach((g, i) => { const m = JSON.stringify(snapshot(host, i + 1, bag)); bytes = Math.max(bytes, m.length); toGuest[i].push({ at: tick + lag, m }); }); bag = []; }
+  } };
+}
+test('a guest moves at once and the host sees it a moment later', () => {
+  const g = game(['bruce', 'sausage']); g.host.foes = []; for (let i = 0; i < 20; i++) g.step([]);
+  const x = g.guests[0].players[1].x; g.step([null, () => ({ x: 1 })]); g.step([null, () => ({ x: 1 })]); assert.ok(g.guests[0].players[1].x > x);
+  for (let i = 0; i < 60; i++) g.step([null, () => ({ x: 1 })]); for (let i = 0; i < 40; i++) g.step([]);
+  assert.ok(Math.abs(g.guests[0].players[1].x - g.host.players[1].x) < 2); assert.ok(g.host.players[1].x > x + 100);
+});
+test("a guest's shots hurt enemies on the host, and the guest sees it", () => {
+  const g = game(['bruce', 'sausage']); g.host.foes = []; const f = newFoe(9000, 'griller', 330, 28 * 24); f.active = true; f.stun = 9999; g.host.foes.push(f);
+  for (let i = 0; i < 150; i++) g.step([null, () => ({ fire: true })]);
+  assert.ok(f.hp < f.maxHp); assert.ok(g.guests[0].foes[0].hp < f.maxHp); assert.ok(!g.heard[0].some((e) => e.type === 'shot' && e.own === 1));
+});
+test('a guest who dies comes back at the checkpoint on both sides', () => {
+  const g = game(['bruce', 'nick']); g.host.foes = []; for (let i = 0; i < 30; i++) g.step([]);
+  g.host.checkpoint = { x: 1330, y: 27 * 24 }; g.host.players[1].safe = 0; g.host.damage(g.host.players[1], 999, { x: 0 });
+  for (let i = 0; i < 20; i++) g.step([]); assert.equal(g.guests[0].players[1].dead, true);
+  for (let i = 0; i < 130; i++) g.step([]); assert.equal(g.guests[0].players[1].dead, false); assert.ok(Math.abs(g.guests[0].players[1].x - 1348) < 30); assert.ok(Math.abs(g.host.players[1].x - 1348) < 30);
+});
+test('nonsense from a guest is ignored', () => { const w = new World('1-1'); const p = w.addPlayer('bruce', LOAD); const x = p.x; for (const m of [null, 5, {}, { i: [], p: [] }, { i: [1], p: ['a', 2, 3, 4, 5, 6, 7, 8, 9, 0] }, { i: [1], p: [1e9, 1, 0, 0, 1, 0, 0, 0, 0, 0] }]) takeReport(w, p, m); assert.equal(p.x, x); });
+test('four play the whole level together over a slow line', () => {
+  const heroes = ['bruce', 'sausage', 'bob', 'kalle']; const g = game(heroes, 8); const bots = heroes.map(() => makeBot());
+  const acts = heroes.map((_, i) => (w, p) => (p.dead ? {} : bots[i].act(w, p)));
+  let n = 0; while (!g.host.done && n++ < 60 * 60 * 14) g.step(acts);
+  assert.ok(g.host.done, `stuck at ${bots.map((b) => b.at)}`); for (let i = 0; i < 30; i++) g.step([]);
+  for (const w of g.guests) { assert.equal(w.done, true); assert.equal(w.kills, g.host.kills); assert.equal(w.score, g.host.score); }
+  console.log(`# ${Math.round(n / 60)} s, largest picture ${Math.round(g.bytes / 1024)} KB`);
+});

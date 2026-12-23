@@ -12,6 +12,7 @@ import { meleeOf } from '../game/player.js';
 import { noise } from '../art/noise.js';
 
 const TAU = Math.PI * 2;
+const COLORS = ['#ffc61a', '#6ad8ff', '#ff8ac0', '#a8e84a'];
 const flashes = new Map();
 const white = (el, color = '#ffffff') => { let m = flashes.get(el); if (!m) flashes.set(el, m = {}); return (m[color] ??= tinted(el, color)); };
 const stamp = (c, el, x, y, flip = false) => {
@@ -306,6 +307,14 @@ export class Renderer {
       s.lineWidth = 3.4 * k; s.strokeStyle = '#160d1a'; s.strokeText(q.s, x, y); s.fillStyle = q.color; s.fillText(q.s, x, y);
     }
     s.globalAlpha = 1;
+    // Friends carry their name; an arrow at the edge shows where they went.
+    if (world.players.length > 1) world.players.forEach((p, i) => {
+      if (p === me || p.dead) return;
+      const x = p.x - cam.x; const y = p.y - cam.y - p.h - 20; const out = x < 0 || x > this.vw || y < 0 || y > this.vh;
+      const px = Math.max(20, Math.min(this.vw - 20, x)) * k; const py = Math.max(74, Math.min(this.vh - 14, y)) * k;
+      s.font = `${Math.round(11 * k)}px "Bowlby One", sans-serif`; s.lineWidth = 3 * k; s.strokeStyle = '#160d1a'; s.fillStyle = COLORS[i];
+      if (out) { const a = Math.atan2(y - this.vh / 2, x - this.vw / 2); s.save(); s.translate(px, py); s.rotate(a); s.beginPath(); s.moveTo(9 * k, 0); s.lineTo(-6 * k, -7 * k); s.lineTo(-6 * k, 7 * k); s.closePath(); s.stroke(); s.fill(); s.restore(); } else { s.strokeText(p.name, px, py); s.fillText(p.name, px, py); }
+    });
     // The sausage's tank, right where the eyes are.
     if (me.hero.id === 'sausage' && !me.dead && me.fuel < 598) {
       const x = (me.x - cam.x) * k; const y = (me.y - cam.y - 72) * k; const w = 38 * k;

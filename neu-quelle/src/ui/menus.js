@@ -9,7 +9,7 @@ import { prop } from '../art/props.js';
 import { play, setVolume } from '../core/audio.js';
 
 export class Menus {
-  /** app: {save, start(), resume(), restart(), quit(), preview(canvas)} */
+  /** app: see main.js */
   constructor(root, app) {
     this.root = root; this.app = app; this.timers = [];
     addEventListener('keydown', (e) => this.keys(e));
@@ -55,7 +55,7 @@ export class Menus {
     const go = (name, page, cls = '') => el('button', { class: `btn ${cls}`, 'data-first': cls === 'hot', onclick: () => this.show(page) }, name);
     return el('div', { class: 'page clear' }, el('div', { class: 'title' },
       el('h1', { class: 'logo' }, 'Bruce, Bob', el('em', {}, '& Sausage')),
-      el('div', { class: 'items' }, go('Kampagne', 'campaign', 'hot'), go('Charaktere', 'heroes'), go('Waffenarsenal', 'arsenal'), go('Bestwerte', 'records'), go('Erfolge', 'feats'), go('Einstellungen', 'settings')),
+      el('div', { class: 'items' }, go('Kampagne', 'campaign', 'hot'), this.app.canShare ? go('Zu viert spielen', 'multi') : null, go('Charaktere', 'heroes'), go('Waffenarsenal', 'arsenal'), go('Bestwerte', 'records'), go('Erfolge', 'feats'), go('Einstellungen', 'settings')),
       el('div', { class: 'me' }, el('span', { class: 'lv' }, lv), el('span', {}, s.name || 'Namenlose Legende'), el('div', { style: 'width:120px;display:flex' }, bar((s.xp - from) / (to - from))), this.coin())));
   }
 
@@ -74,6 +74,25 @@ export class Menus {
         el('small', { style: 'font-size:16px;color:#d8cdb8' }, 'Das ist das erste Level. Weitere folgen, sobald sie fertig sind.')))));
   }
 
+  multi(data = {}) {
+    const input = el('input', { type: 'text', class: 'code', maxlength: 4, value: data.code ?? '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Code des Raums', placeholder: 'ABCD', oninput: () => { input.value = this.app.cleanCode(input.value); join.disabled = input.value.length < 4; }, onkeydown: (e) => { if (e.key === 'Enter' && !join.disabled) join.click(); } });
+    const join = el('button', { class: `btn ${data.code ? 'hot' : ''}`, disabled: (data.code ?? '').length < 4, onclick: () => { input.blur(); this.app.join(input.value); } }, 'Beitreten');
+    return el('div', { class: 'page' }, this.head('Zu viert spielen'), el('div', { class: 'center' },
+      data.error ? el('div', { class: 'toast warn', style: 'animation:none', role: 'alert' }, data.error) : null,
+      data.wait ? el('div', { class: 'big', style: 'font-size:26px' }, data.wait) : el('div', { class: 'join' },
+        el('div', { class: 'col' }, el('h3', {}, 'Raum öffnen'), el('p', {}, 'Du bekommst einen Code mit vier Buchstaben. Den gibst du deinen Freunden.'), el('button', { class: `btn ${data.code ? '' : 'hot'}`, 'data-first': true, onclick: () => this.app.open() }, 'Raum öffnen')),
+        el('div', { class: 'col' }, el('h3', {}, 'Mitspielen'), el('p', {}, 'Tippe den Code ein, den du bekommen hast.'), el('div', { class: 'row' }, input, join)))));
+  }
+  lobby() {
+    const { room, save: s } = this.app; const boss = room.role === 'host';
+    const seats = [0, 1, 2, 3].map((i) => { const m = room.members[i]; return el('div', { class: `seat ${m ? '' : 'free'} ${i === room.slot && m ? 'you' : ''}` }, m ? this.live(m.hero, 'idle') : el('span', { class: 'big' }, '?'), el('b', {}, m ? m.name : 'Noch frei'), el('small', {}, m ? (i === 0 ? 'Gastgeber' : i === room.slot ? 'Du' : HEROES[m.hero].name) : '')); });
+    const share = el('button', { class: 'btn small', onclick: async () => { const url = `${location.origin}${location.pathname}?raum=${room.code}`; try { if (navigator.share) await navigator.share({ title: 'Bruce, Bob & Sausage', text: `Komm in meinen Raum: ${room.code}`, url }); else { await navigator.clipboard.writeText(url); share.textContent = 'Link kopiert'; } } catch (e) { if (e.name !== 'AbortError') share.textContent = `Code: ${room.code}`; } } }, 'Einladung teilen');
+    return el('div', { class: 'page' }, el('div', { class: 'head' }, el('button', { class: 'btn small', 'data-back': true, onclick: () => this.app.leave() }, 'Raum verlassen'), el('h2', {}, 'Raum'), el('span', { class: 'big roomcode' }, room.code), share, el('div', { class: 'gap' })),
+      el('div', { class: 'seats' }, seats),
+      el('div', { class: 'row', style: 'flex:none;flex-wrap:wrap' }, el('button', { class: 'btn small', onclick: () => this.show('heroes', { back: 'lobby' }) }, `Figur: ${HEROES[s.hero].name}`), el('button', { class: 'btn small', onclick: () => this.show('arsenal', { back: 'lobby' }) }, 'Waffen'), el('div', { style: 'flex:1' }),
+        boss ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.go() }, room.members.length > 1 ? `Los geht’s zu ${['', '', 'zweit', 'dritt', 'viert'][room.members.length]}` : 'Allein losgehen') : el('b', {}, 'Der Gastgeber startet die Runde.')));
+  }
+
   heroes(data = {}) {
     const s = this.app.save; const id = data.id ?? s.hero; const h = HEROES[id]; const open = isOpen(s, h);
     const stat = (name, v, c) => el('div', { class: 'stat' }, el('span', {}, name), bar(v, c));
@@ -83,7 +102,7 @@ export class Menus {
         el('div', { class: 'info' }, el('div', {}, el('h3', {}, h.name), el('div', { class: 'sub' }, h.title)), el('p', {}, h.about),
           stat('Leben', h.hp / 200, '#ff5a4a'), stat('Tempo', (h.speed - 1.8) / 3.2, '#6ad8ff'), stat('Sprung', (h.jump - 8.6) / 3.2, '#8fce3a'), stat('Nahkampf', h.melee / 2, '#ff8a2e'),
           el('div', { class: 'spec' }, el('b', {}, h.special), el('div', {}, h.specialText)), el('div', { class: 'pm' }, el('span', {}, h.plus), el('span', {}, h.minus)),
-          open ? el('button', { class: 'btn hot', disabled: s.hero === id, onclick: () => { s.hero = id; store(s); play('hello', { hero: id }); this.show('heroes', { ...data, id }); } }, s.hero === id ? 'Ausgewählt' : 'Auswählen') : this.need(h)))),
+          open ? el('button', { class: 'btn hot', disabled: s.hero === id, onclick: () => { s.hero = id; store(s); this.app.chosen(); play('hello', { hero: id }); this.show('heroes', { ...data, id }); } }, s.hero === id ? 'Ausgewählt' : 'Auswählen') : this.need(h)))),
       el('div', { class: 'faces' }, HERO_IDS.map((n) => el('button', { class: `face ${n === id ? 'on' : ''} ${isOpen(s, HEROES[n]) ? '' : 'lock'}`, 'aria-label': HEROES[n].name, onclick: () => look(n) }, picture(trim(heroFrame(n, 'idle', 0, true, 2), 0.62))))));
   }
 
@@ -92,9 +111,9 @@ export class Menus {
     const using = (n) => s.guns.includes(n) || s.melee === n;
     const cell = (n) => el('button', { class: `gun ${n === id ? 'on' : ''} ${isOpen(s, WEAPONS[n]) ? '' : 'lock'}`, onclick: () => this.show('arsenal', { ...data, id: n }) }, picture(trim(weaponSprite(n, 2))), el('b', {}, WEAPONS[n].name), el('small', {}, WEAPONS[n].cls), using(n) ? el('span', { class: 'use' }, 'dabei') : null);
     const line = (name, v, max, text) => el('div', { class: 'stat' }, el('span', {}, name), el('div', { class: 'row' }, bar(v / max), el('span', { style: 'min-width:74px' }, text)));
-    const equip = () => { if (melee) s.melee = id; else if (s.guns.includes(id)) { if (s.guns.length > 1) s.guns = s.guns.filter((n) => n !== id); } else s.guns = [id, s.guns[0]]; store(s); this.redraw(); };
+    const equip = () => { if (melee) s.melee = id; else if (s.guns.includes(id)) { if (s.guns.length > 1) s.guns = s.guns.filter((n) => n !== id); } else s.guns = [id, s.guns[0]]; store(s); this.app.chosen(); this.redraw(); };
     const label = melee ? (s.melee === id ? 'Dabei' : 'Mitnehmen') : s.guns.includes(id) ? (s.guns.length > 1 ? 'Ablegen' : 'Dabei') : 'Mitnehmen';
-    const upgrade = (key) => { const have = s.ups[id]?.[key] ?? 0; const price = UPGRADE_PRICE[have]; return el('div', { class: 'up' }, el('span', {}, UPGRADES[key]), el('div', { class: 'pips', role: 'img', 'aria-label': `Stufe ${have} von 3` }, [0, 1, 2].map((i) => el('i', { class: i < have ? 'full' : '' }))), el('button', { class: 'btn small', style: 'min-width:104px', disabled: price === undefined || s.scrap < price, onclick: () => { if (buyUpgrade(s, id, key)) play('buy'); this.redraw(); } }, price === undefined ? 'Fertig' : `${price} Schrott`)); };
+    const upgrade = (key) => { const have = s.ups[id]?.[key] ?? 0; const price = UPGRADE_PRICE[have]; return el('div', { class: 'up' }, el('span', {}, UPGRADES[key]), el('div', { class: 'pips', role: 'img', 'aria-label': `Stufe ${have} von 3` }, [0, 1, 2].map((i) => el('i', { class: i < have ? 'full' : '' }))), el('button', { class: 'btn small', style: 'min-width:104px', disabled: price === undefined || s.scrap < price, onclick: () => { if (buyUpgrade(s, id, key)) { play('buy'); this.app.chosen(); } this.redraw(); } }, price === undefined ? 'Fertig' : `${price} Schrott`)); };
     return el('div', { class: 'page' }, this.head('Waffenarsenal', data.back ?? 'title'), el('div', { style: 'flex:1;min-height:0' }, el('div', { class: 'split' },
       el('div', { class: 'guns' }, [...GUNS, ...MELEE].map(cell)),
       el('div', { class: 'info' }, (() => { const p = picture(trim(weaponSprite(id, 4)), w.name); p.style.cssText = `height:clamp(70px,20vh,150px);object-fit:contain;align-self:center${open ? '' : ';filter:brightness(0) opacity(.75)'}`; return p; })(),
@@ -136,7 +155,7 @@ export class Menus {
     return el('div', { class: 'page', style: 'background:rgba(9,10,22,.9)' }, el('div', { class: 'center' }, (() => { const c = this.live(this.app.save.hero, 'run'); c.style.height = '46vh'; return c; })()), el('div', { class: 'load' }, el('div', { style: 'font-size:22px' }, lines[Math.floor(Math.random() * lines.length)]), el('div', { class: 'bar' }, this.fill)));
   }
   pause() {
-    return el('div', { class: 'page' }, el('div', { class: 'center' }, el('h2', {}, 'Pause'), el('div', { class: 'stack' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.resume() }, 'Weiter'), el('button', { class: 'btn', onclick: () => this.app.restart() }, 'Level neu starten'), el('button', { class: 'btn', onclick: () => this.show('settings', { back: 'pause' }) }, 'Einstellungen'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Zum Hauptmenü'))));
+    return el('div', { class: 'page' }, el('div', { class: 'center' }, el('h2', {}, 'Pause'), this.app.shared ? el('p', {}, 'Die anderen spielen weiter. Deine Figur steht gerade nur herum.') : null, el('div', { class: 'stack' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.resume() }, 'Weiter'), this.app.shared ? null : el('button', { class: 'btn', onclick: () => this.app.restart() }, 'Level neu starten'), el('button', { class: 'btn', onclick: () => this.show('settings', { back: 'pause' }) }, 'Einstellungen'), el('button', { class: 'btn', onclick: () => this.app.quit() }, this.app.shared ? 'Runde verlassen' : 'Zum Hauptmenü'))));
   }
   result(r) {
     const cell = (n, v) => el('div', {}, el('span', {}, n), el('b', {}, v));
@@ -146,6 +165,6 @@ export class Menus {
       el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}, Verstecke ${r.secrets} von ${r.allSecrets}, Tode ${r.deaths}`),
       el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),
       r.news.length ? el('div', { class: 'newlist' }, r.news.map((n) => el('span', {}, `${{ hero: 'Neue Figur', weapon: 'Neue Waffe', feat: 'Erfolg' }[n.type]}: ${n.name}`))) : null,
-      el('div', { class: 'row' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü')))));
+      el('div', { class: 'row' }, this.app.shared ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.toRoom() }, 'Zurück zum Raum') : el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü')))));
   }
 }

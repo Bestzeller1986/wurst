@@ -15,7 +15,7 @@ export function newPlayer(world, heroId, loadout, slot) {
   const at = world.checkpoint;
   return {
     isHero: true, id: world.nextId++, slot, hero, x: at.x + slot * 18, y: at.y, vx: 0, vy: 0, w: hero.w, h: hero.h, face: 1, ground: false, wall: 0,
-    hp: hero.hp, maxHp: hero.hp, safe: 60, hurt: 0, dead: false, wait: 0,
+    hp: hero.hp, maxHp: hero.hp, safe: 60, hurt: 0, dead: false, wait: 0, warp: 0, hits: 0, name: loadout.name ?? '',
     guns, gun: 0, melee: loadout.melee ?? 'faust', ups: loadout.ups ?? {}, ammo: {}, cool: 0, reload: 0, kick: 0, spin: 0,
     swing: 0, swingLen: 1, swingHit: null, aim: 0, jumps: 0, coyote: 0, buffer: 0, held: {}, fuel: FUEL, flying: false,
     slide: 0, slideCool: 0, special: 0, specialCool: 0, oven: 0, dash: 0, stride: 0, home: { x: at.x, y: at.y },

@@ -11,7 +11,8 @@ import { newBoss, updateBoss } from './boss.js';
 export const GRAVITY = 0.62;
 
 export class World {
-  constructor(levelId, seed = 7) {
+  constructor(levelId, seed = 7, crew = 1) {
+    this.crew = crew; // how many play together: more heroes, tougher vegetables
     this.level = LEVELS[levelId]();
     this.grid = this.level.grid;
     this.seed = seed;
@@ -35,6 +36,7 @@ export class World {
     this.boss = null;
     this.events = [];
     this.wallHp = new Map();
+    this.broken = [];
     this.shake = 0;
     this.freeze = 0;
     this.slowmo = 0;
@@ -53,7 +55,11 @@ export class World {
     this.done = false;
     this.outro = 0;
     for (const t of this.level.things) this.place(t);
+    for (const f of this.foes) this.toughen(f);
+    if (this.boss) this.toughen(this.boss);
   }
+
+  toughen(f) { f.hp = f.maxHp = Math.round(f.maxHp * (1 + (this.crew - 1) * (f.isBoss ? 0.75 : 0.4))); return f; }
 
   /** The same seed always gives the same sequence. */
   random() {
@@ -103,11 +109,12 @@ export class World {
   /** opt: {x: where it came from, push, up, by, shot, blast, pierce, slow, burn, stun}. Returns 'blocked' if a shield stopped it. */
   damage(f, dmg, opt = {}) {
     if (f.dead) return null;
+    if (this.guest) return f.kind === 'deckel' && !opt.pierce && !opt.blast && !opt.burn && f.stun <= 0 && f.state !== 'after' && (Math.sign(f.x - (opt.x ?? f.x)) || 1) === -f.face ? 'blocked' : null; // the host decides
     const dir = Math.sign(f.x - (opt.x ?? f.x)) || 1;
     if (f.isHero) {
       if (f.safe > 0 || f.oven > 0 || this.done || this.outro) return null;
       f.hp -= Math.max(1, Math.round(dmg * (f.hero.armor ?? 1)));
-      f.safe = 55; f.hurt = 14;
+      f.safe = 55; f.hurt = 14; f.hits++;
       f.vx = (dir * (opt.push ?? 3)) / Math.sqrt(f.hero.weight); f.vy = Math.min(f.vy, -(opt.up ?? 3));
       this.shakeBy(5);
       this.emit('ouch', f.x, f.y - f.h / 2, { hero: f.hero.id, dmg });
@@ -160,6 +167,7 @@ export class World {
   }
 
   hitWall(tx, ty, dmg) {
+    if (this.guest) return;
     const key = ty * this.grid.w + tx;
     const hp = (this.wallHp.get(key) ?? 60) - dmg;
     this.wallHp.set(key, hp);
@@ -167,8 +175,9 @@ export class World {
     if (hp <= 0) this.breakWall(tx, ty);
   }
   breakWall(tx, ty) {
-    if (this.grid.at(tx, ty) !== 'X') return;
+    if (this.guest || this.grid.at(tx, ty) !== 'X') return;
     this.grid.cells[ty][tx] = 'c';
+    this.broken.push(tx, ty);
     this.emit('crumble', (tx + 0.5) * T, (ty + 0.5) * T, { tx, ty });
     for (const [x, y] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) this.breakWall(x, y);
   }
@@ -188,9 +197,13 @@ export class World {
       m.vx = x - m.x; m.vy = y - m.y; m.x = x; m.y = y;
     }
     this.players.forEach((p, i) => {
-      if (p.dead) { if (--p.wait <= 0) respawn(this, p); return; }
+      if (p.away) return;
+      if (p.dead) { if (--p.wait <= 0) { respawn(this, p); p.warp++; } return; }
+      const from = this.events.length;
       updatePlayer(this, p, inputs[i] ?? {});
-      if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; this.emit('poof', p.x, p.y - 20); } }
+      // In a shared game everybody sees and hears their own actions at once, not a second time from the host.
+      for (let k = from; k < this.events.length; k++) this.events[k].own = p.slot;
+      if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; p.warp++; this.emit('poof', p.x, p.y - 20); } }
     });
     if (foesRun) {
       for (const f of this.foes) if (!f.dead) updateFoe(this, f);
@@ -287,11 +300,22 @@ export class World {
     this.pickups = this.pickups.filter((q) => !q.gone);
   }
 
+  /** A big fight needs everybody. Whoever dawdles for eight seconds is fetched. */
+  gather(place, alive, from, to, y) {
+    const there = alive.filter((p) => p.x > from + 40 && p.x < to - 30 && p.y <= y + 4);
+    if (!there.length || there.length === alive.length) { place.late = 0; return; }
+    place.late = (place.late ?? 0) + 1;
+    if (place.late === 40) this.emit('warn', there[0].x, there[0].y - 80, { text: 'Warte auf die anderen' });
+    if (place.late < 480) return;
+    place.late = 0;
+    for (const p of alive) if (!there.includes(p)) { p.x = there[0].x; p.y = there[0].y - 2; p.vx = p.vy = 0; p.safe = 90; p.warp++; this.emit('poof', p.x, p.y - 20); }
+  }
   updateArenas() {
     for (const a of this.arenas) {
       if (a.state === 'done') continue;
       if (a.state === 'wait') {
         const inside = this.players.filter((p) => !p.dead);
+        this.gather(a, inside, a.from, a.to, a.y);
         if (inside.length && inside.every((p) => p.x > a.from + 40 && p.x < a.to - 30 && p.y <= a.y + 4)) { a.state = 'fight'; a.wave = 0; a.t = 50; this.emit('gate', a.from, a.y); }
         continue;
       }
@@ -304,7 +328,7 @@ export class World {
         if (a.wave >= a.waves.length) { a.state = 'done'; this.emit('gate', a.to, a.y); this.drop('heart', (a.from + a.to) / 2, a.y - 60); this.score += 1000; continue; }
         a.waves[a.wave].forEach((kind, i) => {
           const x = i % 2 ? a.to - 40 - i * 14 : a.from + 40 + i * 14;
-          const f = newFoe(this.nextId++, kind, x, FOES[kind].fly ? a.y - 130 : a.y);
+          const f = this.toughen(newFoe(this.nextId++, kind, x, FOES[kind].fly ? a.y - 130 : a.y));
           f.arena = a; f.active = f.seen = true; f.stun = 30;
           this.foes.push(f);
           this.emit('poof', x, f.y - 20);

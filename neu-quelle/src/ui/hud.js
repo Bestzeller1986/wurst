@@ -10,6 +10,7 @@ const ICON = {
   fire: '<svg viewBox="0 0 24 24"><path d="M10 1h4v5.3A6 6 0 0 1 17.700 10H23v4h-5.300A6 6 0 0 1 14 17.700V23h-4v-5.300A6 6 0 0 1 6.300 14H1v-4h5.300A6 6 0 0 1 10 6.300zm2 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
   special: '<svg viewBox="0 0 24 24"><path d="M14 1 4 14h6l-2 9L20 9h-7z"/></svg>',
 };
+const SLOTS = ['#ffc61a', '#6ad8ff', '#ff8ac0', '#a8e84a'];
 const HINTS = {
   move: ['A und D zum Laufen, Leertaste zum Springen', 'Links ziehen zum Laufen, Pfeil-Taste zum Springen'],
   shoot: ['Schießen mit J oder der Maus, zuschlagen mit K', 'Zielkreuz halten zum Schießen. Ganz nah wird zugeschlagen.'],
@@ -31,7 +32,8 @@ export class Hud {
     this.bossBar = el('i'); this.boss = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }, world.boss?.def.name ?? ''), el('div', { class: 'bar' }, this.bossBar, el('b', { style: 'left:33%' }), el('b', { style: 'left:68%' })));
     const pause = el('button', { id: 'pause', 'aria-label': 'Pause', onclick: () => this.onPause() }, el('i'), el('i'));
     pause.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { e.preventDefault(); e.stopPropagation(); this.onPause(); } });
-    this.root.replaceChildren(el('div', { class: 'hp' }, el('div', { class: 'mug' }, picture(trim(heroFrame(p.hero.id, 'idle', 0, true, 2), 0.62))), el('div', { class: 'life' }, el('div', { class: 'bar' }, this.lifeGhost, this.lifeBar, this.lifeText), this.sp, this.ammo)), el('div', { class: 'score' }, this.points, el('span', { class: 'coin' }, c, this.coins)), this.combo, this.boss, this.tip, pause);
+    this.root.replaceChildren(el('div', { class: 'hp' }, el('div', { class: 'mug' }, picture(trim(heroFrame(p.hero.id, 'idle', 0, true, 2), 0.62))), el('div', { class: 'life' }, el('div', { class: 'bar' }, this.lifeGhost, this.lifeBar, this.lifeText), this.sp, this.ammo)), el('div', { class: 'score' }, this.points, el('span', { class: 'coin' }, c, this.coins)), this.combo, this.boss, this.tip, pause, this.mates = el('div', { class: 'mates' }, world.players.map((q, i) => (q === p ? null : el('div', {}, el('span', { style: `color:${SLOTS[i]}` }, q.name), el('div', { class: 'bar' }, el('i')))))));
+    this.others = world.players.filter((q) => q !== p);
     const button = (key, s, x, y) => { const b = el('div', { 'data-key': key, style: `--s:${s}px;--x:${x}px;--y:${y}px` }); b.innerHTML = ICON[key] ?? ''; return b; };
     this.spBtn = button('special', 66, 100, 104); this.spBtn.append(el('span', { class: 'cd' })); this.swapBtn = button('swap', 62, 12, 112);
     this.stick = el('div', { id: 'stick' }, el('i'));
@@ -55,6 +57,7 @@ export class Hud {
     this.set('score', w.score, (v) => { this.points.textContent = nr(v); });
     this.set('scrap', w.scrap, (v) => { this.coins.textContent = nr(v); });
     this.set('combo', w.combo, (v) => { this.combo.hidden = v < 3; this.combo.replaceChildren(`${v}×`, el('small', {}, v >= 20 ? 'WURSTWAHNSINN' : v >= 10 ? 'BRATFETT!' : 'KOMBO')); });
+    this.others.forEach((q, i) => this.set(`m${i}`, q.away ? -1 : Math.round((q.hp / q.maxHp) * 50), (v) => { const row = this.mates.children[i]; row.style.opacity = v < 0 ? 0.4 : 1; row.querySelector('i').style.cssText = `width:${Math.max(0, v) * 2}%;--c:#ff5a4a`; }));
     const b = w.boss;
     this.set('boss', b && b.awake && !b.dead ? Math.round((b.hp / b.maxHp) * 200) : -1, (v) => { this.boss.hidden = v < 0; this.bossBar.style.width = `${v / 2}%`; });
     const sign = w.signs.find((s) => Math.abs(s.x - p.x) < 70 && Math.abs(s.y - p.y) < 60);

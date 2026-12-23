@@ -19,6 +19,7 @@ export function updateBoss(world, b) {
   if (b.flash > 0) b.flash--;
   b.stun = b.burn = b.slow = 0;
   if (!b.awake) {
+    world.gather(b, players, b.from, b.to, b.floor);
     if (players.length && players.every((q) => q.x > b.from + 40)) { b.awake = true; b.invulnerable = true; set(b, 'intro', 150); world.emit('bossintro', b.x, b.y - 90); }
     return;
   }
