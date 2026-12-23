@@ -153,6 +153,30 @@ const PAINT = {
     for (const [x, y, r] of [[-12, -26, 4], [2, -33, 4.6], [14, -25, 3.6], [-2, -21, 2.4]]) dot(c, '#7ef0c0', x, y, r, r * 0.8);
     if (at < 0) { line(c, INK, 1.6, [[-4, -10], [0, -9]]); line(c, INK, 1.6, [[4, -9], [8, -10]]); dot(c, INK, 3, -4, 1.4); } else { eye(c, -1, -10, 3, 0.8); eye(c, 6, -10, 2.8, 0.8); oval(c, '#4a0f1e', 3, -3.4, 4, 2.6, 0, 0); }
   },
+  moskito(c, anim, i, p) {
+    const at = anim === 'attack'; const f = i % 2 ? 1 : -1;
+    c.translate(0, -13); c.rotate(at ? 0.12 : -0.06);
+    c.globalAlpha = 0.78; for (const s of [-0.5, 0.25]) { c.save(); c.translate(-3, -8); c.rotate(-1.4 + s + f * 0.38); oval(c, '#e6f4ff', 11, 0, 13, 4.4, 0, 1, 0.7); c.restore(); } c.globalAlpha = 1;
+    for (const x of [-7, -1, 5]) line(c, '#3a2458', 1.6, [[x, 2], [x - 4, 9], [x - 7, 15]]);
+    c.save(); c.rotate(0.5); oval(c, '#8a5ac8', -12, 6, 12, 6, 0, 2.4); for (const x of [-18, -12, -6]) line(c, '#4a2c7a', 2, [[x, 1.4], [x, 10.6]]); oval(c, '#ff5a6a', -14, 8, 5, 3, 0, 1, 0); c.restore();
+    oval(c, '#7a4ab8', 0, -2, 8, 7, 0, 2); oval(c, '#9a6ad8', 9, -5, 7, 6.4, 0, 1.8);
+    // A revolver where others have a nose.
+    box(c, '#8a96a8', 13, -5, 15, 4, 1, 1.2); oval(c, '#aab4c4', 16, -2.4, 4, 3.6, 0, 1.2); if (at && i === 1) dot(c, '#ffe27a', 31, -3, 4);
+    eye(c, 8, -9, 4, 1.2, 0.4, '#d8311f', 1.8); eye(c, 13, -9, 3, 0.9, 0.4, '#d8311f', 1.4); line(c, INK, 2, [[3, -14], [10, -11.6]]); line(c, INK, 2, [[11, -11.6], [17, -13.6]]);
+    poly(c, '#c98a4a', [[-1, -12], [18, -14], [14, -17], [11, -21], [5, -20], [3, -16]], 1.6);
+  },
+  kuerbis(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const squash = at === 0 ? 4 : at === 1 ? -3 : Math.abs(Math.sin(p)) * 1.4;
+    legPair(c, p, anim === 'walk', { hip: 10, w: 5, len: 6, stride: 7, color: '#4a7a30', shoe: '#5a3a26' });
+    c.translate(0, -24 + squash);
+    // The mortar on the back.
+    c.save(); c.translate(-5, -16); c.rotate(at === 1 ? -0.1 : 0.12); box(c, '#5a6478', -8, -15, 17, 20, 2, 3); box(c, '#7a8698', -10, -18, 21, 6, 2, 1.6); if (at === 0) oval(c, '#f08a2a', 0, -19, 6, 5, 0, 1.6); c.restore();
+    for (const [x, w] of [[-12, 9], [12, 9], [-5, 10], [6, 10]]) oval(c, x > 9 || x < -9 ? '#d86a1c' : '#f08a2a', x, 0, w, 15 - squash * 0.5, 0, 3); oval(c, '#f79a3a', 1, 0, 8, 15.4 - squash * 0.5, 0, 2.4);
+    line(c, '#4a7a30', 4, [[1, -14], [2, -19], [7, -21]]);
+    for (const [x, y] of [[-3, -4], [10, -5]]) { poly(c, INK, [[x - 5, y + 3], [x, y - 5], [x + 5, y + 3]], 0, 0); dot(c, '#ffe27a', x + 0.6, y + 0.8, 2); }
+    poly(c, INK, [[-8, 5], [-3, 7], [0, 4.6], [4, 7.4], [8, 4.6], [12, 7], [16, 4], [12, 11], [4, 13], [-4, 11]], 0, 0); poly(c, '#ff8a1e', [[-3, 9], [4, 10], [11, 8.6], [4, 12]], 0, 0);
+    oval(c, '#4a7a30', 17, 5, 4, 4, 0, 1.2);
+  },
   griller(c, anim, i, p) {
     const at = anim === 'attack' ? i : -1;
     legPair(c, p, anim === 'walk', { hip: 19, w: 10, len: 10.5, stride: 12, color: '#3c4450', shoe: '#23262f' });
@@ -173,7 +197,7 @@ const PAINT = {
     c.restore();
   },
 };
-const SIZE = { griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
+const SIZE = { griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
 export const FRAMES = { walk: 8, attack: 3 };
 
 const cache = new Map();

@@ -1,3 +1,4 @@
+import { levelOpen } from '../src/data/levels.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { repair, levelOf, levelStart, isOpen, buyUpgrade, news, Run, statOf } from '../src/core/save.js';
@@ -27,4 +28,8 @@ test('a finished level is booked once and unlocks what it promises', () => {
   assert.equal(r.score, 9000 + 100 * 20 + 5000 + 3000); assert.equal(r.record, true);
   for (const id of ['manni', 'nick', 'schraube', 'nebel', 'kalle', 'uschi']) assert.ok(r.news.some((n) => n.id === id), id);
   assert.equal(news(s).length, 0);
+});
+test('level two opens after level one, and a broken choice falls back', () => {
+  assert.equal(repair({ level: '1-2' }).level, '1-1'); assert.equal(repair({ level: '9-9' }).level, '1-1'); assert.equal(repair({ level: '__proto__' }).level, '1-1');
+  const s = repair({ level: '1-2', best: { '1-1': { score: 5, time: 100, combo: 2, kills: 3 } } }); assert.equal(s.level, '1-2'); assert.ok(levelOpen(s, '1-2')); assert.ok(!levelOpen(repair({}), '1-2'));
 });

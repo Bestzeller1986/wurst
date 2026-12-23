@@ -3,6 +3,7 @@ import { T } from '../game/grid.js';
 import { FOES } from '../data/foes.js';
 import { newFoe } from '../game/foes.js';
 import { updatePlayer } from '../game/player.js';
+import { moveGround } from '../game/world.js';
 import { updateShots } from '../game/shots.js';
 
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -104,7 +105,7 @@ export function guestStep(world, slot, input) {
   if (world.shake > 0) world.shake = Math.max(0, world.shake - 0.6);
   if (world.freeze > 0) { world.freeze--; return; }
   world.tick++;
-  for (const m of world.movers) { const s = (1 - Math.cos((world.tick / m.time) * Math.PI)) / 2; const x = m.x0 + m.dx * s; const y = m.y0 + m.dy * s; m.vx = x - m.x; m.vy = y - m.y; m.x = x; m.y = y; }
+  moveGround(world);
   const glide = (o, k) => { if (o.tx === undefined) return; o.tx += o.vx ?? 0; o.x += (o.tx - o.x) * k + (o.vx ?? 0) * (1 - k); o.y += (o.ty - o.y) * k; };
   const me = world.players[slot];
   if (me && !me.dead && !me.away) {

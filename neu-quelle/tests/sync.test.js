@@ -7,8 +7,8 @@ import { makeBot } from './bot.js';
 
 const LOAD = { guns: ['pistole'], melee: 'schlaeger' };
 /** Host and guests in one process. Messages take `lag` ticks and are turned into text like on the wire. */
-function game(heroes, lag = 5) {
-  const make = (guest) => { const w = new World('1-1', 11, heroes.length); w.guest = guest; heroes.forEach((h, i) => w.addPlayer(h, LOAD, i)); return w; };
+function game(heroes, lag = 5, level = '1-1') {
+  const make = (guest) => { const w = new World(level, 11, heroes.length); w.guest = guest; heroes.forEach((h, i) => w.addPlayer(h, LOAD, i)); return w; };
   const host = make(false); const guests = heroes.slice(1).map(() => make(true));
   const toHost = guests.map(() => []); const toGuest = guests.map(() => []); const heard = guests.map(() => []); const last = guests.map(() => ({})); let bag = []; let tick = 0; let bytes = 0;
   return { host, guests, heard, get bytes() { return bytes; }, step(inputs) {
@@ -49,4 +49,10 @@ test('four play the whole level together over a slow line', () => {
   assert.ok(g.host.done, `stuck at ${bots.map((b) => b.at)}`); for (let i = 0; i < 30; i++) g.step([]);
   for (const w of g.guests) { assert.equal(w.done, true); assert.equal(w.kills, g.host.kills); assert.equal(w.score, g.host.score); }
   console.log(`# ${Math.round(n / 60)} s, largest picture ${Math.round(g.bytes / 1024)} KB`);
+});
+test('two players finish level two over the wire, standing on the same logs', () => {
+  const g = game(['bruce', 'sausage'], 5, '1-2'); const bots = [makeBot('1-2'), makeBot('1-2')];
+  const go = (i) => (w, p) => (p.dead ? {} : bots[i].act(w, p));
+  for (let i = 0; i < 60 * 60 * 10 && !(g.host.done && g.guests[0].done); i++) g.step([go(0), go(1)]);
+  assert.ok(g.host.done && g.guests[0].done);
 });

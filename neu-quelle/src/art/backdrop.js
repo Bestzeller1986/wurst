@@ -4,7 +4,7 @@ import { hash, noise, rgb } from './noise.js';
 
 const W = 1024;
 /** Paints a strip that repeats without a seam, then removes soft edges. */
-function strip(h, draw, shade = 0) {
+function paintStrip(h, draw, shade = 0) {
   const el = makeCanvas(W, h);
   const c = el.getContext('2d', { willReadFrequently: true });
   c.lineCap = c.lineJoin = 'round';
@@ -37,10 +37,17 @@ const trunk = (c, [deep, mid, lit], x, y0, y1, w, s) => {
 };
 const vine = (c, color, x, y, dx, sag, leaves) => { c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + dx / 2, y + sag * 2, x + dx, y); c.stroke(); c.fillStyle = leaves; for (let i = 1; i < 12; i++) { const t = i / 12; const yy = y + 4 * sag * t * (1 - t); c.beginPath(); c.ellipse(x + dx * t, yy + 3, 2.2, 5, 0.3, 0, 7); c.fill(); } };
 
-export function makeBackdrop() {
+// At sunset every colour is pulled towards violet shadows and orange light, by brightness.
+const EVENING = ['#150f2a', '#37204c', '#74305a', '#c05444', '#f09a4c', '#ffe4a8'].map(rgb);
+const evening = (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * 0.84 + q * 0.16); };
+
+export function makeBackdrop(theme) {
+  const dusk = theme === 'dusk';
+  const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
+  const tone = (hex) => (dusk ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
   const sky = makeCanvas(8, 480);
   const s = sky.getContext('2d');
-  const tones = ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0'].map(rgb);
+  const tones = (dusk ? ['#2a1f52', '#54285f', '#983a5c', '#d8644a', '#f59a4a', '#ffcc76', '#fff0b8'] : ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0']).map(rgb);
   for (let y = 0; y < 480; y++) for (let x = 0; x < 8; x++) {
     const v = (y / 480) * (tones.length - 1); const k = Math.min(tones.length - 2, Math.floor(v));
     // Ordered dots instead of a smooth gradient.
@@ -100,8 +107,9 @@ export function makeBackdrop() {
   const r = ray.getContext('2d');
   const g = r.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(255,240,170,.34)'); g.addColorStop(1, 'rgba(255,240,170,0)');
   r.fillStyle = g; r.beginPath(); r.moveTo(110, 0); r.lineTo(148, 0); r.lineTo(64, 420); r.lineTo(0, 420); r.fill();
+  const mistColor = dusk ? 'rgba(255,150,90' : 'rgba(214,240,180';
   const haze = makeCanvas(1, 200);
-  const h = haze.getContext('2d'); const q = h.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(214,240,180,0)'); q.addColorStop(1, 'rgba(214,240,180,.55)'); h.fillStyle = q; h.fillRect(0, 0, 1, 200);
+  const h = haze.getContext('2d'); const q = h.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, `${mistColor},0)`); q.addColorStop(1, `${mistColor},.55)`); h.fillStyle = q; h.fillRect(0, 0, 1, 200);
 
   /** cam: left upper corner of the view in level pixels. */
   return {
@@ -117,14 +125,14 @@ export function makeBackdrop() {
       lay(clouds, 0.03, 0.03, -10, t * 0.06);
       lay(peaks, 0.07, 0.07, vh * 0.2);
       mist(vh * 0.55 - (cam.y - 430) * 0.08, 0.75);
-      let end = lay(far, 0.18, 0.16, vh * 0.32); c.fillStyle = '#2f7a6c'; if (end < vh) c.fillRect(0, end, vw, vh);
+      let end = lay(far, 0.18, 0.16, vh * 0.32); c.fillStyle = tone('#2f7a6c'); if (end < vh) c.fillRect(0, end, vw, vh);
       mist(vh * 0.62 - (cam.y - 430) * 0.2, 0.5);
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 4; i++) { const x = ((i * 260 - cam.x * 0.25) % 1040 + 1040) % 1040 - 160; c.globalAlpha = 0.42 + Math.sin(t * 0.011 + i * 2) * 0.24; c.drawImage(ray, x, 0, 150, vh); }
       c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-      end = lay(mid, 0.36, 0.3, -34); c.fillStyle = '#17494a'; if (end > 520) c.fillRect(0, 0, vw, end - 518); if (end < vh) c.fillRect(0, end - 2, vw, vh);
+      end = lay(mid, 0.36, 0.3, -34); c.fillStyle = tone('#17494a'); if (end > 520) c.fillRect(0, 0, vw, end - 518); if (end < vh) c.fillRect(0, end - 2, vw, vh);
       mist(vh * 0.72 - (cam.y - 430) * 0.3, 0.3);
-      end = lay(near, 0.6, 0.52, -60); c.fillStyle = '#0f2e33'; if (end > 620) c.fillRect(0, 0, vw, end - 618); if (end < vh) c.fillRect(0, end - 2, vw, vh);
+      end = lay(near, 0.6, 0.52, -60); c.fillStyle = tone('#0f2e33'); if (end > 620) c.fillRect(0, 0, vw, end - 618); if (end < vh) c.fillRect(0, end - 2, vw, vh);
     },
     front(c, cam, vw) { let x = -(((cam.x * 1.35) % W) + W) % W; const y = Math.round(-46 - (cam.y - 380) * 0.5); if (y > -150) for (x = Math.round(x); x < vw; x += W) c.drawImage(front, x, Math.min(-30, y)); },
   };

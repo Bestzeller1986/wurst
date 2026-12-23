@@ -109,3 +109,28 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
+test('a simple player finishes level two with every hero, with real damage', () => {
+  for (const id of HERO_IDS) {
+    const w = new World('1-2', 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot('1-2');
+    for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
+    assert.ok(w.done && !w.bossDown, `${id} is stuck at ${bot.at}`);
+  }
+});
+const swamp = (hero = 'bruce') => { const w = new World('1-2'); w.foes = []; w.arenas = []; const p = w.addPlayer(hero, { guns: ['pistole'], melee: 'faust' }); return { w, p }; };
+test('slime hurts slowly and every hero can jump out of it', () => {
+  for (const id of HERO_IDS) {
+    const { w, p } = swamp(id); p.x = 27.4 * 24; p.y = 28 * 24; p.safe = 0;
+    for (let i = 0; i < 70; i++) w.step([{}]); assert.ok(p.hp < p.maxHp && p.hp > p.maxHp - 25, `${id} ${p.hp}`);
+    for (let i = 0; i < 240 && !(p.ground && p.x > 29 * 24); i++) w.step([{ x: 1, jump: i % 34 < 30 }]); assert.ok(p.x > 29 * 24 && !p.sticky, id);
+  }
+});
+test('logs sink under weight and come up again', () => { const { w, p } = swamp(); const m = w.movers[0]; p.x = m.x + 36; p.y = m.y - 4; for (let i = 0; i < 60; i++) w.step([{}]); assert.ok(m.y > m.y0 + 20 && p.on === m); p.x = 100; p.y = 26 * 24; for (let i = 0; i < 90; i++) w.step([{}]); assert.equal(m.y, m.y0); });
+test('a mushroom throws every hero up onto the ridge height', () => { for (const id of HERO_IDS) { const { w, p } = swamp(id); const b = w.bounces[1]; p.x = b.x; p.y = b.y - 60; let top = p.y; for (let i = 0; i < 80; i++) { w.step([{}]); top = Math.min(top, p.y); } assert.ok(top < 19 * 24, id); } });
+test('the van ends level two only after both arenas', () => {
+  const w = new World('1-2'); w.foes = []; const p = w.addPlayer('bob', { guns: ['pistole'] }); p.x = w.goal.x; p.y = w.goal.y; for (let i = 0; i < 20; i++) w.step([{}]); assert.ok(!w.outro);
+  for (const a of w.arenas) a.state = 'done'; for (let i = 0; i < 260; i++) w.step([{}]); assert.ok(w.done);
+});
+test('a pumpkin hurts, but does not finish anyone off', () => {
+  const { w, p } = swamp('nick'); const f = newFoe(9000, 'kuerbis', p.x + 200, p.y); f.active = true; w.foes.push(f); p.safe = 0; let least = p.hp;
+  for (let i = 0; i < 260 && p.hp === p.maxHp; i++) { w.step([{}]); least = Math.min(least, p.hp); } assert.ok(least < p.maxHp && least >= p.maxHp - 45, String(least));
+});

@@ -1,7 +1,7 @@
 // One running level: everything that lives, moves and explodes. Knows nothing about drawing or the browser,
 // so the same code can later run on the host of a multiplayer room.
 import { T, move } from './grid.js';
-import { LEVELS } from '../data/w1l1.js';
+import { LEVELS } from '../data/levels.js';
 import { FOES } from '../data/foes.js';
 import { updateShots, explode } from './shots.js';
 import { newPlayer, updatePlayer, respawn } from './player.js';
@@ -9,6 +9,18 @@ import { newFoe, updateFoe } from './foes.js';
 import { newBoss, updateBoss } from './boss.js';
 
 export const GRAVITY = 0.62;
+
+/** Everything one can stand on that moves. Runs on every device alike. */
+export function moveGround(world) {
+  for (const m of world.movers) {
+    let { x, y } = m;
+    if (m.sinks) {
+      const heavy = world.players.some((p) => !p.dead && Math.abs(p.x - m.x - m.w / 2) < (m.w + p.w) / 2 && Math.abs(p.y - m.y) < 5 && p.vy >= 0);
+      y = heavy ? Math.min(m.y0 + 62, m.y + 0.75) : Math.max(m.y0, m.y - 0.9);
+    } else { const s = (1 - Math.cos((world.tick / m.time) * Math.PI)) / 2; x = m.x0 + m.dx * s; y = m.y0 + m.dy * s; }
+    m.vx = x - m.x; m.vy = y - m.y; m.x = x; m.y = y;
+  }
+}
 
 export class World {
   constructor(levelId, seed = 7, crew = 1) {
@@ -30,6 +42,9 @@ export class World {
     this.lamps = [];
     this.falls = [];
     this.signs = [];
+    this.slime = [];
+    this.bounces = [];
+    this.goal = null;
     this.turrets = [];
     this.clouds = [];
     this.arenas = [];
@@ -76,6 +91,10 @@ export class World {
     if (FOES[t.kind]) this.foes.push(newFoe(id, t.kind, x, y));
     else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T);
     else if (t.kind === 'mover') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, dy: t.dy * T, time: t.time, vx: 0, vy: 0 });
+    else if (t.kind === 'sinker') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, sinks: true });
+    else if (t.kind === 'slime') this.slime.push({ x: t.x * T, y: y + 10, w: t.w * T, h: t.h * T - 10 });
+    else if (t.kind === 'bounce') this.bounces.push({ x, y, t: 0 });
+    else if (t.kind === 'goal') this.goal = { x, y };
     else if (t.kind === 'thorn') this.thorns.push({ x: t.x * T, y, w: t.w * T });
     else if (t.kind === 'stalak') this.stalaks.push({ id, x, y, vy: 0, state: 'hang', t: 0 });
     else if (t.kind === 'check') this.checks.push({ x, y, on: false });
@@ -191,11 +210,7 @@ export class World {
     if (this.comboTime > 0 && --this.comboTime === 0) this.combo = 0;
     const foesRun = !(this.slowmo > 0) || this.tick % 3 === 0;
 
-    for (const m of this.movers) {
-      const s = (1 - Math.cos((this.tick / m.time) * Math.PI)) / 2;
-      const x = m.x0 + m.dx * s; const y = m.y0 + m.dy * s;
-      m.vx = x - m.x; m.vy = y - m.y; m.x = x; m.y = y;
-    }
+    moveGround(this);
     this.players.forEach((p, i) => {
       if (p.away) return;
       if (p.dead) { if (--p.wait <= 0) { respawn(this, p); p.warp++; } return; }
@@ -209,6 +224,7 @@ export class World {
       for (const f of this.foes) if (!f.dead) updateFoe(this, f);
       if (this.boss) updateBoss(this, this.boss);
       this.updateTraps();
+      this.updateSlime();
       this.updateClouds();
     }
     for (const t of this.turrets) this.updateTurret(t);
@@ -228,6 +244,8 @@ export class World {
         this.emit('check', c.x, c.y);
       }
     }
+    const g = this.goal;
+    if (g && !this.outro && this.arenas.every((a) => a.state === 'done') && this.players.some((p) => !p.dead && Math.abs(p.x - g.x) < 40 && Math.abs(p.y - g.y) < 60)) { this.outro = 200; this.score += 4000; this.xp += 200; for (const s of this.shots) if (s.side === 'foe') s.life = 0; this.emit('goal', g.x, g.y - 40); }
     if (this.outro && --this.outro === 1) { this.done = true; this.emit('done', 0, 0); }
   }
 
@@ -245,6 +263,11 @@ export class World {
       if (f.isHero && f.x + f.w / 2 > t.x + 4 && f.x - f.w / 2 < t.x + t.w - 4 && f.y > t.y - 13 && f.y < t.y + 6 && f.safe <= 0) { this.damage(f, 14, { x: f.x - f.face, push: 2, up: 9 }); f.vy = -9; }
     }
   }
+  updateSlime() {
+    if (this.tick % 30) return;
+    for (const p of this.targets('foe')) if (this.inSlime(p)) { this.damage(p, 6, { push: 0, up: 0 }); p.safe = Math.min(p.safe, 20); }
+  }
+  inSlime(p) { return this.slime.some((s) => p.x > s.x && p.x < s.x + s.w && p.y > s.y + 6 && p.y < s.y + s.h + 30); }
   updateClouds() {
     for (const c of this.clouds) {
       c.life--;

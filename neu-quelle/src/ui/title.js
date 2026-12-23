@@ -1,6 +1,7 @@
 // The picture behind the menus: the gang jogs through the jungle, followed by trouble.
 import { makeBackdrop } from '../art/backdrop.js';
 import { paintChunk, CHUNK } from '../art/terrain.js';
+import { prop } from '../art/props.js';
 import { heroFrame, ANIMS } from '../art/heroes.js';
 import { enemyFrame, bossPart } from '../art/enemies.js';
 
@@ -10,13 +11,13 @@ export class TitleScene {
   make() {
     const g = new this.Grid(WIDE * 12, 18);
     g.ground(0, WIDE * 12, 12);
-    this.r.backdrop ??= makeBackdrop();
+    this.backdrop = ((this.r.backdrops ??= {}).jungle ??= makeBackdrop());
     this.ground = Array.from({ length: WIDE }, (_, i) => paintChunk(g, i));
   }
   runner(c, el, x, y, flip) { c.save(); c.translate(Math.round(x), Math.round(y)); if (flip) c.scale(-1, 1); c.drawImage(el, -el.ox, -el.oy); c.restore(); }
   paint(c, vw, vh, t, hero) {
     const floor = Math.round(vh * 0.8); const cam = { x: Math.round(t * 1.4), y: 400 };
-    this.r.backdrop.behind(c, cam, vw, vh, t);
+    this.backdrop.behind(c, cam, vw, vh, t);
     const w = WIDE * CHUNK; const off = cam.x % w;
     for (let i = 0; i < WIDE * 2; i++) { const x = i * CHUNK - off; if (x > -CHUNK && x < vw) c.drawImage(this.ground[i % WIDE], x, floor - 12 * this.T); }
     const step = t * 0.11;
@@ -29,7 +30,7 @@ export class TitleScene {
       const el = heroFrame(id, fly ? 'fly' : 'run', Math.floor(fly ? t / 4 : step * 1.6 + i) % (fly ? ANIMS.fly : 8), true);
       this.runner(c, el, x, y);
     });
-    this.r.backdrop.front(c, cam, vw);
+    this.backdrop.front(c, cam, vw);
   }
   draw(now, hero) {
     const { r } = this;
@@ -37,13 +38,24 @@ export class TitleScene {
     r.sc.imageSmoothingEnabled = false; r.sc.drawImage(r.low, 0, 0, r.screen.width, r.screen.height);
   }
   /** The picture on the level card: what waits at the end. */
-  preview(canvas) {
+  preview(canvas, level = '1-1') {
+    if (level !== '1-1') { this.swamp(canvas); return; }
     const c = canvas.getContext('2d'); const { width: w, height: h } = canvas; const cam = { x: 640, y: 400 }; const floor = 300;
-    this.r.backdrop.behind(c, cam, w, h, 60);
+    this.backdrop.behind(c, cam, w, h, 60);
     for (let i = 0; i < 3; i++) c.drawImage(this.ground[i + 1], i * CHUNK, floor - 12 * this.T);
     const at = (el, x, y) => c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy));
     const x = 400; for (const [part, px, py] of [['fist', -92, -70], ['foot', -24, 0], ['foot', 24, 0], ['body', 0, -52], ['head', 6, -122], ['fist', 84, -92]]) at(bossPart(part, 1), x + px, floor + py);
     at(enemyFrame('zwiebel', 'walk', 2), 214, floor); at(enemyFrame('gob', 'walk', 1), 164, floor); at(enemyFrame('brumm', 'walk', 1), 236, 150);
-    this.r.backdrop.front(c, cam, w);
+    this.backdrop.front(c, cam, w);
+  }
+  swamp(canvas) {
+    const c = canvas.getContext('2d'); const { width: w, height: h } = canvas; const cam = { x: 900, y: 400 }; const floor = 300;
+    const back = ((this.r.backdrops ??= {}).dusk ??= makeBackdrop('dusk'));
+    if (!this.dusk) { const g = new this.Grid(48, 18); g.ground(0, 48, 12); this.dusk = [0, 1, 2].map((i) => paintChunk(g, i, 'dusk')); }
+    back.behind(c, cam, w, h, 40);
+    this.dusk.forEach((el, i) => c.drawImage(el, i * CHUNK, floor - 12 * this.T));
+    const at = (el, x, y) => c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy));
+    at(prop('van'), 460, floor + 1); at(enemyFrame('kuerbis', 'attack', 0), 300, floor); at(enemyFrame('moskito', 'walk', 1), 240, 170); at(enemyFrame('moskito', 'attack', 1), 340, 130); at(prop('bounce'), 190, floor + 1);
+    back.front(c, cam, w);
   }
 }

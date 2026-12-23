@@ -78,10 +78,10 @@ export class Room {
   }
   /** Sends the list of players to everybody. */
   tell() { const list = this.members.map(({ hero, name, here }) => ({ hero, name, here })); for (const l of this.lines.values()) l.send({ t: 'room', list }); this.on.change(); }
-  start(seed) {
+  start(seed, level) {
     this.playing = true;
     const crew = this.members.map(({ hero, guns, melee, ups, name }) => ({ hero, guns, melee, ups, name }));
-    const message = { t: 'go', seed, level: '1-1', crew };
+    const message = { t: 'go', seed, level, crew };
     for (const l of this.lines.values()) l.send(message);
     return (this.running = message);
   }

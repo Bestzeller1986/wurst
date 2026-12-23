@@ -8,6 +8,8 @@ export const FOES = {
   keiler: { name: 'Keiler Kevin', hp: 200, w: 58, h: 42, dmg: 24, speed: 6, xp: 45, score: 500, scrap: 6, heavy: true },
   pflanze: { name: 'Fräulein Schnapp', hp: 60, w: 30, h: 44, dmg: 18, speed: 0, xp: 16, score: 160, scrap: 2, rooted: true },
   pilz: { name: 'Sporenheini', hp: 40, w: 32, h: 36, dmg: 6, speed: 0, xp: 12, score: 140, scrap: 1, rooted: true },
+  moskito: { name: 'Magnum-Mücke', hp: 26, w: 26, h: 24, dmg: 9, speed: 1.4, xp: 14, score: 160, scrap: 1, fly: true },
+  kuerbis: { name: 'Kürbis-Kanonier', hp: 95, w: 38, h: 46, dmg: 34, speed: 0.6, xp: 28, score: 300, scrap: 4 },
   griller: { name: 'Grillmeister', hp: 420, w: 46, h: 66, dmg: 5, speed: 0.9, xp: 90, score: 1200, scrap: 14, heavy: true, elite: true },
 };
 export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000 };

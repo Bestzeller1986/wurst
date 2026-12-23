@@ -81,6 +81,18 @@ await check('iPhone: alles passt auf den Schirm, Listen lassen sich schieben', P
 });
 await check('ohne Speicher und mit kaputtem Speicher spielbar', PC, async (page) => { await start(page); }, () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('gesperrt'); } }); });
 await check('kaputter Spielstand', PC, async (page) => { await start(page); }, () => { try { localStorage.setItem('wurst-neubau', '{"hero":7,"stats":[],"guns":{},"best":5,"runs":[null]}'); } catch { /* data url */ } });
+await check('iPhone: nach Level 1 geht es mit Level 2 weiter, auch über das Menü', PHONE, async (page) => {
+  await page.getByRole('button', { name: 'Kampagne' }).tap();
+  if (await page.getByRole('button', { name: 'Level 2 gesperrt' }).isEnabled()) throw new Error('Level 2 ist schon offen');
+  await page.evaluate(() => spiel.menus.show('title')); await start(page, true);
+  await page.evaluate(() => { spiel.world.bossDown = true; spiel.world.outro = 2; }); await page.getByRole('button', { name: 'Nächstes Level' }).tap();
+  await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.level.id === '1-2', null, { timeout: 30000 });
+  await page.evaluate(() => { for (const a of spiel.world.arenas) a.state = 'done'; spiel.me.x = spiel.world.goal.x; spiel.me.y = spiel.world.goal.y; }); await page.getByText('Feierabend!').waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Hauptmenü' }).tap(); await page.reload(); await page.waitForFunction(() => window.spiel?.menus); await page.getByRole('button', { name: 'Kampagne' }).tap();
+  const two = page.getByRole('button', { name: 'Level 2' }); if (await two.getAttribute('aria-pressed') !== 'true') throw new Error('Auswahl nicht gespeichert');
+  if (!(await page.evaluate(() => spiel.save.best['1-2']?.score > 0))) throw new Error('Bestwert fehlt');
+  await page.screenshot({ path: '/tmp/k2.png' }); await page.evaluate(() => spiel.menus.show('records')).catch(() => {}); await page.screenshot({ path: '/tmp/k3.png' });
+});
 await check('Bild läuft flüssig genug', PC, async (page) => {
   await start(page); const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 60; i++) { spiel.tick(); spiel.render.draw(spiel.world, spiel.me); } return (performance.now() - t) / 60; }); console.log(`     ${ms.toFixed(1)} ms je Bild ohne Grafikkarte`); assert.ok(ms < 60);
 });

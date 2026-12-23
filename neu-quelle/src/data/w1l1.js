@@ -60,4 +60,3 @@ export function greenHell() {
     zones: [[108, 160, 0.72], [204, 210, 0.3]],
   };
 }
-export const LEVELS = { '1-1': greenHell };

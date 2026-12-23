@@ -145,7 +145,7 @@ function hitThings(world, s) {
     if (f.isHero) {
       if (f.oven > 0) { s.side = 'hero'; s.vx *= -1.3; s.vy *= -1; s.dmg *= 3; s.life = Math.max(s.life, 60); world.emit('clang', s.x, s.y); return true; }
       if (f.safe > 0) continue;
-      world.damage(f, s.dmg, { x: s.x - s.vx, push: 3 });
+      world.damage(f, s.direct ?? s.dmg, { x: s.x - s.vx, push: 3 });
     } else if (!s.radius) {
       const blocked = world.damage(f, s.dmg, { x: s.x - s.vx * 4, push: s.push, by: s.by, slow: s.slow, burn: s.burn, shot: true });
       if (blocked === 'blocked') { s.life = 0; world.emit('clang', s.x, s.y); return true; }
@@ -157,7 +157,7 @@ function hitThings(world, s) {
 
 function finish(world, s, hit, target = null) {
   s.life = 0;
-  if (s.radius) explode(world, s.x, s.y, s.radius, s.dmg, s.side, s.kind === 'duck' ? 'quack' : s.kind === 'floret' ? 'veg' : 'boom', s.by);
+  if (s.radius) explode(world, s.x, s.y, s.radius, s.dmg, s.side, s.kind === 'duck' ? 'quack' : s.kind === 'floret' ? 'veg' : s.kind === 'pumpkin' ? 'mash' : 'boom', s.by);
   else if (hit) world.emit(s.kind === 'mustard' ? 'splat' : s.kind === 'acid' ? 'acidsplat' : 'spark', s.x, s.y, { a: Math.atan2(-s.vy, -s.vx), flesh: !!target });
 }
 

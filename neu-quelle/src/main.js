@@ -8,6 +8,7 @@ import { el } from './ui/dom.js';
 import { load, store, Run } from './core/save.js';
 import { unlock, play, setMusic, setHeat, setVolume, setMuted, audioState } from './core/audio.js';
 import { shoulderOf } from './game/hold.js';
+import { LEVELS } from './data/levels.js';
 import { WEAPONS } from './data/weapons.js';
 import { Room, cleanCode, cleanMember } from './net/room.js';
 import { report, takeReport, snapshot, apply as applyPicture, guestStep } from './net/sync.js';
@@ -37,10 +38,10 @@ function setMode(next) {
 }
 const app = {
   save, apply,
-  preview: (c) => scene.preview(c),
+  preview: (c, id) => scene.preview(c, id),
   start() {
     net = null;
-    world = new World('1-1', (Date.now() % 100000) + 1);
+    world = new World(save.level, (Date.now() % 100000) + 1);
     me = world.addPlayer(save.hero, { guns: save.guns, melee: save.melee, ups: save.ups });
     app.load();
   },
@@ -61,7 +62,7 @@ const app = {
   join(code) { menus.show('multi', { wait: `Suche Raum ${code} …` }); room.join(code, app.me()); },
   leave() { room.close(); },
   chosen() { if (room.role) room.setMe(app.me()); },
-  go() { shared(room.start((Date.now() % 100000) + 1), 0); },
+  go() { shared(room.start((Date.now() % 100000) + 1, save.level), 0); },
   toRoom() { net = null; world = null; setMode('menu'); if (room.role) menus.show('lobby'); else menus.show('multi'); setMusic('menu'); },
   resume() { setMode('play'); menus.show(null); clockAt = performance.now(); },
   restart() { run?.flush(); app.start(); },
@@ -90,7 +91,7 @@ const room = new Room({
 /** Everybody builds the same level from the host's message. */
 function shared(m, slot) {
   const crew = (Array.isArray(m.crew) ? m.crew : []).slice(0, 4).map(cleanMember);
-  world = new World('1-1', m.seed, crew.length); world.seed0 = m.seed; world.guest = slot > 0;
+  world = new World(LEVELS[m.level] ? m.level : '1-1', m.seed, crew.length); world.seed0 = m.seed; world.guest = slot > 0;
   crew.forEach((c, i) => world.addPlayer(c.hero, c, i));
   me = world.players[slot];
   net = { host: slot === 0, slot, inputs: crew.map(() => ({})), ready: [], bag: [], heard: [], pressed: {}, silent: 0 };
@@ -117,7 +118,7 @@ function paint() {
   do { part = job.next(); if (part.done) break; menus.fill.style.width = `${part.value * 100}%`; } while (performance.now() < until);
   if (!part.done) { setTimeout(paint, 0); return; }
   input.bind(...hud.build(world, me));
-  menus.show(null); setMode('play'); setMusic('jungle'); clockAt = performance.now(); rest = 0;
+  menus.show(null); setMode('play'); setMusic(tune()); clockAt = performance.now(); rest = 0;
   hud.card(world.level.name, world.level.world);
   if (innerHeight > innerWidth && input.touchMode) pause();
 }
@@ -130,12 +131,14 @@ function react(e) {
   if (e.type === 'chest') { toast(`${WEAPONS[e.weapon].name}: ${WEAPONS[e.weapon].cls}`); if (e.secret) toast('Versteck gefunden!'); run.flush(); }
   if (e.type === 'check') { toast('Speicherpunkt'); if (!run.flush()) toast('Dein Browser erlaubt kein Speichern.', true); }
   if (e.type === 'bossintro') { hud.card(world.boss.def.name, world.boss.def.title); setMusic('boss'); }
-  if (e.type === 'bossreset') setMusic('jungle');
+  if (e.type === 'bossreset') setMusic(tune());
+  if (e.type === 'goal') { setMusic('win'); play('win'); }
   if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card('Gemüse geputzt!', 'Der Brokkolossus ist Suppe.'); }
-  if (e.type === 'gate' && world.arenas.some((a) => a.state === 'fight' && a.wave === 0)) hud.card('Hinterhalt!', 'Niemand geht, bevor aufgegessen ist.');
+  if (e.type === 'gate' && world.arenas.some((a) => a.state === 'fight' && a.wave === 0 && Math.abs(a.from - e.x) < 5)) hud.card('Hinterhalt!', 'Niemand geht, bevor aufgegessen ist.');
   if (e.type === 'kill' && world.combo > 0 && world.combo % 7 === 0) { const lines = SHOUT[me.hero.id]; render.fx.text(me.x, me.y - 76, lines[world.combo / 7 % lines.length], '#fff6e0', 13, 90); play('hello', { hero: me.hero.id }); }
 }
 
+const tune = () => (world.level.theme === 'dusk' ? 'swamp' : 'jungle');
 function tick() {
   const [sx, sy] = shoulderOf(me);
   const box = render.screen.clientWidth / render.vw;
@@ -144,10 +147,10 @@ function tick() {
   for (const e of world.events) react(e);
   render.events(world);
   render.step(world, me);
-  if (world.tick % 30 === 0 && !world.bossDown) {
+  if (world.tick % 30 === 0 && !world.bossDown && !world.outro) {
     const fight = world.foes.some((f) => f.seen && Math.abs(f.x - me.x) < 420) || world.arenas.some((a) => a.state === 'fight');
     setHeat(fight ? 1 : 0);
-    if (!world.boss.awake) setMusic(render.gloom > 0.4 ? 'cave' : 'jungle');
+    if (!world.boss?.awake) setMusic(render.gloom > 0.4 ? 'cave' : tune());
   }
   if (world.done) { if (net) room.finish(); const r = run.finish(); setMode('result'); menus.show('result', r); if (r.news.length) play('feat'); if (!run.stored) toast('Dein Browser erlaubt kein Speichern.', true); setMusic('menu'); }
 }

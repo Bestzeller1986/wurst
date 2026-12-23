@@ -125,6 +125,34 @@ const AI = {
     if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 170); return; }
     if (far < 84 && Math.abs(dy) < 60 && f.t <= 0) set(f, 'ready', 28);
   },
+  moskito(world, f, p, dx, dy) {
+    f.t--; f.face = Math.sign(dx) || 1;
+    if (f.state === 'ready') {
+      f.vx *= 0.85; f.vy *= 0.85;
+      if (f.t <= 0) { set(f, 'strike', 27); }
+      return;
+    }
+    if (f.state === 'strike') {
+      if (f.t % 9 === 0) { const a = Math.atan2(dy - 26, dx) + (world.random() - 0.5) * 0.12; shoot(world, { kind: 'sting', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 14, y: f.y - 10, vx: Math.cos(a) * 5.6, vy: Math.sin(a) * 5.6, r: 3, life: 80 }); f.vx = -f.face * 1.6; world.emit('sting', f.x, f.y - 10); }
+      if (f.t <= 0) set(f, 'idle', 95 + (f.id % 5) * 9);
+      return;
+    }
+    const tx = f.seen ? p.x - f.face * 175 : f.homeX + Math.sin(f.clock * 0.02) * 50; const ty = f.seen ? p.y - 90 + Math.sin(f.clock * 0.05 + f.id) * 34 : f.homeY + Math.sin(f.clock * 0.05) * 14;
+    f.vx += Math.max(-0.1, Math.min(0.1, (tx - f.x) * 0.01 - f.vx * 0.07)); f.vy += Math.max(-0.11, Math.min(0.11, (ty - f.y) * 0.012 - f.vy * 0.08));
+    if (f.seen && f.t <= 0 && Math.hypot(dx, dy) < 290 && world.grid.clear(f.x, f.y - 10, p.x, p.y - 26)) set(f, 'ready', 26);
+  },
+  kuerbis(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 10);
+    if (f.state === 'ready') {
+      walk(f, 0);
+      if (f.t <= 0) { set(f, 'strike', 16); const time = Math.max(38, Math.min(74, far / 5)); shoot(world, { kind: 'pumpkin', side: 'foe', dmg: f.def.dmg / 0.4, direct: f.def.dmg, radius: 50, x: f.x + f.face * 6, y: f.y - 46, vx: dx / time, vy: (dy + 30) / time - 0.14 * time, g: 0.28, r: 7, life: 150 }); f.vx = -f.face * 2; world.emit('toss', f.x, f.y - 46); }
+      return;
+    }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 88 + (f.id % 4) * 12); return; }
+    const dir = far < 120 ? -f.face : f.face;
+    walk(f, f.seen && (far < 120 || far > 300) && f.ground && !edge(world, f, dir) ? dir * f.def.speed : 0);
+    if (f.seen && f.t <= 0 && far < 360) set(f, 'ready', 36);
+  },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
     if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }

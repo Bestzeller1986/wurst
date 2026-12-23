@@ -101,6 +101,9 @@ export function updatePlayer(world, p, input) {
   }
   if (p.rising && (!input.jump || p.vy >= 0)) { if (p.vy < -4) p.vy = -4; p.rising = false; }
   p.vy = Math.min(13, p.vy + GRAVITY);
+  // Slime holds on to you, but you can always jump out of it.
+  p.sticky = world.inSlime(p);
+  if (p.sticky) { p.vy = p.vy > 0 ? Math.min(p.vy, 1.5) : p.vy; p.vx *= 0.86; p.coyote = Math.max(p.coyote, 2); if (world.tick % 9 === 0) world.emit('blub', p.x, p.y - 10); }
 
   // The sausage flies for as long as jump is held and the tank lasts.
   p.flying = false;
@@ -135,6 +138,7 @@ export function updatePlayer(world, p, input) {
   p.plank = false;
   move(world.grid, p, world.movers, drop);
   if (p.ground && !was && fell > 5) world.emit('land', p.x, p.y, { hard: fell > 11 });
+  for (const b of world.bounces) if (fell > 0.5 && Math.abs(p.x - b.x) < 24 && p.y > b.y - 24 && p.y <= b.y + 2) { p.y = b.y - 24; p.vy = -17.2; p.rising = false; p.ground = false; p.jumps = 0; b.t = 14; world.emit('bounce', b.x, b.y - 20); }
   if (p.dash > 0 && p.wall) { p.dash = 0; world.shakeBy(6); world.emit('smash', p.x + p.wall * 14, p.y - 24); }
   if (p.ground && !p.on && !p.plank && world.tick % 20 === 0 && world.grid.solidPx(p.x - 12, p.y + 4) && world.grid.solidPx(p.x + 12, p.y + 4)) p.home = { x: p.x, y: p.y };
   if (p.ground) { const before = p.stride; p.stride += Math.abs(p.vx) * 0.052; if (Math.floor(before / 4) !== Math.floor(p.stride / 4) && Math.abs(p.vx) > 1) world.emit('step', p.x, p.y); }

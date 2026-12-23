@@ -1,8 +1,10 @@
 // A simple player that follows way points. It proves that the level can be finished, and shows roughly how hard it is.
 import { T } from '../src/game/grid.js';
 
-const WAY = [[13, 28], [30, 25], [37, 25], [49, 27], [54, 27], [59, 27], ['mover', 0], [70, 25], [79, 25], [87, 22], [92, 26], [101, 26], [107, 26], [111, 26], [116, 26], [119, 29], [122, 34], [127, 32], [134, 34], [137, 31], [143, 34], [146, 31], [151, 28], [146, 25], [151, 22], [155, 22], [165, 22], [177, 22], [180, 19], [185, 23], [191, 20], [198, 17], [205, 17], [224, 17, 'arena'], [235, 17], [241, 20], [248, 23], [252, 26], [258, 28], [270, 28, 'boss']];
-export function makeBot() {
+const ROUTES = { '1-1': [[13, 28], [30, 25], [37, 25], [49, 27], [54, 27], [59, 27], ['mover', 0], [70, 25], [79, 25], [87, 22], [92, 26], [101, 26], [107, 26], [111, 26], [116, 26], [119, 29], [122, 34], [127, 32], [134, 34], [137, 31], [143, 34], [146, 31], [151, 28], [146, 25], [151, 22], [155, 22], [165, 22], [177, 22], [180, 19], [185, 23], [191, 20], [198, 17], [205, 17], [224, 17, 'arena'], [235, 17], [241, 20], [248, 23], [252, 26], [258, 28], [270, 28, 'boss']],
+  '1-2': [[16, 26], [19, 26], [22, 26, 'log'], [26, 26, 'log'], [31, 25], [41, 25], [47, 24], [51, 23], [55, 24], [60, 26], [73, 26], [78, 23, 'throw'], [83, 19], [98, 19], [102, 27, 'log'], [107, 27, 'log'], ['mover', 4], [121, 25], [126, 25], [139, 25, 'arena', 0], [149, 25], [153, 24], [157, 23], [161, 23], [168, 23], [172, 20], [176, 20], [182, 27, 'log'], [187, 27, 'log'], [192, 27, 'log'], [197, 27, 'log'], [202, 26], [225, 26], [236, 26, 'arena', 1], [248, 26]] };
+export function makeBot(level = '1-1') {
+  const WAY = ROUTES[level];
   let k = 0; let stuck = 0; let best = 1e9; let hold = 0; let last = null; let back = 0;
   // After a fall or a death: go on from the closest point.
   const find = (p) => { let least = 1e9; WAY.forEach(([a, b], i) => { if (typeof a !== 'number') return; const d = Math.hypot((a + 0.5) * T - p.x, (b * T - p.y) * 2); if (d < least) { least = d; k = i; } }); stuck = 0; best = 1e9; };
@@ -17,8 +19,8 @@ export function makeBot() {
       if (foe) { out.aim = Math.atan2(foe.y - foe.h / 2 - p.y + 28, foe.x - p.x); out.fire = true; out.melee = Math.abs(foe.x - p.x) < 50 && w.tick % 24 === 0; }
       if (foe && !foe.def.fly && Math.abs(foe.x - p.x) < 230 && Math.abs(foe.y - p.y) < 60 && !foe.isBoss) { out.x = Math.abs(foe.x - p.x) < 90 && !w.grid.solidPx(p.x - Math.sign(foe.x - p.x) * 40, p.y - 20) && w.grid.solidPx(p.x - Math.sign(foe.x - p.x) * 40, p.y + 8) ? -Math.sign(foe.x - p.x) : 0; if (++stuck < 500) { out.jump = w.shots.some((s) => s.side === 'foe' && Math.hypot(s.x - p.x, s.y - p.y) < 60); return out; } }
       let [x, y, how] = WAY[k];
-      if (x === 'mover') { const m = w.movers[0]; if (p.on === m) { if (m.x > 65.6 * T) { k++; } return out; } if (p.ground && p.x > 66 * T) { k++; return out; } x = (m.x + m.w / 2) / T; y = m.y / T; if (p.ground && m.x > 61 * T) return out; }
-      const boss = w.boss;
+      if (x === 'mover') { const m = w.movers[y]; if (p.on === m) { if (m.x > m.x0 + m.dx - 10) { k++; } return out; } if (p.ground && p.x > m.x0 + m.dx + 10) { k++; return out; } x = (m.x + m.w / 2) / T - 0.5; y = m.y / T; if (p.ground && !p.on?.sinks && m.x > m.x0 + T) return out; }
+      const boss = w.boss ?? {};
       if (how === 'boss' && boss.awake) {
         // Keep away, jump over waves, stand on planks when it stinks.
         const d = p.x - boss.x; const wall = p.x < boss.from + 60 || p.x > boss.to - 60;
@@ -30,8 +32,8 @@ export function makeBot() {
         if (hold-- > 0) out.jump = true; return out;
       }
       const goal = (x + 0.5) * T; const dx = goal - p.x; const near = Math.abs(dx);
-      const done = near < 16 && p.ground && Math.abs(p.y - y * T) < 30;
-      if (how === 'arena' ? w.arenas[0].state === 'done' : done) { k = Math.min(WAY.length - 1, k + 1); stuck = 0; best = 1e9; return out; }
+      const done = near < 16 && p.ground && Math.abs(p.y - y * T) < (how === 'log' ? 66 : 30) || (how === 'throw' && p.y < y * T);
+      if (how === 'arena' ? w.arenas[WAY[k][3] ?? 0].state === 'done' : done) { k = Math.min(WAY.length - 1, k + 1); stuck = 0; best = 1e9; return out; }
       const far = Math.hypot(dx, p.y - y * T); if (far < best - 4) { best = far; stuck = Math.min(stuck, 0); } else stuck++;
       if (near > 8) out.x = Math.sign(dx);
       if (back > 0) { back--; out.x = -out.x; }
@@ -39,6 +41,8 @@ export function makeBot() {
       const ahead = p.x + out.x * (p.w / 2 + 16);
       const wall = w.grid.solidPx(ahead, p.y - 6); const hole = !w.grid.solidPx(ahead, p.y + 6) && y * T <= p.y + 4;
       const higher = y * T < p.y - 12 && near < 95;
+      if (p.sticky) { hold = hold > 0 ? hold - 1 : 30; out.jump = hold > 2; return out; }
+      if (p.plank && y * T > p.y + 30 && near < 60) { out.y = 1; out.x = 0; out.jump = w.tick % 12 < 2; return out; }
       if (p.ground) hold = wall || hole || higher ? 34 : 0;
       if (hold > 0) { hold--; out.jump = true; }
       if (!p.ground && p.hero.doubleJump && hold <= 0 && y * T < p.y - 10 && p.vy > 2) hold = 20;

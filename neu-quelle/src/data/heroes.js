@@ -28,7 +28,7 @@ export const HEROES = {
     name: 'Nudel-Nick', title: 'Al dente und auf der Flucht', hp: 65, speed: 5, jump: 11.8, h: 60, w: 14, weight: 0.7, melee: 0.8,
     about: 'Ausgeliefert hat er noch nie etwas. Aber er war immer der Erste, der weg war.',
     plus: 'Rasend schnell, Dreifachsprung', minus: 'Hält fast nichts aus',
-    special: 'Zeit-Spaghetti', specialText: 'Alles außer Nick läuft drei Sekunden in Zeitlupe.', cooldown: 13, doubleJump: true, tripleJump: true, unlock: { stat: 'fastWin', goal: 1, text: 'Schaffe Level 1 in unter 5 Minuten' },
+    special: 'Zeit-Spaghetti', specialText: 'Alles außer Nick läuft drei Sekunden in Zeitlupe.', cooldown: 13, doubleJump: true, tripleJump: true, unlock: { stat: 'fastWin', goal: 1, text: 'Schaffe ein Level in unter 5 Minuten' },
   },
   schraube: {
     name: 'Dr. Schraube', title: 'Garantie abgelaufen', hp: 90, speed: 3.4, jump: 11, h: 50, w: 20, weight: 1, melee: 0.8,
@@ -40,13 +40,13 @@ export const HEROES = {
     name: 'Nebel', title: 'Niemand hat ihn eingeladen', hp: 80, speed: 3.9, jump: 11.4, h: 56, w: 18, weight: 0.8, melee: 1.2,
     about: 'Spricht nur in Rätseln. Meistens, weil er die Frage nicht verstanden hat.',
     plus: 'Teleport durch Gegner und Kugeln', minus: 'Wenig Leben',
-    special: 'Schattenschritt', specialText: 'Verschwindet und taucht mit einer Explosion weiter vorn wieder auf.', cooldown: 4.5, unlock: { stat: 'deathless', goal: 1, text: 'Schaffe Level 1, ohne zu sterben' },
+    special: 'Schattenschritt', specialText: 'Verschwindet und taucht mit einer Explosion weiter vorn wieder auf.', cooldown: 4.5, unlock: { stat: 'deathless', goal: 1, text: 'Schaffe ein Level, ohne zu sterben' },
   },
   kalle: {
     name: 'Kalle Kaktus', title: 'Umarmt gern. Leider.', hp: 105, speed: 3.5, jump: 11, h: 54, w: 22, weight: 1, melee: 1.1,
     about: 'Sieben Kaffee, null Hemmungen. Lacht über Witze, bevor sie erzählt werden.',
     plus: 'Stacheln verletzen Angreifer', minus: 'Unruhige Hände, streut beim Schießen',
-    special: 'Stachel-Konfetti', specialText: 'Feuert 24 Stacheln in alle Richtungen.', cooldown: 7, thorns: 14, unlock: { stat: 'secrets', goal: 3, text: 'Finde alle 3 Verstecke in Level 1' },
+    special: 'Stachel-Konfetti', specialText: 'Feuert 24 Stacheln in alle Richtungen.', cooldown: 7, thorns: 14, unlock: { stat: 'secrets', goal: 3, text: 'Finde 3 Verstecke' },
   },
   uschi: {
     name: 'Panzer-Uschi', title: 'Einbauküche mit Beinen', hp: 150, speed: 2.8, jump: 10.8, h: 58, w: 28, weight: 3, melee: 1.4,

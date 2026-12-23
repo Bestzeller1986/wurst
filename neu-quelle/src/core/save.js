@@ -1,11 +1,12 @@
 // What is remembered on this device: profile, unlocks, upgrades, personal bests and settings.
 import { HEROES, HERO_IDS } from '../data/heroes.js';
 import { WEAPONS, GUNS, MELEE, UPGRADE_PRICE, upgradesFor } from '../data/weapons.js';
+import { levelOpen } from '../data/levels.js';
 import { FEATS } from '../data/feats.js';
 
 const KEY = 'wurst-neubau';
 const fresh = () => ({
-  v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', guns: ['pistole'], melee: 'schlaeger', ups: {},
+  v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', ups: {},
   stats: { kills: 0, scrapTotal: 0, bosses: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
   best: {}, runs: [], feats: [], seen: [],
   settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1 },
@@ -28,6 +29,7 @@ export function repair(raw) {
   s.settings.buttons = Math.max(0.8, Math.min(1.3, num(s.settings.buttons, 1)));
   for (const k of ['runs', 'feats', 'seen']) if (!Array.isArray(s[k])) s[k] = [];
   if (!s.best || typeof s.best !== 'object') s.best = {};
+  if (!levelOpen(s, s.level)) s.level = '1-1';
   if (!HEROES[s.hero] || !isOpen(s, HEROES[s.hero])) s.hero = 'sausage';
   s.guns = (Array.isArray(s.guns) ? s.guns : []).filter((id, i, all) => GUNS.includes(id) && !WEAPONS[id].hero && isOpen(s, WEAPONS[id]) && all.indexOf(id) === i).slice(0, 2);
   if (!s.guns.length) s.guns = ['pistole'];
