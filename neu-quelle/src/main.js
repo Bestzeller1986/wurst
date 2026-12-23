@@ -41,7 +41,7 @@ const app = {
   preview: (c, id) => scene.preview(c, id),
   start(id = save.level) {
     net = null;
-    world = new World(id, (Date.now() % 100000) + 1);
+    world = new World(id, (Date.now() % 100000) + 1, 1, save.settings.ease);
     me = world.addPlayer(save.hero, { guns: save.guns, melee: save.melee, ups: save.ups });
     app.load();
   },
@@ -52,6 +52,7 @@ const app = {
     // Let the bar appear before the painting starts.
     setTimeout(paint, 60);
   },
+  ease(name) { save.settings.ease = name; store(save); if (world && !net) world.setEase(name); },
   // Playing together
   canShare: typeof RTCPeerConnection === 'function',
   get room() { return room; },
@@ -62,7 +63,7 @@ const app = {
   join(code) { menus.show('multi', { wait: `Suche Raum ${code} …` }); room.join(code, app.me()); },
   leave() { room.close(); },
   chosen() { if (room.role) room.setMe(app.me()); },
-  go() { shared(room.start((Date.now() % 100000) + 1, app.horde ? 'horde' : save.level), 0); },
+  go() { shared(room.start((Date.now() % 100000) + 1, app.horde ? 'horde' : save.level, save.settings.ease), 0); },
   toRoom() { net = null; world = null; setMode('menu'); if (room.role) menus.show('lobby'); else menus.show('multi'); setMusic('menu'); },
   resume() { setMode('play'); menus.show(null); clockAt = performance.now(); },
   restart() { run?.flush(); app.start(world?.level.id); },
@@ -91,7 +92,7 @@ const room = new Room({
 /** Everybody builds the same level from the host's message. */
 function shared(m, slot) {
   const crew = (Array.isArray(m.crew) ? m.crew : []).slice(0, 4).map(cleanMember);
-  world = new World(LEVELS[m.level] ? m.level : '1-1', m.seed, crew.length); world.seed0 = m.seed; world.guest = slot > 0;
+  world = new World(LEVELS[m.level] ? m.level : '1-1', m.seed, crew.length, m.ease); world.seed0 = m.seed; world.guest = slot > 0;
   crew.forEach((c, i) => world.addPlayer(c.hero, c, i));
   me = world.players[slot];
   net = { host: slot === 0, slot, inputs: crew.map(() => ({})), ready: [], bag: [], heard: [], pressed: {}, silent: 0 };
@@ -133,14 +134,15 @@ function react(e) {
   if (e.type === 'bossintro') { hud.card(world.boss.def.name, world.boss.def.title); setMusic('boss'); }
   if (e.type === 'bossreset') setMusic(tune());
   if (e.type === 'goal') { setMusic('win'); play('win'); }
-  if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card('Gemüse geputzt!', 'Der Brokkolossus ist Suppe.'); }
+  if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card('Gemüse geputzt!', world.boss.def.end); }
   if (e.type === 'wave') { hud.card(`Welle ${e.n}`, WAVES[(e.n - 1) % WAVES.length]); play('gate'); }
+  if (e.type === 'death' && !net && !world.level.survival && world.deaths === 3 && save.settings.ease !== 'leicht') toast('Zu schwer? In der Pause kannst du es leichter stellen.');
   if (e.type === 'gate' && !world.level.survival && world.arenas.some((a) => a.state === 'fight' && a.wave === 0 && Math.abs(a.from - e.x) < 5)) hud.card('Hinterhalt!', 'Niemand geht, bevor aufgegessen ist.');
   if (e.type === 'kill' && world.combo > 0 && world.combo % 7 === 0) { const lines = SHOUT[me.hero.id]; render.fx.text(me.x, me.y - 76, lines[world.combo / 7 % lines.length], '#fff6e0', 13, 90); play('hello', { hero: me.hero.id }); }
 }
 
 const WAVES = ['Das Gemüse hat Feierabend. Du nicht.', 'Jetzt mit Beilage.', 'Nachschlag!', 'Die Küche ist sauer.', 'Der Koch kommt persönlich.', 'Alles muss raus.', 'Wer hat die bestellt?', 'Zweite Portion.', 'Es wird voll am Tresen.', 'Reste von gestern. Sehr wütend.'];
-const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine' })[world.level.theme] ?? 'jungle';
+const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine', siege: 'siege' })[world.level.theme] ?? 'jungle';
 function tick() {
   const [sx, sy] = shoulderOf(me);
   const box = render.screen.clientWidth / render.vw;

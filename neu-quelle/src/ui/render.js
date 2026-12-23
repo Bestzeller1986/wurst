@@ -1,4 +1,5 @@
 // Draws a World into a small canvas and blows it up to the screen.
+import { sawAt, jetAt } from '../game/world.js';
 import { T } from '../game/grid.js';
 import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
 import { makeBackdrop } from '../art/backdrop.js';
@@ -62,7 +63,7 @@ export class Renderer {
     const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat())]);
     for (const kind of kinds) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(kind, anim, i));
     yield 0.94;
-    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) white(bossPart(part, mood));
+    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) white(bossPart(part, mood, 1, world.boss.def.king));
     yield 1;
   }
 
@@ -104,6 +105,8 @@ export class Renderer {
     for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.checks) if (seen(q.x, q.y)) stamp(c, prop('flag', q.on ? 1 + (Math.floor(t / 7) % 4) : 0), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.lamps) if (seen(q.x, q.y)) { const sway = Math.round(Math.sin(t * 0.03 + q.x) * 1.5); c.fillStyle = '#2a1c1a'; for (let i = 0; i < 60; i += 4) { if (world.grid.solidPx(q.x, q.y - 12 - i)) break; c.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y - 14 - i), 1, 3); } stamp(c, prop('lamp'), q.x - cam.x + sway, q.y - cam.y); }
+    for (const q of world.jets) if (seen(q.x, q.y)) this.jet(c, q, cam, world.tick);
+    for (const q of world.saws) { const [x, y] = sawAt(q, world.tick); c.fillStyle = '#1c1020'; for (let i = 0; i <= 12; i++) { const px = q.x + (q.dx * i) / 12; const py = q.y + (q.dy * i) / 12; if (seen(px, py)) c.fillRect(Math.round(px - cam.x) - 1, Math.round(py - cam.y) - 1, 3, 3); } if (seen(x, y)) stamp(c, prop('saw', Math.floor(t / 2) % 3), x - cam.x, y - cam.y); }
     for (const q of world.gems) if (seen(q.x, q.y)) stamp(c, prop('crystal', q.look), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.movers) if (q.cart) this.track(c, q, cam);
     for (const q of world.winds) this.wind(c, q, cam, t);
@@ -199,16 +202,17 @@ export class Renderer {
     const k = b.t;
     if (b.state === 'slam') { const up = Math.min(1, (46 - k) / 26); near = [50 + up * 12, -40 - up * 112]; away = [-40 + up * 62, -30 - up * 118]; head[1] += up * 8; }
     if (b.state === 'slammed' && b.last === 'slam') { near = [70, -10]; away = [38, -12]; head = [18, -98]; body = [6, -46]; }
-    if (b.state === 'toss') { near = [-20, -150 + bob]; head[0] -= 6; }
+    if (b.state === 'toss' || b.state === 'rain') { near = [-20, -150 + bob]; head[0] -= 6; }
     if (b.state === 'slammed' && b.last === 'toss') near = [92, -84];
     if (b.state === 'leap') { head[1] += 22; body[1] += 12; near[1] += 16; away[1] += 14; }
     if (b.state === 'flying') { near = [64, -120]; away = [-68, -118]; head[1] -= 6; }
     if (b.state === 'roar' || b.state === 'intro' && k < 92 && k > 20) { near = [84, -96 + bob * 2]; away = [-86, -92 - bob * 2]; head[1] -= 10; head[0] += (t % 4 < 2 ? 2 : -2); }
+    if (b.state === 'leaves') { near = [54, -128 + bob]; away = [-58, -124 - bob]; head[1] -= 4; }
     if (b.state === 'gas') { head[1] += 14; body[1] += 6; near = [40, -52]; away = [-46, -46]; }
     if (b.state === 'dying') { head[0] += (t % 4 < 2 ? 3 : -3); near[1] += 24; away[1] += 20; head[1] += 12; }
     if (calm) { head[1] += 26; near = [46, -14]; away = [-50, -12]; body[1] += 8; }
     const shine = b.flash > 0 || (b.state === 'dying' && t % 8 < 3);
-    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
+    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, b.def.king); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
     c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, Math.max(30, 74 - (b.floor - b.y) * 0.2), 5, 0, 0, 7); c.fill();
     const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
     link([-36, -80 + bob], away); part('fist', away[0], away[1]);
@@ -236,6 +240,12 @@ export class Renderer {
     c.globalAlpha = 1;
     for (let x = x0 - (x0 % 2); x < x1; x += 2) { const w = Math.round(Math.sin((x + cam.x) * 0.05 + t * 0.04) * 2 + Math.sin((x + cam.x) * 0.021 - t * 0.03) * 2); c.fillStyle = '#eaff5a'; c.fillRect(x, Math.round(y + w), 2, 2); c.fillStyle = '#a8d820'; c.fillRect(x, Math.round(y + w) + 2, 2, 4 + Math.round(noise((x + cam.x) * 0.1, 3) * 5)); }
     for (let i = 0; i < q.w / 60; i++) { const k = ((t * 0.012 + i * 0.37) % 1); const bx = q.x + ((i * 97) % q.w) - cam.x; if (k > 0.86) { c.fillStyle = '#f4ff9a'; c.fillRect(Math.round(bx) - 4, Math.round(y) - 4, 2, 2); c.fillRect(Math.round(bx) + 4, Math.round(y) - 5, 2, 2); } else dot(c, '#c4dc48', bx, y + 24 - k * 26, 1.5 + k * 2.6); }
+  }
+  jet(c, q, cam, tick) {
+    const x = q.x - cam.x; const y = q.y - cam.y; const k = jetAt(q, tick);
+    if (k === 1) for (let i = 0; i < 4; i++) dot(c, '#8a8494', x + Math.sin(tick * 0.3 + i * 2) * 5, y - 8 - ((tick * 1.4 + i * 9) % 30), 2.4);
+    if (k === 2) for (let i = 0; i < 13; i++) { const s = ((tick * 0.05 + i / 13) % 1); const w = 9 * Math.sin(Math.min(1, s * 1.7 + 0.25) * Math.PI * 0.8) + 2; dot(c, s < 0.3 ? '#fff2a0' : s < 0.55 ? '#ffc61a' : s < 0.8 ? '#ff8a1e' : '#e0481c', x + Math.sin(i * 5 + tick * 0.2) * 5 * s, y - 8 - s * 78, w); }
+    stamp(c, prop('jet'), x, y);
   }
   /** Rails on wooden trestles, all along the way of the cart. */
   track(c, q, cam) {
@@ -300,7 +310,7 @@ export class Renderer {
     else if (s.kind === 'wave') { for (let i = 0; i < 4; i++) { const h = [12, 22, 17, 8][i] + (t % 4); const dx = -Math.sign(s.vx) * i * 7; c.fillStyle = '#140b16'; c.beginPath(); c.moveTo(x + dx - 7, y + 4); c.lineTo(x + dx + Math.sign(s.vx) * 5, y - h - 2); c.lineTo(x + dx + 7, y + 4); c.fill(); c.fillStyle = i % 2 ? '#9a6238' : '#c98f56'; c.beginPath(); c.moveTo(x + dx - 5, y + 3); c.lineTo(x + dx + Math.sign(s.vx) * 4, y - h + 1); c.lineTo(x + dx + 5, y + 3); c.fill(); } if (t % 3 === 0) this.fx.puffs('dust', s.x, s.y, 1, 1, 7, 18); }
     else if (s.kind === 'duck') sprite('duck', turn, back);
     else if (s.kind === 'rocket' || s.kind === 'needle') { if (s.kind === 'rocket') { c.fillStyle = t % 4 < 2 ? '#ffe27a' : '#ff8a1e'; dot(c, c.fillStyle, x - Math.cos(turn) * 15, y - Math.sin(turn) * 15, 4 + (t % 3)); } sprite(s.kind); }
-    else if (s.kind === 'potato' || s.kind === 'toast' || s.kind === 'floret' || s.kind === 'steak' || s.kind === 'pumpkin') sprite(s.kind, t * 0.2); else if (s.kind === 'peel') sprite('peel', t * 0.4); else if (s.kind === 'sting') sprite('sting');
+    else if (s.kind === 'potato' || s.kind === 'toast' || s.kind === 'floret' || s.kind === 'steak' || s.kind === 'pumpkin') sprite(s.kind, t * 0.2); else if (s.kind === 'cabbage') sprite('cabbage', t * 0.1); else if (s.kind === 'leaf') sprite('leaf', t * 0.35); else if (s.kind === 'peel') sprite('peel', t * 0.4); else if (s.kind === 'sting') sprite('sting');
   }
   fall(c, q, cam, t, me) {
     const inside = me.x > q.x - 14 && me.x < q.x + q.w + 14 && me.y > q.y + 30;
@@ -325,6 +335,7 @@ export class Renderer {
     const lights = [];
     for (const l of this.fx.lights) lights.push([l.x, l.y, l.r * (1 - (l.t / l.life) * 0.5), l.color, 1 - l.t / l.life]);
     for (const q of world.lamps) lights.push([q.x, q.y + 6, 132 + Math.sin(t * 0.2 + q.x) * 5, '255,196,96', 0.62]);
+    for (const q of world.jets) if (jetAt(q, world.tick) === 2) lights.push([q.x, q.y - 44, 120, '255,160,60', 0.7]);
     for (const q of world.gems) lights.push([q.x, q.y - 14, 84 + Math.sin(t * 0.05 + q.x) * 6, q.look ? '90,220,255' : '190,120,255', 0.6]);
     for (const p of world.players) if (!p.dead) lights.push([p.x + p.face * 26, p.y - 28, 150, '255,236,200', 0]);
     for (const s of world.shots) if (s.kind === 'flame' || s.kind === 'rocket') lights.push([s.x, s.y, 64, '255,150,50', 0.24]); else if (s.kind === 'acid') lights.push([s.x, s.y, 40, '160,255,60', 0.4]); else if (s.kind === 'bullet' && s.id % 2) lights.push([s.x, s.y, 34, '255,200,90', 0.3]);

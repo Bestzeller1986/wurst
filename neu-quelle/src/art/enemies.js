@@ -266,7 +266,7 @@ const floret = (c, x, y, r, color) => {
   oval(c, color, x, y - r * 0.2, r * 0.66, r * 0.55, 0, 5, 0.9);
   for (let k = 0; k < 16; k++) { const a = k * 2.4; const d = r * 0.2 * Math.sqrt(k) * 0.95; dot(c, k % 3 ? light(color, 0.28) : dark(color, 0.3), x + Math.cos(a) * d, y - r * 0.15 + Math.sin(a) * d * 0.8, 1.7); }
 };
-const BOSS = {
+const GREEN = {
   head(c, mood) {
     const g = ['#3f8f3a', '#4a8a30', '#7a7a28'][mood] ?? '#3f8f3a';
     cel(c, '#a8c66a', () => { c.moveTo(-31, 34); c.quadraticCurveTo(-39, -14, -20, -26); c.lineTo(24, -26); c.quadraticCurveTo(43, -10, 35, 34); c.quadraticCurveTo(2, 46, -31, 34); }, 9, 1.4);
@@ -289,8 +289,38 @@ const BOSS = {
   fist(c) { floret(c, 0, 0, 27, '#3a8436'); for (const x of [-12, 0, 12]) line(c, '#1f4a2a', 2.6, [[x, 4], [x + 2, 15]]); },
   foot(c) { cel(c, '#7d9f48', () => { c.moveTo(-15, -22); c.lineTo(13, -22); c.quadraticCurveTo(29, -6, 27, 4); c.lineTo(-20, 4); c.closePath(); }, 5, 1.4); for (const x of [6, 14, 22]) oval(c, '#e8e0b0', x, 1, 4, 3.4, 0, 1); },
 };
-export function bossPart(part, mood = 0, res = 1) {
-  const key = `boss|${part}|${mood}|${res}`;
+// King Red Cabbage: leaves, a crown that slips a little more with every phase, and a very small sceptre of humility.
+const ball = (c, r, col = '#7a2a78') => {
+  oval(c, dark(col, 0.12), 0, 0, r, r * 0.95, 0, r * 0.22);
+  for (const [a, k] of [[-1.15, 0.5], [-0.45, 0.2], [0.45, 0.2], [1.15, 0.5]]) { c.save(); c.rotate(a * 0.55); oval(c, k > 0.3 ? light(col, 0.08) : light(col, 0.16), Math.sin(a) * r * 0.34, r * 0.08, r * 0.56, r * 0.84, 0, r * 0.14, 1); line(c, '#e0a0d4', 2, [[Math.sin(a) * r * 0.34, r * 0.82], [Math.sin(a) * r * 0.36, -r * 0.55]]); c.restore(); }
+};
+const ROYALTY = {
+  head(c, mood) {
+    ball(c, 46, ['#7a2a78', '#8a2a6a', '#a02a52'][mood]);
+    for (const s of [-1, 1]) poly(c, '#5a1e62', [[s * 36, 8], [s * 58, -8], [s * 54, 14], [s * 60, 30], [s * 38, 30]], 4);
+    if (mood) { line(c, INK, 2.4, [[-34, 10], [-26, 18], [-32, 28]]); poly(c, WHITE, [[20, -24], [36, -17], [33, -11], [18, -18]], 1); }
+    c.save(); c.translate([0, 5, 12][mood], -40 + mood * 2); c.rotate([0, 0.12, 0.3][mood]);
+    poly(c, '#ffc61a', [[-27, 8], [-32, -20], [-17, -7], [-9, -28], [0, -8], [10, -28], [17, -7], [32, -20], [27, 8]], 5, 1.4); for (const [x, y, q] of [[-15, 1, '#d8311f'], [0, 1, '#3ac8ff'], [15, 1, '#d8311f']]) dot(c, q, x, y, 3.4); for (const x of [-32, -9, 10, 32]) dot(c, '#fff0a0', x, x === -32 || x === 32 ? -21 : -29, 3);
+    c.restore();
+    for (const [x, r] of [[-11, 9.6], [16, 10.4]]) { dot(c, INK, x, -4, r + 1.6); dot(c, mood === 2 ? '#ffd0a0' : WHITE, x, -4, r); dot(c, '#ffb01e', x + 3, -2, r * 0.5); dot(c, INK, x + 3.6, -2, r * 0.26); }
+    c.strokeStyle = '#ffc61a'; c.lineWidth = 2.6; c.beginPath(); c.arc(16, -4, 13.4, 0, 7); c.stroke(); line(c, '#ffc61a', 1.6, [[29, -2], [36, 14], [33, 30]]);
+    line(c, INK, 6, [[-26, -20], [-3, -11]]); line(c, INK, 6, [[9, -14], [30, -21]]);
+    const o = [4, 8, 13][mood]; c.fillStyle = '#2a0820'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(-17, 17); c.lineTo(25, 16); c.quadraticCurveTo(27, 20 + o * 1.3, 4, 20 + o * 1.4); c.quadraticCurveTo(-19, 20 + o * 1.3, -17, 17); c.fill(); c.stroke();
+    for (let k = 0; k < 6; k++) poly(c, k === 2 ? '#ffc61a' : '#fff0c8', [[-14 + k * 7, 17], [-8 + k * 7, 17], [-11 + k * 7, 23]], 1, 0.9);
+    for (const s of [-1, 1]) poly(c, '#4a1a52', [[4, 13], [4 + s * 14, 8], [4 + s * 27, 14], [4 + s * 15, 17]], 1.6);
+  },
+  body(c) {
+    cel(c, '#b8202e', () => { c.moveTo(-40, -42); c.quadraticCurveTo(-60, 10, -46, 42); c.lineTo(48, 42); c.quadraticCurveTo(62, 8, 42, -42); c.quadraticCurveTo(0, -56, -40, -42); }, 12, 1.4);
+    cel(c, '#8a3a86', () => { c.moveTo(-24, -40); c.quadraticCurveTo(-32, 6, -20, 36); c.lineTo(24, 36); c.quadraticCurveTo(36, 4, 28, -40); c.closePath(); }, 9, 1.2);
+    for (const x of [-10, 4, 16]) line(c, '#c880bc', 2, [[x, -34], [x * 1.2, 32]]);
+    for (let k = 0; k < 9; k++) oval(c, WHITE, -40 + k * 10.2, -40 + Math.abs(k - 4) * -1 + 4, 7, 6.4, 0, 2); for (const x of [-30, -8, 14, 36]) dot(c, INK, x, -39, 1.7);
+    poly(c, '#ffc61a', [[-26, 12], [30, 9], [30, 18], [-25, 22]], 3, 1.2); oval(c, '#ffe27a', 2, 16, 9, 8, 0, 2, 1.2);
+  },
+  fist(c) { ball(c, 25); }, foot(c) { cel(c, '#5a1e62', () => { c.moveTo(-15, -22); c.lineTo(13, -22); c.quadraticCurveTo(29, -6, 32, -4); c.quadraticCurveTo(34, 4, 24, 4); c.lineTo(-20, 4); c.closePath(); }, 5, 1.4); oval(c, '#ffc61a', 14, -7, 5, 4, 0, 1.4); },
+};
+export function bossPart(part, mood = 0, res = 1, king = false) {
+  const BOSS = king ? ROYALTY : GREEN;
+  const key = `boss|${king}|${part}|${mood}|${res}`;
   if (!cache.has(key)) cache.set(key, bake(part === 'head' ? 160 : 124, part === 'head' ? 148 : 112, part === 'head' ? 78 : 62, part === 'head' ? 92 : 60, (c) => BOSS[part](c, mood), { res, shade: 0.18 }));
   return cache.get(key);
 }

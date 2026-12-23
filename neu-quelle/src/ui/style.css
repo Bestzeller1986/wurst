@@ -147,3 +147,4 @@ body:not(.touch) #pad { display: none; }
 @media (prefers-reduced-motion: reduce) { .card, .toast { animation-duration: 3s; animation-timing-function: step-end; } }
 
 .btn.num { min-width: 50px; padding: 0 8px; }
+@media (max-height: 460px) { .level .kit { min-height: 50px; padding-top: 2px; padding-bottom: 2px; } .level .kit canvas { height: 44px; } .level .col { gap: 7px; } .level .btn.hot[data-first] { min-height: 50px !important; } }

@@ -93,6 +93,7 @@ export function updateShots(world) {
   for (const s of world.shots) {
     // Slow motion slows everything that is not the heroes'.
     if (s.side === 'foe' && world.slowmo > 0 && world.tick % 3) continue;
+    if (s.side === 'foe' && world.ease.slow && world.tick % world.ease.slow === 0) continue;
     s.t++;
     if (--s.life <= 0) { finish(world, s, false); continue; }
     if (s.homing) {
@@ -158,7 +159,7 @@ function hitThings(world, s) {
 
 function finish(world, s, hit, target = null) {
   s.life = 0;
-  if (s.radius) explode(world, s.x, s.y, s.radius, s.dmg, s.side, s.kind === 'duck' ? 'quack' : s.kind === 'floret' ? 'veg' : s.kind === 'pumpkin' ? 'mash' : 'boom', s.by);
+  if (s.radius) explode(world, s.x, s.y, s.radius, s.dmg, s.side, s.kind === 'duck' ? 'quack' : s.kind === 'cabbage' ? 'purple' : s.kind === 'floret' ? 'veg' : s.kind === 'pumpkin' ? 'mash' : 'boom', s.by);
   else if (hit) world.emit(s.kind === 'mustard' ? 'splat' : s.kind === 'acid' ? 'acidsplat' : 'spark', s.x, s.y, { a: Math.atan2(-s.vy, -s.vx), flesh: !!target });
 }
 

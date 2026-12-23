@@ -175,3 +175,11 @@ test('a drill carrot cannot be hit underground, comes up under the hero, and the
   const { w, p } = mine(); p.x = 20 * 24; p.y = 30 * 24; const f = newFoe(9000, 'moehre', 14 * 24, 30 * 24); f.active = true; w.foes.push(f); w.step([{}]); assert.ok(!w.targets('hero').includes(f));
   let up = false; for (let i = 0; i < 400 && !up; i++) { w.step([{}]); up = f.state === 'after'; } assert.ok(up && w.targets('hero').includes(f) && Math.abs(f.x - p.x) < 200);
 });
+test('difficulty: easy hurts less, enemies have less life, and the boss stays hurt after a defeat', () => {
+  const hit = (ease) => { const w = new World('1-1', 7, 1, ease); const p = w.addPlayer('bruce', { guns: ['pistole'] }); p.safe = 0; w.damage(p, 40, { x: 0 }); return p.maxHp - p.hp; };
+  assert.equal(hit('schwer'), 40); assert.equal(hit('normal'), 24); assert.equal(hit('leicht'), 14);
+  const w = new World('1-1', 7, 1, 'leicht'); const hard = new World('1-1', 7, 1, 'schwer'); assert.equal(w.boss.maxHp, Math.round(hard.boss.maxHp * 0.4));
+  w.foes = []; w.arenas = []; const p = w.addPlayer('bruce', { guns: ['pistole'] }); p.x = w.boss.from + 80; p.y = w.boss.floor; for (let i = 0; i < 260; i++) { p.hp = p.maxHp; w.step([{}]); }
+  w.boss.hp = 300; p.safe = 0; w.damage(p, 9999, { x: 0 }); for (let i = 0; i < 30; i++) w.step([{}]); assert.ok(!w.boss.awake && w.boss.hp === 300);
+  const half = hard.boss.maxHp; hard.boss.hp = half / 2; hard.setEase('leicht'); assert.ok(Math.abs(hard.boss.hp / hard.boss.maxHp - 0.5) < 0.01 && hard.boss.maxHp < half / 2);
+});

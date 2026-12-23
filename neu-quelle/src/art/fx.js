@@ -5,6 +5,7 @@ const FIRE = ['#ffffff', '#fff2a0', '#ffc61a', '#ff8a1e', '#e0481c', '#8a2a24', 
 const LOOK = {
   fire: FIRE,
   veg: ['#ffffff', '#f0ffb0', '#b8e84a', '#6cb934', '#3f8c31', '#2a5a2e', '#263a2c', '#1f2a28'],
+  purple: ['#ffffff', '#ffd0f4', '#d870c4', '#a03a94', '#722a70', '#4e2054', '#36183e', '#26122e'],
   shadow: ['#ffffff', '#e8c0ff', '#b070ff', '#7a3ae0', '#4a2496', '#2e1a5c', '#221640', '#1a1230'],
   quack: ['#ffffff', '#fff8b0', '#ffe02e', '#ffb01e', '#ff7a3a', '#c4583a', '#6a4a48', '#443a44'],
   smoke: ['#d8d4e0', '#b8b2c8', '#9690aa', '#767090', '#5a5474', '#46415e', '#383450', '#2e2a42'],
@@ -60,6 +61,7 @@ export class Effects {
       case 'boom': this.boom(x, y, e.radius, 'fire'); break;
       case 'quack': this.boom(x, y, e.radius, 'quack'); this.text(x, y - 20, 'QUAK!', '#ffe02e', 15); break;
       case 'veg': this.boom(x, y, e.radius, 'veg'); this.bits(x, y, 7, 5, ['#3f8f3a', '#6cb934', '#a8c66a']); break;
+      case 'purple': this.boom(x, y, e.radius, 'purple'); this.bits(x, y, 7, 5, ['#7a2a78', '#d890cc', '#5a1e62']); break;
       case 'mash': this.boom(x, y, e.radius, 'fire'); this.bits(x, y, 9, 5, ['#f08a2a', '#ffd070', '#c45a1a']); break;
       case 'crack': this.bits(x, y + 4, 4, 1.6, ['#8a6a4a', '#c9a078'], { big: 3 }); break;
       case 'snap': this.bits(x, y + 4, 12, 3, ['#8a6a4a', '#5a4030', '#5aa878'], { big: 7 }); this.puffs('dust', x, y, 4, 1.2, 7, 22); break;

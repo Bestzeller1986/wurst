@@ -2,8 +2,8 @@ export const FEATS = [
   { id: 'first', name: 'Erster Biss', text: 'Besiege deinen ersten Gegner', stat: 'kills', goal: 1 },
   { id: 'k100', name: 'Gemüse schnippeln', text: 'Besiege 100 Gegner', stat: 'kills', goal: 100 },
   { id: 'k500', name: 'Eintopf', text: 'Besiege 500 Gegner', stat: 'kills', goal: 500 },
-  { id: 'boss', name: 'Iss dein Gemüse', text: 'Besiege den Brokkolossus', stat: 'bosses', goal: 1 },
-  { id: 'boss5', name: 'Fünf am Tag', text: 'Besiege den Brokkolossus fünfmal', stat: 'bosses', goal: 5 },
+  { id: 'boss', name: 'Iss dein Gemüse', text: 'Besiege einen Boss', stat: 'bosses', goal: 1 },
+  { id: 'boss5', name: 'Fünf am Tag', text: 'Besiege fünfmal einen Boss', stat: 'bosses', goal: 5 },
   { id: 'clean', name: 'Haltbar bis übermorgen', text: 'Schaffe ein Level, ohne zu sterben', stat: 'deathless', goal: 1 },
   { id: 'fast', name: 'Schnellimbiss', text: 'Schaffe ein Level in unter 5 Minuten', stat: 'fastWin', goal: 1 },
   { id: 'nose', name: 'Trüffelschwein', text: 'Finde 3 Verstecke', stat: 'secrets', goal: 3 },
@@ -16,5 +16,6 @@ export const FEATS = [
   { id: 'all', name: 'Jeder darf mal', text: 'Schaffe ein Level mit 5 verschiedenen Figuren', stat: 'heroWins', goal: 5 },
   { id: 'w5', name: 'Nachtschicht', text: 'Erreiche Welle 5 in Überleben', stat: 'wave', goal: 5 },
   { id: 'w12', name: 'Hält länger als Zwieback', text: 'Erreiche Welle 12 in Überleben', stat: 'wave', goal: 12 },
+  { id: 'king', name: 'Majestätsbeleidigung', text: 'Besiege König Rotkohl', stat: 'kings', goal: 1 },
   { id: 'score', name: 'Punktegrill', text: 'Hole 40.000 Punkte in einem Level', stat: 'score', goal: 40000 },
 ];

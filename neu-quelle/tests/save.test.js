@@ -37,3 +37,4 @@ test('survival counts waves, not wins, and keeps five results per mode', () => {
   const s = repair({}); for (let i = 1; i < 8; i++) { const w = new World('horde'); w.arenas[0].wave = i; w.score = i * 100; const r = new Run(s, w, 'bruce').finish(); assert.equal(r.wave, i); assert.equal(r.score, i * 100); }
   assert.equal(s.stats.wins, 0); assert.equal(s.stats.wave, 7); assert.equal(s.best.horde.wave, 7); assert.equal(s.runs.length, 5); assert.ok(s.feats.includes('w5'));
 });
+test('old saves start on easy, nonsense falls back to easy, a choice stays', () => { for (const settings of [{}, { ease: 'x' }, { ease: '__proto__' }]) assert.equal(repair({ settings }).settings.ease, 'leicht'); assert.equal(repair({ settings: { ease: 'schwer' } }).settings.ease, 'schwer'); });

@@ -93,6 +93,14 @@ await check('iPhone: nach Level 1 geht es mit Level 2 weiter, auch über das Men
   if (!(await page.evaluate(() => spiel.save.best['1-2']?.score > 0))) throw new Error('Bestwert fehlt');
   await page.screenshot({ path: '/tmp/k2.png' }); await page.evaluate(() => spiel.menus.show('records')).catch(() => {}); await page.screenshot({ path: '/tmp/k3.png' });
 });
+await check('iPhone: Schwierigkeit in der Kampagne und mitten im Level ändern', PHONE, async (page) => {
+  await page.getByRole('button', { name: 'Kampagne' }).tap(); const b = (n) => page.getByRole('button', { name: n, exact: true });
+  if (await b('Leicht').getAttribute('aria-pressed') !== 'true') throw new Error('Leicht ist nicht voreingestellt');
+  for (const n of ['Schwer', 'Los geht’s']) { const r = await b(n).boundingBox(); if (r.y + r.height > 390) throw new Error(`${n} liegt unter dem Rand`); } await page.screenshot({ path: '/tmp/e1.png' }); await b('Schwer').tap(); await page.getByRole('button', { name: 'Los geht’s' }).tap(); await page.waitForFunction(() => spiel.mode === 'play', null, { timeout: 30000 });
+  const hard = await page.evaluate(() => spiel.world.boss.maxHp); await page.getByRole('button', { name: 'Pause' }).tap(); await page.screenshot({ path: '/tmp/e2.png' }); await page.getByRole('button', { name: 'Schwierigkeit und Einstellungen' }).tap(); await b('Leicht').tap(); await page.screenshot({ path: '/tmp/e3.png' });
+  const easy = await page.evaluate(() => [spiel.world.boss.maxHp, spiel.world.ease.name, spiel.save.settings.ease]); if (!(easy[0] < hard / 2) || easy[1] !== 'Leicht' || easy[2] !== 'leicht') throw new Error(easy.join());
+  await b('Zurück').tap(); await b('Weiter').tap(); if (await page.evaluate(() => spiel.mode) !== 'play') throw new Error('Geht nicht weiter');
+});
 await check('jedes Level lässt sich von vorn bis hinten zeichnen', PC, async (page) => {
   for (const id of ['1-1', '1-2', '1-3', '1-4', 'horde']) {
     await page.evaluate((id) => spiel.app.start(id), id); await page.waitForFunction((id) => spiel.mode === 'play' && spiel.world.level.id === id, id, { timeout: 30000 });

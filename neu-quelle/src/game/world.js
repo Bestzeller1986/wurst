@@ -3,6 +3,7 @@
 import { T, move } from './grid.js';
 import { LEVELS } from '../data/levels.js';
 import { wave, toughness, prize } from '../data/horde.js';
+import { EASE } from '../data/ease.js';
 import { FOES } from '../data/foes.js';
 import { updateShots, explode } from './shots.js';
 import { newPlayer, updatePlayer, respawn } from './player.js';
@@ -40,8 +41,13 @@ export function moveGround(world) {
   }
 }
 
+/** Where a saw is, and what a jet of fire does (0 nothing, 1 it hisses, 2 it burns). The clock alone decides, so all devices agree. */
+export const sawAt = (q, tick) => { const s = (1 - Math.cos((tick / q.time) * Math.PI)) / 2; return [q.x + q.dx * s, q.y + q.dy * s]; };
+export const jetAt = (q, tick) => { const t = (tick + q.at) % 180; return t < 70 ? 0 : t < 105 ? 1 : 2; };
+
 export class World {
-  constructor(levelId, seed = 7, crew = 1) {
+  constructor(levelId, seed = 7, crew = 1, ease = 'schwer') {
+    this.ease = EASE[ease] ?? EASE.leicht;
     this.crew = crew; // how many play together: more heroes, tougher vegetables
     this.level = LEVELS[levelId]();
     this.grid = this.level.grid;
@@ -64,6 +70,8 @@ export class World {
     this.bounces = [];
     this.winds = [];
     this.gems = [];
+    this.saws = [];
+    this.jets = [];
     this.bolt = null;
     this.goal = null;
     this.turrets = [];
@@ -95,7 +103,13 @@ export class World {
     if (this.boss) this.toughen(this.boss);
   }
 
-  toughen(f) { f.hp = f.maxHp = Math.round(f.maxHp * (1 + (this.crew - 1) * (f.isBoss ? 0.75 : 0.4))); return f; }
+  toughen(f) { f.hp = f.maxHp = Math.round(f.maxHp * (1 + (this.crew - 1) * (f.isBoss ? 0.75 : 0.4)) * (f.isBoss ? this.ease.boss : this.ease.foe)); return f; }
+
+  /** Changing the difficulty in the middle of a level: everybody keeps their share of life. */
+  setEase(name) {
+    const old = this.ease; this.ease = EASE[name] ?? old;
+    for (const f of [...this.foes, this.boss]) if (f) { const k = f.isBoss ? this.ease.boss / old.boss : this.ease.foe / old.foe; f.hp *= k; f.maxHp *= k; }
+  }
 
   /** The same seed always gives the same sequence. */
   random() {
@@ -110,11 +124,13 @@ export class World {
     const y = t.y * T;
     const id = this.nextId++;
     if (FOES[t.kind]) this.foes.push(newFoe(id, t.kind, x, y));
-    else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T);
+    else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T, t.king);
     else if (t.kind === 'mover') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, dy: t.dy * T, time: t.time, vx: 0, vy: 0 });
     else if (t.kind === 'sinker') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, sinks: true });
     else if (t.kind === 'twig') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, brittle: true, t: 0 });
     else if (t.kind === 'cart') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, vx: 0, vy: 0, cart: true, going: false, idle: 0, wait: 0 });
+    else if (t.kind === 'saw') this.saws.push({ x, y, dx: t.dx * T, dy: t.dy * T, time: t.time });
+    else if (t.kind === 'jet') this.jets.push({ x, y, at: t.at });
     else if (t.kind === 'gem') this.gems.push({ x, y, look: t.look });
     else if (t.kind === 'wind') this.winds.push({ x: t.x * T, y, w: t.w * T });
     else if (t.kind === 'slime') this.slime.push({ x: t.x * T, y: y + 10, w: t.w * T, h: t.h * T - 10 });
@@ -157,8 +173,8 @@ export class World {
     const dir = Math.sign(f.x - (opt.x ?? f.x)) || 1;
     if (f.isHero) {
       if (f.safe > 0 || f.oven > 0 || this.done || this.outro) return null;
-      f.hp -= Math.max(1, Math.round(dmg * (f.hero.armor ?? 1)));
-      f.safe = 55; f.hurt = 14; f.hits++;
+      f.hp -= Math.max(1, Math.round(dmg * this.ease.hurt * (f.hero.armor ?? 1)));
+      f.safe = this.ease.safe; f.hurt = 14; f.hits++;
       f.vx = (dir * (opt.push ?? 3)) / Math.sqrt(f.hero.weight); f.vy = Math.min(f.vy, -(opt.up ?? 3));
       this.shakeBy(5);
       this.emit('ouch', f.x, f.y - f.h / 2, { hero: f.hero.id, dmg });
@@ -203,7 +219,7 @@ export class World {
     this.shakeBy(f.elite ? 10 : 3);
     this.emit('kill', f.x, f.y - f.h / 2, { kind: f.kind, dir: Math.sign(f.x - (opt.x ?? f.x)) || 1, blast: !!opt.blast });
     for (let i = 0; i < f.def.scrap; i++) this.drop('scrap', f.x, f.y - f.h / 2);
-    if (this.random() < (f.elite ? 1 : 0.09)) this.drop('heart', f.x, f.y - f.h / 2);
+    if (this.random() < (f.elite ? 1 : this.ease.drop)) this.drop('heart', f.x, f.y - f.h / 2);
     if (f.kind === 'zwiebel' && !opt.fuse) explode(this, f.x, f.y - 14, 62, f.def.dmg, 'both');
   }
   drop(kind, x, y) {
@@ -234,6 +250,7 @@ export class World {
     if (this.slowmo > 0) this.slowmo--;
     if (this.comboTime > 0 && --this.comboTime === 0) this.combo = 0;
     const foesRun = !(this.slowmo > 0) || this.tick % 3 === 0;
+    const awake = !this.ease.slow || this.tick % this.ease.slow !== 0;
 
     moveGround(this);
     this.players.forEach((p, i) => {
@@ -248,10 +265,11 @@ export class World {
       if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; p.warp++; this.emit('poof', p.x, p.y - 20); } }
     });
     if (foesRun) {
-      for (const f of this.foes) if (!f.dead) updateFoe(this, f);
-      if (this.boss) updateBoss(this, this.boss);
+      if (awake) for (const f of this.foes) if (!f.dead) updateFoe(this, f);
+      if (awake && this.boss) updateBoss(this, this.boss);
       this.updateTraps();
       this.updateSlime();
+      this.updateBlades();
       if (this.level.lightning) this.updateBolt();
       this.updateClouds();
     }
@@ -289,6 +307,14 @@ export class World {
     }
     for (const t of this.thorns) for (const f of this.targets(null)) {
       if (f.isHero && f.x + f.w / 2 > t.x + 4 && f.x - f.w / 2 < t.x + t.w - 4 && f.y > t.y - 13 && f.y < t.y + 6 && f.safe <= 0) { this.damage(f, 14, { x: f.x - f.face, push: 2, up: 9 }); f.vy = -9; }
+    }
+  }
+  updateBlades() {
+    for (const q of this.saws) { const [x, y] = sawAt(q, this.tick); for (const p of this.targets('foe')) if (Math.hypot(p.x - x, Math.max(p.y - p.h, Math.min(p.y, y)) - y) < 17 + p.w * 0.35) this.damage(p, 16, { x, push: 5, up: 6 }); }
+    for (const q of this.jets) {
+      const k = jetAt(q, this.tick);
+      if (k === 2 && this.tick % 6 === 0) this.emit('burn', q.x, q.y - 12);
+      if (k === 2) for (const f of this.targets(null)) if (Math.abs(f.x - q.x) < 13 + f.w / 2 && f.y > q.y - 84 && f.y - f.h < q.y && (f.isHero || this.tick % 20 === 0)) this.damage(f, f.isHero ? 15 : 12, { x: f.x - (Math.sign(f.vx) || 1), push: 3, up: 4 });
     }
   }
   updateSlime() {

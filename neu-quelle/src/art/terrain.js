@@ -10,7 +10,7 @@ const JUNGLE_EARTH = ramp(['#9a6238', '#7a4a2e', '#5b3526', '#40251f', '#2a181b'
 const JUNGLE_GRASS = ramp(['#e2f25c', '#a6da3e', '#6cb934', '#3f8c31', '#24622c', '#17402a']);
 const STONE = ramp(['#a9a4c9', '#7b78a6', '#565484', '#3d3b66', '#29274a', '#1a1733', '#100d22']);
 const MOSS = ramp(['#8ff0b4', '#4fc08c', '#2c8a70', '#1d5a58']);
-const BRICK = ramp(['#d9c79a', '#b9a47a', '#99865f', '#7a6a4e', '#564a3c', '#35302e', '#100a12']);
+const SAND = ramp(['#d9c79a', '#b9a47a', '#99865f', '#7a6a4e', '#564a3c', '#35302e', '#100a12']);
 const DARK_WALL = ramp(['#37325c', '#2c284e', '#231f41', '#1a1733', '#120f26']);
 const WOOD = ramp(['#e0aa62', '#b87a3e', '#8f5a2e', '#643b22', '#3a2118']);
 const OUT = rgb('#140b16');
@@ -49,10 +49,12 @@ const steps = (list, v, x, y) => {
 const DUSK = { grass: ramp(['#f0dc6a', '#b8b03c', '#7c8c38', '#4c6638', '#2c4636', '#1a2c2e']), earth: ramp(['#8a6058', '#64444c', '#4a3242', '#332438', '#22192c', '#181022', '#0e0a16']) };
 const NIGHT = { grass: ramp(['#8ce0c0', '#4aa898', '#2c7a7c', '#205864', '#183c50', '#10263a']), earth: ramp(['#5a6488', '#424a6c', '#303654', '#22263f', '#171a2e', '#0f1120', '#090a14']) };
 const STORM = { grass: ramp(['#b4dc8c', '#6cae6c', '#3f8260', '#2a6054', '#1d4448', '#142e38']), earth: ramp(['#7a7266', '#5a5450', '#443f42', '#302d35', '#211f29', '#17161f', '#0e0e15']) };
+const SIEGE = { grass: ramp(['#c8a05a', '#8a6a3c', '#5c4a34', '#40362e', '#2c2628', '#1e1a20']), earth: ramp(['#6e4a48', '#523638', '#3c282e', '#2a1c24', '#1e141c', '#140e16', '#0c0810']), brick: ramp(['#c0a8a8', '#94808a', '#70606e', '#524656', '#3a3242', '#26202e', '#120e18']) };
 const MINE = { rock: ramp(['#a8d8c8', '#64a098', '#417478', '#2b505e', '#1d3648', '#132434', '#0a1420']), wall: ramp(['#43305c', '#34264c', '#281e3e', '#1c1630', '#130f22']) };
 export function paintChunk(grid, n, theme) {
+  const BRICK = theme === 'siege' ? SIEGE.brick : SAND;
   const ROCK = theme === 'mine' ? MINE.rock : STONE; const WALL = theme === 'mine' ? MINE.wall : DARK_WALL;
-  const [GRASS, EARTH] = theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
+  const [GRASS, EARTH] = theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
   const H = grid.h * T;

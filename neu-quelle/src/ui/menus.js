@@ -2,6 +2,7 @@ import { el, picture, trim, bar, nr, clock } from './dom.js';
 import { HEROES, HERO_IDS } from '../data/heroes.js';
 import { WEAPONS, GUNS, MELEE, UPGRADES, UPGRADE_PRICE, upgradesFor, tuned } from '../data/weapons.js';
 import { LEVEL_LIST, levelOpen } from '../data/levels.js';
+import { EASE } from '../data/ease.js';
 import { FEATS } from '../data/feats.js';
 import { isOpen, statOf, levelOf, levelStart, buyUpgrade, store, wipe } from '../core/save.js';
 import { heroFrame, ANIMS } from '../art/heroes.js';
@@ -60,6 +61,11 @@ export class Menus {
       el('div', { class: 'me' }, el('span', { class: 'lv' }, lv), el('span', {}, s.name || 'Namenlose Legende'), el('div', { style: 'width:120px;display:flex' }, bar((s.xp - from) / (to - from))), this.coin())));
   }
 
+  /** Three buttons for the difficulty. */
+  hardness() {
+    const now = this.app.save.settings.ease;
+    return el('div', { class: 'row', style: 'gap:8px' }, Object.entries(EASE).map(([id, e]) => el('button', { class: `btn small ${id === now ? 'hot' : ''}`, 'aria-pressed': String(id === now), onclick: () => { this.app.ease(id); this.redraw(); } }, e.name)));
+  }
   /** One button per level. */
   levels(shared) {
     const s = this.app.save; const { app } = this; const horde = shared && app.horde;
@@ -72,12 +78,11 @@ export class Menus {
     const kit = (pic, name, sub, page) => el('button', { class: 'kit', onclick: () => this.show(page, { back: 'campaign' }) }, pic, el('span', {}, el('b', {}, name), el('small', {}, sub)), el('small', {}, 'ändern'));
     return el('div', { class: 'page' }, this.head('Kampagne'), el('div', { class: 'body', style: 'overflow:hidden' }, el('div', { class: 'level' },
       el('div', { class: 'shot' }, shot, el('h3', {}, el('small', {}, level.world), level.name)),
-      el('div', { class: 'col' }, this.levels(),
-        el('div', {}, best ? `Bestwert ${nr(best.score)} Punkte, schnellste Zeit ${clock(best.time)}` : 'Noch nicht geschafft', el('br'), `Verstecke gefunden: ${found} von 3`),
+      el('div', { class: 'col' }, this.levels(), this.hardness(),
+        el('div', {}, `${best ? `Bestwert ${nr(best.score)}, Zeit ${clock(best.time)}` : 'Noch nicht geschafft'}, Verstecke ${found} von 3`),
         kit(picture(trim(heroFrame(s.hero, 'idle', 0, true, 2), 0.62)), HEROES[s.hero].name, HEROES[s.hero].special, 'heroes'),
         kit(picture(trim(weaponSprite(s.guns[0], 2))), s.guns.map((id) => WEAPONS[id].name).join(' + '), `Nahkampf: ${WEAPONS[s.melee].name}`, 'arsenal'),
-        el('button', { class: 'btn hot', style: 'min-height:58px;font-size:23px', 'data-first': true, onclick: () => this.app.start() }, 'Los geht’s'),
-        el('small', { style: 'font-size:16px;color:#d8cdb8' }, 'Weitere Level folgen, sobald sie fertig sind.')))));
+        el('button', { class: 'btn hot', style: 'min-height:58px;font-size:23px', 'data-first': true, onclick: () => this.app.start() }, 'Los geht’s')))));
   }
 
   horde() {
@@ -87,7 +92,7 @@ export class Menus {
     return el('div', { class: 'page' }, this.head('Überleben'), el('div', { class: 'body', style: 'overflow:hidden' }, el('div', { class: 'level' },
       el('div', { class: 'shot' }, shot, el('h3', {}, el('small', {}, 'Wellen ohne Ende'), 'Die Nacht der lebenden Beilagen')),
       el('div', { class: 'col' },
-        el('div', {}, best ? `Bestwert: Welle ${best.wave}, ${nr(best.score)} Punkte` : 'Halte durch, so lange du kannst. Du hast nur ein Leben.', el('br'), 'Nach jeder dritten Welle gibt es eine Waffe.'),
+        el('div', {}, best ? `Bestwert: Welle ${best.wave}, ${nr(best.score)} Punkte` : 'Halte durch, so lange du kannst. Du hast nur ein Leben.', el('br'), 'Nach jeder dritten Welle gibt es eine Waffe.'), this.hardness(),
         kit(picture(trim(heroFrame(s.hero, 'idle', 0, true, 2), 0.62)), HEROES[s.hero].name, HEROES[s.hero].special, 'heroes'),
         kit(picture(trim(weaponSprite(s.guns[0], 2))), s.guns.map((id) => WEAPONS[id].name).join(' + '), `Nahkampf: ${WEAPONS[s.melee].name}`, 'arsenal'),
         el('button', { class: 'btn hot', style: 'min-height:58px;font-size:23px', 'data-first': true, onclick: () => this.app.start('horde') }, 'Los geht’s')))));
@@ -108,7 +113,7 @@ export class Menus {
     const share = el('button', { class: 'btn small', onclick: async () => { const url = `${location.origin}${location.pathname}?raum=${room.code}`; try { if (navigator.share) await navigator.share({ title: 'Bruce, Bob & Sausage', text: `Komm in meinen Raum: ${room.code}`, url }); else { await navigator.clipboard.writeText(url); share.textContent = 'Link kopiert'; } } catch (e) { if (e.name !== 'AbortError') share.textContent = `Code: ${room.code}`; } } }, 'Einladung teilen');
     return el('div', { class: 'page' }, el('div', { class: 'head' }, el('button', { class: 'btn small', 'data-back': true, onclick: () => this.app.leave() }, 'Raum verlassen'), el('h2', {}, 'Raum'), el('span', { class: 'big roomcode' }, room.code), share, el('div', { class: 'gap' })),
       el('div', { class: 'seats' }, seats),
-      el('div', { class: 'row', style: 'flex:none;flex-wrap:wrap' }, el('button', { class: 'btn small', onclick: () => this.show('heroes', { back: 'lobby' }) }, `Figur: ${HEROES[s.hero].name}`), el('button', { class: 'btn small', onclick: () => this.show('arsenal', { back: 'lobby' }) }, 'Waffen'), el('div', { style: 'flex:1' }), boss ? this.levels(true) : null,
+      el('div', { class: 'row', style: 'flex:none;flex-wrap:wrap' }, el('button', { class: 'btn small', onclick: () => this.show('heroes', { back: 'lobby' }) }, `Figur: ${HEROES[s.hero].name}`), el('button', { class: 'btn small', onclick: () => this.show('arsenal', { back: 'lobby' }) }, 'Waffen'), boss ? el('button', { class: 'btn small', 'aria-label': `Schwierigkeit: ${EASE[s.settings.ease].name}`, onclick: () => { const all = Object.keys(EASE); this.app.ease(all[(all.indexOf(s.settings.ease) + 1) % all.length]); this.redraw(); } }, EASE[s.settings.ease].name) : null, el('div', { style: 'flex:1' }), boss ? this.levels(true) : null,
         boss ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.go() }, room.members.length > 1 ? `Los geht’s zu ${['', '', 'zweit', 'dritt', 'viert'][room.members.length]}` : 'Allein losgehen') : el('b', {}, 'Der Gastgeber startet die Runde.')));
   }
 
@@ -163,6 +168,7 @@ export class Menus {
     return el('div', { class: 'page' }, this.head('Einstellungen', data.back ?? 'title'), el('div', { class: 'body' }, el('div', { class: 'set' },
       el('label', {}, 'Dein Name', el('input', { type: 'text', maxlength: 14, value: s.name, autocomplete: 'off', placeholder: 'Namenlose Legende', oninput: (e) => { s.name = e.target.value.trim(); store(s); } })),
       slide('Musik', 'music', 0, 1), slide('Geräusche', 'sound', 0, 1), slide('Größe der Tasten', 'buttons', 0.8, 1.3),
+      el('div', { class: 'line' }, el('span', {}, 'Schwierigkeit'), this.app.shared ? el('span', { style: 'font-size:17px' }, 'Gilt ab der nächsten Runde.') : this.hardness()),
       flip('Bildwackeln', o.shake, () => { o.shake = !o.shake; this.app.apply(); store(s); this.redraw(); }),
       document.fullscreenEnabled ? flip('Vollbild', !!document.fullscreenElement, () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => this.redraw()).catch(() => {}); }) : null,
       el('div', { class: 'line' }, el('span', {}, 'Tastatur'), el('span', { style: 'font-size:17px' }, 'Laufen A D oder Pfeile, Springen Leertaste, Schießen J oder Maus, Nahkampf K, Waffe Q oder Mausrad, Spezial L oder F, Nachladen R, Pause Esc')),
@@ -175,13 +181,13 @@ export class Menus {
     return el('div', { class: 'page', style: 'background:rgba(9,10,22,.9)' }, el('div', { class: 'center' }, (() => { const c = this.live(this.app.save.hero, 'run'); c.style.height = '46vh'; return c; })()), el('div', { class: 'load' }, el('div', { style: 'font-size:22px' }, lines[Math.floor(Math.random() * lines.length)]), el('div', { class: 'bar' }, this.fill)));
   }
   pause() {
-    return el('div', { class: 'page' }, el('div', { class: 'center' }, el('h2', {}, 'Pause'), this.app.shared ? el('p', {}, 'Die anderen spielen weiter. Deine Figur steht gerade nur herum.') : null, el('div', { class: 'stack' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.resume() }, 'Weiter'), this.app.shared ? null : el('button', { class: 'btn', onclick: () => this.app.restart() }, 'Level neu starten'), el('button', { class: 'btn', onclick: () => this.show('settings', { back: 'pause' }) }, 'Einstellungen'), el('button', { class: 'btn', onclick: () => this.app.quit() }, this.app.shared ? 'Runde verlassen' : 'Zum Hauptmenü'))));
+    return el('div', { class: 'page' }, el('div', { class: 'center' }, el('h2', {}, 'Pause'), this.app.shared ? el('p', {}, 'Die anderen spielen weiter. Deine Figur steht gerade nur herum.') : null, el('div', { class: 'stack' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.resume() }, 'Weiter'), this.app.shared ? null : el('button', { class: 'btn', onclick: () => this.app.restart() }, 'Level neu starten'), el('button', { class: 'btn', onclick: () => this.show('settings', { back: 'pause' }) }, this.app.shared ? 'Einstellungen' : 'Schwierigkeit und Einstellungen'), el('button', { class: 'btn', onclick: () => this.app.quit() }, this.app.shared ? 'Runde verlassen' : 'Zum Hauptmenü'))));
   }
   result(r) {
     const next = LEVEL_LIST.find((l) => l.after === r.level);
     const cell = (n, v) => el('div', {}, el('span', {}, n), el('b', {}, v));
     return el('div', { class: 'page' }, el('div', { class: 'result' }, el('div', { class: 'stage' }, this.live(r.hero, 'win')), el('div', { class: 'col' },
-      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
+      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === '1-5' ? 'Welt 1 geschafft!' : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
       el('div', { class: 'sum' }, r.parts.map(([n, v]) => cell(n, nr(v))), el('div', { class: 'big' }, el('span', {}, r.record ? 'Neuer Bestwert' : 'Gesamt'), el('span', {}, nr(r.score)))),
       el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}${r.wave ? '' : `, Verstecke ${r.secrets} von ${r.allSecrets}, Tode ${r.deaths}`}`),
       el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),

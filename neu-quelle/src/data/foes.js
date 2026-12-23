@@ -16,4 +16,5 @@ export const FOES = {
   knobi: { name: 'Graf Knoblauch', hp: 32, w: 28, h: 26, dmg: 12, speed: 4.4, xp: 15, score: 170, scrap: 1, fly: true },
   griller: { name: 'Grillmeister', hp: 420, w: 46, h: 66, dmg: 5, speed: 0.9, xp: 90, score: 1200, scrap: 14, heavy: true, elite: true },
 };
-export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000 };
+export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000, end: 'Der Brokkolossus ist Suppe.' };
+export const KING = { name: 'KÖNIG ROTKOHL', title: 'Seine Majestät lässt schön grillen.', hp: 3300, w: 84, h: 150, xp: 700, score: 14000, end: 'Der König ist jetzt Beilage. Welt 1 gehört dir.', king: true };

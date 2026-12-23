@@ -48,7 +48,7 @@ function aimAngle(world, p, input) {
   for (const f of world.targets('hero')) {
     const dx = f.x - sx; const dy = f.y - f.h / 2 - sy; const d = Math.hypot(dx, dy);
     const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - a), Math.cos(Math.atan2(dy, dx) - a)));
-    if (d > 420 || turn > 0.8 || !world.grid.clear(sx, sy, f.x, f.y - f.h / 2)) continue;
+    if (d > 420 || turn > world.ease.aim || !world.grid.clear(sx, sy, f.x, f.y - f.h / 2)) continue;
     const cost = turn * 0.6 + d / 900;
     if (cost < least) { least = cost; best = Math.atan2(dy, dx); }
   }

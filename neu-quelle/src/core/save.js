@@ -2,14 +2,15 @@
 import { HEROES, HERO_IDS } from '../data/heroes.js';
 import { WEAPONS, GUNS, MELEE, UPGRADE_PRICE, upgradesFor } from '../data/weapons.js';
 import { levelOpen } from '../data/levels.js';
+import { EASE } from '../data/ease.js';
 import { FEATS } from '../data/feats.js';
 
 const KEY = 'wurst-neubau';
 const fresh = () => ({
   v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', ups: {},
-  stats: { kills: 0, scrapTotal: 0, bosses: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
+  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
   best: {}, runs: [], feats: [], seen: [],
-  settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1 },
+  settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1, ease: 'leicht' },
 });
 const num = (v, d) => (Number.isFinite(v) && v >= 0 ? v : d);
 
@@ -25,6 +26,7 @@ export function repair(raw) {
   s.ups = {};
   for (const [id, u] of Object.entries(raw.ups ?? {})) if (WEAPONS[id] && u) s.ups[id] = Object.fromEntries(upgradesFor(id).map((k) => [k, Math.min(3, Math.floor(num(u[k], 0)))]));
   s.settings = { ...d.settings, ...(raw.settings ?? {}) };
+  if (!Object.hasOwn(EASE, s.settings.ease)) s.settings.ease = d.settings.ease;
   for (const k of ['music', 'sound']) s.settings[k] = Math.min(1, num(s.settings[k], d.settings[k]));
   s.settings.buttons = Math.max(0.8, Math.min(1.3, num(s.settings.buttons, 1)));
   for (const k of ['runs', 'feats', 'seen']) if (!Array.isArray(s[k])) s[k] = [];
@@ -106,7 +108,7 @@ export class Run {
     const before = levelOf(s.xp - (this.was.xp));
     if (waves) s.stats.wave = Math.max(s.stats.wave, waves);
     else {
-    s.stats.wins++; if (w.bossDown) s.stats.bosses++; if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
+    s.stats.wins++; if (w.bossDown) { s.stats.bosses++; if (w.boss?.def.king) s.stats.kings++; } if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
     if (!s.stats.heroWins.includes(this.hero)) s.stats.heroWins.push(this.hero);
     }
     this.flush();
