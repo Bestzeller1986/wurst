@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bruce, Bob & Sausage</title>
+<meta name="claude:search" content="Ein 2D-Jump-and-Run für PC und Handy im Comicstil. Man springt über Blöcke, sammelt Münzen und spielt Bruce, Bob oder die fliegende Wurst Sausage. Welt 1 ist eine Wiese mit 10 Leveln, dazu gibt es eine Umkleide mit Hüten und Farben. Plattformspiel, Hüpfspiel, platformer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>/*FONT*/
+:root { --ink: #2a1f3d; --cream: #fff4dc; --sun: #ffc93c; --red: #e2483d; --grass: #62b446; --soil: #9c5b36; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #49b6e8; }
+body { font: 17px/1.35 "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif; color: var(--ink); touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+h1, h2, p { margin: 0; font-weight: 400; }
+[hidden] { display: none !important; }
+button { font: inherit; color: var(--ink); cursor: pointer; border: 3px solid var(--ink); background: var(--cream); border-radius: 14px; padding: 8px 18px; min-height: 46px; box-shadow: 0 4px 0 var(--ink); }
+button:hover:not(:disabled) { filter: brightness(1.06); }
+button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+button:disabled { cursor: default; }
+.go { background: var(--red); color: #fff; font-size: 26px; padding: 10px 34px; }
+.sun { background: var(--sun); }
+.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2.4vh, 20px); padding: 12px 16px; overflow-y: auto; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+.bar { width: 100%; max-width: 980px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bar h2 { font-size: clamp(22px, 5vh, 34px); color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; text-align: center; line-height: 1.1; }
+.purse { display: inline-flex; align-items: center; gap: 7px; background: var(--ink); color: var(--cream); border-radius: 99px; padding: 5px 14px 5px 7px; font-size: 19px; white-space: nowrap; }
+.coin { width: 21px; height: 21px; border-radius: 50%; background: var(--sun); box-shadow: inset 0 0 0 3px #c98a10; flex: none; }
+
+#title { justify-content: space-between; padding-block: clamp(14px, 5vh, 48px); }
+#title h1 { font-size: clamp(40px, 13vh, 104px); line-height: 0.92; color: var(--sun); -webkit-text-stroke: clamp(8px, 2.4vh, 18px) var(--ink); paint-order: stroke fill; text-align: center; text-wrap: balance; }
+#title h1 span { color: #fff; }
+
+#map .world { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(10px, 3vh, 22px) clamp(10px, 2.4vw, 26px); width: 100%; max-width: 760px; }
+#map .level { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 6px 4px; min-height: clamp(76px, 21vh, 124px); background: var(--grass); color: #fff; border-radius: 20px; }
+#map .level b { font-weight: 400; font-size: clamp(26px, 7vh, 42px); line-height: 1; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+#map .level small { font-size: 14px; color: var(--ink); }
+#map .level.next { background: var(--sun); }
+#map .level:disabled { background: #b8c4d6; box-shadow: none; transform: translateY(4px); }
+#map .level:disabled b { color: #e8edf5; }
+#map .note { background: var(--ink); color: var(--cream); border-radius: 99px; padding: 5px 16px; font-size: 15px; text-align: center; }
+
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 2vw, 22px); width: 100%; max-width: 900px; }
+.card { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 8px 8px 14px; border-radius: 22px; line-height: 1.2; }
+.card canvas { width: 100%; height: clamp(110px, 34vh, 250px); }
+.card strong { font-weight: 400; font-size: clamp(22px, 5.5vh, 34px); line-height: 1; }
+.card span { font-size: 15px; }
+.card em { font-style: normal; font-size: 14px; color: #6b4a2a; }
+
+#closet .cols { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 16px; width: 100%; max-width: 980px; min-height: 0; }
+#closet .model { align-self: start; background: #8fd8ef; border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; }
+#closet .model canvas { width: 100%; height: clamp(120px, 40vh, 320px); }
+#closet .tabs { display: flex; border-top: 3px solid var(--ink); }
+#closet .tabs button { flex: 1; border: 0; border-radius: 0; box-shadow: none; padding: 6px 2px; font-size: 15px; transform: none; }
+#closet .tabs button + button { border-left: 3px solid var(--ink); }
+#closet .tabs [aria-pressed=true] { background: var(--sun); }
+#items { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; align-content: start; grid-auto-rows: max-content; overflow-y: auto; padding: 3px 3px 8px; max-height: 74vh; }
+#items button { display: grid; justify-items: center; gap: 2px; padding: 5px 4px 7px; font-size: 14px; line-height: 1.15; }
+#items canvas { width: 62px; height: 50px; }
+#items .price { display: inline-flex; align-items: center; gap: 4px; }
+#items .price .coin { width: 14px; height: 14px; box-shadow: inset 0 0 0 2px #c98a10; }
+#items .on { background: var(--sun); }
+#items .poor { background: #d9dfea; }
+#items .shake { animation: shake 0.3s; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+.dim { background: rgba(42, 31, 61, 0.55); }
+.panel { background: var(--cream); border: 4px solid var(--ink); border-radius: 26px; padding: clamp(14px, 4vh, 28px) clamp(18px, 4vw, 40px); display: grid; gap: clamp(8px, 2.4vh, 16px); justify-items: center; text-align: center; max-width: 520px; box-shadow: 0 8px 0 var(--ink); }
+.panel h2 { font-size: clamp(28px, 8vh, 44px); line-height: 1; }
+.panel p { font-size: 18px; }
+#win canvas { width: 200px; height: clamp(90px, 26vh, 170px); }
+
+#hud { position: fixed; inset: 0 0 auto 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; pointer-events: none; }
+#hud > button { pointer-events: auto; width: 46px; padding: 0; display: grid; place-items: center; }
+#hud svg { width: 22px; height: 22px; }
+#hearts { display: flex; gap: 3px; margin-right: auto; }
+#hearts svg { width: 30px; height: 30px; }
+#hearts .lost path { fill: #ffffff88; }
+#tip { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 7px 18px; border-radius: 99px; font-size: 16px; text-align: center; width: max-content; max-width: 92vw; pointer-events: none; }
+
+#pad { position: fixed; inset: 60px 0 0 0; touch-action: none; }
+#pad i { position: absolute; bottom: 16px; width: 78px; height: 78px; border-radius: 50%; border: 3px solid var(--ink); background: #fff4dc80; display: grid; place-items: center; font-style: normal; font-size: 15px; }
+#pad i svg { width: 34px; height: 34px; }
+#pad i.held { background: var(--sun); transform: scale(0.94); }
+#t-left { left: 16px; } #t-right { left: 112px; } #t-power { right: 116px; } #t-jump { right: 16px; bottom: 30px !important; }
+@media (orientation: portrait) { #pad i { bottom: 40px; } #t-jump { bottom: 66px !important; } }
+@media (max-width: 620px) {
+  #closet { justify-content: flex-start; }
+  #closet .cols { grid-template-columns: minmax(0, 1fr); }
+  #closet .model canvas { height: 24vh; }
+  #items { max-height: none; overflow: visible; }
+  .card em { display: none; }
+  .card canvas { height: 130px; }
+  .go { font-size: 22px; padding-inline: 24px; }
+}
+@media (max-height: 480px) and (min-width: 621px) { .card { padding-bottom: 8px; } .screen { gap: 8px; padding-block: 8px; } #hud { padding-inline: 14px; } }
+@media (prefers-reduced-motion: reduce) { #items .shake { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Spielfeld"></canvas>
+
+<section class="screen" id="title">
+  <h1>Bruce, Bob <span>&amp;</span> Sausage</h1>
+  <div class="row"><button class="go" id="play">Spielen</button><button class="sun" id="wardrobe">Umkleide</button></div>
+</section>
+
+<section class="screen" id="map" hidden>
+  <div class="bar"><button id="map-back">Zurück</button><h2>Welt 1: Wiese</h2><span class="purse"><i class="coin"></i><span data-coins></span></span></div>
+  <div class="world" id="levels"></div>
+  <p class="note" id="map-note"></p>
+</section>
+
+<section class="screen" id="choose" hidden>
+  <div class="bar"><button id="choose-back">Zurück</button><h2 id="choose-title"></h2><button class="sun" id="choose-wardrobe">Umkleide</button></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="screen" id="closet" hidden>
+  <div class="bar"><button id="wardrobe-back">Zurück</button><h2>Umkleide</h2><span class="purse"><i class="coin"></i><span data-coins></span></span></div>
+  <div class="cols">
+    <div class="model"><canvas id="model"></canvas><div class="tabs" id="tabs"></div></div>
+    <div id="items"></div>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="hearts" role="img"></div>
+  <span class="purse"><i class="coin"></i><span id="run-coins"></span></span>
+  <button id="mute" aria-label="Ton"></button>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="#2a1f3d"/></svg></button>
+</div>
+<p id="tip" hidden></p>
+<div id="pad" hidden>
+  <i id="t-left"><svg viewBox="0 0 24 24"><path d="M16 3 5 12l11 9z" fill="#2a1f3d"/></svg></i>
+  <i id="t-right"><svg viewBox="0 0 24 24"><path d="m8 3 11 9-11 9z" fill="#2a1f3d"/></svg></i>
+  <i id="t-power">Kraft</i>
+  <i id="t-jump">Sprung</i>
+</div>
+
+<section class="screen dim" id="paused" hidden>
+  <div class="panel">
+    <h2>Pause</h2>
+    <p id="pause-help"></p>
+    <div class="row"><button class="go" id="resume">Weiter</button><button id="restart">Neu starten</button><button id="quit">Zur Karte</button></div>
+  </div>
+</section>
+
+<section class="screen dim" id="turn" hidden>
+  <div class="panel"><h2>Dreh dein Handy</h2><p>Quer siehst du viel weiter voraus.</p><button class="sun" id="upright">Hochkant weiterspielen</button></div>
+</section>
+
+<section class="screen dim" id="win" hidden>
+  <div class="panel">
+    <h2 id="win-title">Geschafft!</h2>
+    <canvas id="winner"></canvas>
+    <p id="win-text"></p>
+    <div class="row"><button class="go" id="next"></button><button id="again">Nochmal</button><button id="win-map">Zur Karte</button></div>
+  </div>
+</section>
+<script type="module">/*SCRIPT*/</script>
+</body>
+</html>
