@@ -48,8 +48,9 @@ const steps = (list, v, x, y) => {
 
 const DUSK = { grass: ramp(['#f0dc6a', '#b8b03c', '#7c8c38', '#4c6638', '#2c4636', '#1a2c2e']), earth: ramp(['#8a6058', '#64444c', '#4a3242', '#332438', '#22192c', '#181022', '#0e0a16']) };
 const NIGHT = { grass: ramp(['#8ce0c0', '#4aa898', '#2c7a7c', '#205864', '#183c50', '#10263a']), earth: ramp(['#5a6488', '#424a6c', '#303654', '#22263f', '#171a2e', '#0f1120', '#090a14']) };
+const STORM = { grass: ramp(['#b4dc8c', '#6cae6c', '#3f8260', '#2a6054', '#1d4448', '#142e38']), earth: ramp(['#7a7266', '#5a5450', '#443f42', '#302d35', '#211f29', '#17161f', '#0e0e15']) };
 export function paintChunk(grid, n, theme) {
-  const [GRASS, EARTH] = theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
+  const [GRASS, EARTH] = theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
   const H = grid.h * T;

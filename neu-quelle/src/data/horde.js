@@ -2,7 +2,7 @@
 import { Grid } from '../game/grid.js';
 
 /** What may come, from which wave on, and how much of the wave's budget it uses up. */
-const POOL = [['gob', 1, 1], ['zwiebel', 2, 1], ['moskito', 2, 2], ['brumm', 3, 2], ['kroete', 3, 2], ['deckel', 4, 3], ['kuerbis', 4, 3], ['keiler', 5, 5], ['griller', 7, 7]];
+const POOL = [['gob', 1, 1], ['zwiebel', 2, 1], ['moskito', 2, 2], ['brumm', 3, 2], ['kroete', 3, 2], ['deckel', 4, 3], ['banane', 3, 2], ['kokos', 4, 3], ['kuerbis', 4, 3], ['keiler', 5, 5], ['griller', 7, 7]];
 const PRIZES = ['schrot', 'mp', 'flamme', 'tesla', 'rakete', 'sturm', 'ente'];
 
 export function horde() {

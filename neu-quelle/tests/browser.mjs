@@ -89,9 +89,16 @@ await check('iPhone: nach Level 1 geht es mit Level 2 weiter, auch über das Men
   await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.level.id === '1-2', null, { timeout: 30000 });
   await page.evaluate(() => { for (const a of spiel.world.arenas) a.state = 'done'; spiel.me.x = spiel.world.goal.x; spiel.me.y = spiel.world.goal.y; }); await page.getByText('Feierabend!').waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Hauptmenü' }).tap(); await page.reload(); await page.waitForFunction(() => window.spiel?.menus); await page.getByRole('button', { name: 'Kampagne' }).tap();
-  const two = page.getByRole('button', { name: 'Level 2' }); if (await two.getAttribute('aria-pressed') !== 'true') throw new Error('Auswahl nicht gespeichert');
+  const two = page.getByRole('button', { name: 'Level 2', exact: true }); if (await two.getAttribute('aria-pressed') !== 'true') throw new Error('Auswahl nicht gespeichert');
   if (!(await page.evaluate(() => spiel.save.best['1-2']?.score > 0))) throw new Error('Bestwert fehlt');
   await page.screenshot({ path: '/tmp/k2.png' }); await page.evaluate(() => spiel.menus.show('records')).catch(() => {}); await page.screenshot({ path: '/tmp/k3.png' });
+});
+await check('jedes Level lässt sich von vorn bis hinten zeichnen', PC, async (page) => {
+  for (const id of ['1-1', '1-2', '1-3', 'horde']) {
+    await page.evaluate((id) => spiel.app.start(id), id); await page.waitForFunction((id) => spiel.mode === 'play' && spiel.world.level.id === id, id, { timeout: 30000 });
+    // Every trap, every enemy and every kind of shot comes into the picture, and the clock runs.
+    await page.evaluate(() => { const g = spiel; const w = g.world; for (let x = 60; x < w.grid.w * 24; x += 300) { const y = w.grid.floorBelow(x, 0); g.me.x = x; g.me.y = y ?? 300; g.me.vy = 0; g.me.hp = g.me.maxHp; g.me.dead = false; for (let i = 0; i < 24; i++) { g.tick(); if (g.mode !== 'play') return; if (i % 6 === 0) g.render.draw(w, g.me); } } });
+  }
 });
 await check('iPhone: Überleben startet, zählt Wellen und endet mit dem Ergebnis', PHONE, async (page) => {
   await page.getByRole('button', { name: 'Überleben' }).tap(); await page.screenshot({ path: '/tmp/h1.png' }); await page.getByRole('button', { name: 'Los geht’s' }).tap();

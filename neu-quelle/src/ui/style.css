@@ -145,3 +145,5 @@ body:not(.touch) #pad { display: none; }
   :root { --z: 1.28; } html, body { font-size: 20px; } .btn { font-size: 20px; min-height: 58px; } .btn.small { font-size: 16px; } .items { max-width: 540px; } .items .hot, .items .hot2 { min-height: 72px; font-size: 30px; } .kit { min-height: 84px; } .kit canvas { height: 74px; width: 104px; } .kit small, .gun small { font-size: 17px; } .stat { grid-template-columns: 110px 1fr; } .stat .bar { height: 15px; } .info { gap: 13px; } .info .sub, .spec b { font-size: 23px; } .up { grid-template-columns: 110px 1fr auto; } .stage canvas { max-height: 560px; } .life .bar { height: 26px; } .mug { width: 74px; height: 74px; } .life { width: 280px; } .ammo .big { font-size: 25px; } .ammo canvas { width: 78px; height: 44px; } .score .big { font-size: 30px; } .tip { font-size: 25px; } .sum div { font-size: 23px; } table { font-size: 22px; } .feat b { font-size: 24px; } .feat small { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { .card, .toast { animation-duration: 3s; animation-timing-function: step-end; } }
+
+.btn.num { min-width: 50px; padding: 0 8px; }

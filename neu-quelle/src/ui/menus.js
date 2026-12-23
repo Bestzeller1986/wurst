@@ -63,7 +63,7 @@ export class Menus {
   /** One button per level. */
   levels(shared) {
     const s = this.app.save; const { app } = this; const horde = shared && app.horde;
-    return el('div', { class: 'row' }, LEVEL_LIST.map((l) => el('button', { class: `btn small ${l.id === s.level && !horde ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !horde), title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.horde = false; s.level = l.id; store(s); this.redraw(); } }, levelOpen(s, l.id) ? `Level ${l.id.slice(2)}` : `Level ${l.id.slice(2)} gesperrt`)), shared ? el('button', { class: `btn small ${horde ? 'hot' : ''}`, 'aria-pressed': String(!!horde), onclick: () => { app.horde = true; this.redraw(); } }, 'Überleben') : null);
+    return el('div', { class: 'row', style: 'gap:8px' }, el('b', {}, 'Level'), LEVEL_LIST.map((l) => el('button', { class: `btn small num ${l.id === s.level && !horde ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !horde), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.horde = false; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))), shared ? el('button', { class: `btn small ${horde ? 'hot' : ''}`, 'aria-pressed': String(!!horde), onclick: () => { app.horde = true; this.redraw(); } }, 'Überleben') : null);
   }
   campaign() {
     const s = this.app.save; const id = levelOpen(s, s.level) ? s.level : '1-1'; const level = LEVEL_LIST.find((l) => l.id === id); const best = s.best[id];
@@ -178,6 +178,7 @@ export class Menus {
     return el('div', { class: 'page' }, el('div', { class: 'center' }, el('h2', {}, 'Pause'), this.app.shared ? el('p', {}, 'Die anderen spielen weiter. Deine Figur steht gerade nur herum.') : null, el('div', { class: 'stack' }, el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.resume() }, 'Weiter'), this.app.shared ? null : el('button', { class: 'btn', onclick: () => this.app.restart() }, 'Level neu starten'), el('button', { class: 'btn', onclick: () => this.show('settings', { back: 'pause' }) }, 'Einstellungen'), el('button', { class: 'btn', onclick: () => this.app.quit() }, this.app.shared ? 'Runde verlassen' : 'Zum Hauptmenü'))));
   }
   result(r) {
+    const next = LEVEL_LIST.find((l) => l.after === r.level);
     const cell = (n, v) => el('div', {}, el('span', {}, n), el('b', {}, v));
     return el('div', { class: 'page' }, el('div', { class: 'result' }, el('div', { class: 'stage' }, this.live(r.hero, 'win')), el('div', { class: 'col' },
       el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
@@ -185,6 +186,6 @@ export class Menus {
       el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}${r.wave ? '' : `, Verstecke ${r.secrets} von ${r.allSecrets}, Tode ${r.deaths}`}`),
       el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),
       r.news.length ? el('div', { class: 'newlist' }, r.news.map((n) => el('span', {}, `${{ hero: 'Neue Figur', weapon: 'Neue Waffe', feat: 'Erfolg' }[n.type]}: ${n.name}`))) : null,
-      el('div', { class: 'row' }, this.app.shared ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.toRoom() }, 'Zurück zum Raum') : r.level === '1-1' ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => { this.app.save.level = '1-2'; this.app.start(); } }, 'Nächstes Level') : el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü')))));
+      el('div', { class: 'row' }, this.app.shared ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.toRoom() }, 'Zurück zum Raum') : next ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => { this.app.save.level = next.id; this.app.start(); } }, 'Nächstes Level') : el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü')))));
   }
 }

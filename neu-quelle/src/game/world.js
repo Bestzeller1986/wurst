@@ -15,6 +15,13 @@ export const GRAVITY = 0.62;
 export function moveGround(world) {
   for (const m of world.movers) {
     let { x, y } = m;
+    if (m.brittle) {
+      // A twig breaks a moment after the first step and has grown back after a while.
+      if (m.t > 0) m.t++; else if (world.players.some((p) => !p.dead && p.ground && Math.abs(p.x - m.x - m.w / 2) < (m.w + p.w) / 2 && Math.abs(p.y - m.y) < 5)) { m.t = 1; if (!world.guest) world.emit('crack', m.x + m.w / 2, m.y); }
+      if (m.t === 42) { if (!world.guest) world.emit('snap', m.x + m.w / 2, m.y); m.y = 1e6; }
+      if (m.t > 230) { m.t = 0; m.y = m.y0; }
+      continue;
+    }
     if (m.sinks) {
       const heavy = world.players.some((p) => !p.dead && Math.abs(p.x - m.x - m.w / 2) < (m.w + p.w) / 2 && Math.abs(p.y - m.y) < 5 && p.vy >= 0);
       y = heavy ? Math.min(m.y0 + 62, m.y + 0.75) : Math.max(m.y0, m.y - 0.9);
@@ -45,6 +52,8 @@ export class World {
     this.signs = [];
     this.slime = [];
     this.bounces = [];
+    this.winds = [];
+    this.bolt = null;
     this.goal = null;
     this.turrets = [];
     this.clouds = [];
@@ -93,6 +102,8 @@ export class World {
     else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T);
     else if (t.kind === 'mover') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, dy: t.dy * T, time: t.time, vx: 0, vy: 0 });
     else if (t.kind === 'sinker') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, sinks: true });
+    else if (t.kind === 'twig') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, brittle: true, t: 0 });
+    else if (t.kind === 'wind') this.winds.push({ x: t.x * T, y, w: t.w * T });
     else if (t.kind === 'slime') this.slime.push({ x: t.x * T, y: y + 10, w: t.w * T, h: t.h * T - 10 });
     else if (t.kind === 'bounce') this.bounces.push({ x, y, t: 0 });
     else if (t.kind === 'goal') this.goal = { x, y };
@@ -228,6 +239,7 @@ export class World {
       if (this.boss) updateBoss(this, this.boss);
       this.updateTraps();
       this.updateSlime();
+      if (this.level.lightning) this.updateBolt();
       this.updateClouds();
     }
     for (const t of this.turrets) this.updateTurret(t);
@@ -270,6 +282,23 @@ export class World {
     if (this.tick % 30) return;
     for (const p of this.targets('foe')) if (this.inSlime(p)) { this.damage(p, 6, { push: 0, up: 0 }); p.safe = Math.min(p.safe, 20); }
   }
+  /** Lightning announces its spot for a good second. It does not care whom it hits. */
+  updateBolt() {
+    if (this.outro) return;
+    const b = this.bolt;
+    if (!b) {
+      if (this.tick % 400) return;
+      const alive = this.players.filter((p) => !p.dead); if (!alive.length) return;
+      const p = alive[Math.floor(this.random() * alive.length)]; const x = p.x + (this.random() - 0.5) * 240; const y = this.grid.floorBelow(x, p.y - 60);
+      if (y !== null && y - p.y < 130) this.bolt = { x, y, t: 75 };
+      return;
+    }
+    if (b.t % 8 === 0) this.emit('charge', b.x, b.y);
+    if (--b.t > 0) return;
+    this.bolt = null; this.shakeBy(9); this.emit('bolt', b.x, b.y);
+    for (const f of this.targets(null)) if (Math.abs(f.x - b.x) < 30 + f.w / 2 && f.y > b.y - 260 && f.y - f.h < b.y + 4) this.damage(f, f.isHero ? 20 : 80, { x: b.x, push: 5, up: 5, blast: true });
+  }
+  inWind(p) { return this.winds.find((w) => p.x > w.x && p.x < w.x + w.w && p.y > w.y); }
   inSlime(p) { return this.slime.some((s) => p.x > s.x && p.x < s.x + s.w && p.y > s.y + 6 && p.y < s.y + s.h + 30); }
   updateClouds() {
     for (const c of this.clouds) {

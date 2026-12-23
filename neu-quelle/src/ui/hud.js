@@ -14,6 +14,8 @@ const SLOTS = ['#ffc61a', '#6ad8ff', '#ff8ac0', '#a8e84a'];
 const HINTS = {
   move: ['A und D zum Laufen, Leertaste zum Springen', 'Links ziehen zum Laufen, Pfeil-Taste zum Springen'],
   shoot: ['Schießen mit J oder der Maus, zuschlagen mit K', 'Zielkreuz halten zum Schießen. Ganz nah wird zugeschlagen.'],
+  twig: ['Dünne Äste brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!', 'Dünne Äste brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!'],
+  wind: ['Spring in den Aufwind, er trägt dich nach oben. Mit S sinkst du.', 'Spring in den Aufwind, er trägt dich nach oben. Stick nach unten: sinken.'],
   slime: ['Der Schleim klebt und tut weh. Spring schnell wieder raus!', 'Der Schleim klebt und tut weh. Spring schnell wieder raus!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };

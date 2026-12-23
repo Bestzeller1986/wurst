@@ -109,6 +109,7 @@ export function updateShots(world) {
     if (s.accel && Math.hypot(s.vx, s.vy) < 14) { s.vx *= s.accel; s.vy *= s.accel; }
     if (s.kind === 'flame') { s.vx *= 0.96; s.vy = s.vy * 0.96 - 0.05; s.r += 0.35; }
     s.vy += s.g;
+    if (s.back) s.vx += s.back;
     const n = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vy) / 7));
     for (let i = 0; i < n && s.life > 0; i++) {
       const px = s.x; const py = s.y;

@@ -153,6 +153,36 @@ const AI = {
     walk(f, f.seen && (far < 120 || far > 300) && f.ground && !edge(world, f, dir) ? dir * f.def.speed : 0);
     if (f.seen && f.t <= 0 && far < 360) set(f, 'ready', 36);
   },
+  banane(world, f, p, dx, dy, far) {
+    f.t--; touch(world, f, 8);
+    if (f.state === 'ready') {
+      walk(f, 0, 0.5);
+      if (f.t <= 0) { set(f, 'strike', 18); shoot(world, { kind: 'peel', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 14, y: f.y - 24, vx: f.face * 7.4, vy: Math.max(-1.6, Math.min(1.6, (dy + 4) / 45)), back: -f.face * 0.13, r: 7, life: 112 }); world.emit('toss', f.x, f.y - 24); }
+      return;
+    }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 95 + (f.id % 5) * 8); return; }
+    f.face = Math.sign(dx) || 1;
+    if (f.seen && f.t <= 0 && far < 250 && Math.abs(dy) < 90) { set(f, 'ready', 24); return; }
+    const dir = far < 130 ? -f.face : far > 210 ? f.face : 0;
+    walk(f, f.seen && dir && !(f.ground && edge(world, f, dir)) ? dir * f.def.speed : 0);
+    if (f.ground && f.seen && far < 80 && f.clock % 60 === 0 && !edge(world, { ...f, w: f.w + 120 }, -f.face)) { f.vy = -7.5; f.vx = -f.face * 4; }
+  },
+  kokos(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.5); f.vx = -f.face * 0.4; if (f.t <= 0) { set(f, 'strike', 95); f.vx = f.face * 6; world.emit('roll', f.x, f.y); } return; }
+    if (f.state === 'strike') {
+      if (f.wall) { f.face = -f.face; world.emit('clang', f.x - f.face * 16, f.y - 14); }
+      if (f.ground && edge(world, f, f.face)) f.face = -f.face;
+      f.vx = f.face * 6; touch(world, f);
+      if (f.clock % 5 === 0 && f.ground) world.emit('dust', f.x, f.y);
+      if (f.t <= 0) set(f, 'after', 70); return;
+    }
+    // Dizzy: the best moment to hit back.
+    if (f.state === 'after') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'idle', 40); return; }
+    f.face = Math.sign(dx) || 1; touch(world, f, 8);
+    if (f.seen && f.t <= 0 && far < 260 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 32); return; }
+    walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
+  },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
     if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }

@@ -104,6 +104,7 @@ export class Renderer {
     for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.checks) if (seen(q.x, q.y)) stamp(c, prop('flag', q.on ? 1 + (Math.floor(t / 7) % 4) : 0), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.lamps) if (seen(q.x, q.y)) { const sway = Math.round(Math.sin(t * 0.03 + q.x) * 1.5); c.fillStyle = '#2a1c1a'; for (let i = 0; i < 60; i += 4) { if (world.grid.solidPx(q.x, q.y - 12 - i)) break; c.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y - 14 - i), 1, 3); } stamp(c, prop('lamp'), q.x - cam.x + sway, q.y - cam.y); }
+    for (const q of world.winds) this.wind(c, q, cam, t);
     for (const q of world.movers) this.raft(c, q, cam);
     for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop('stalak'), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
     for (const q of world.barrels) if (!q.dead && seen(q.x, q.y)) stamp(c, q.fuse !== undefined && t % 6 < 3 ? white(prop('barrel')) : prop('barrel'), q.x - cam.x, q.y - cam.y + 1);
@@ -122,6 +123,7 @@ export class Renderer {
     for (const q of world.falls) if (q.x < cam.x + vw + 40 && q.x + q.w > cam.x - 40) this.fall(c, q, cam, t, me);
     for (const q of world.clouds) this.cloud(c, q, cam, t);
     this.light(c, world, cam, t, me);
+    if (world.level.lightning) this.rain(c, cam, t);
     this.backdrop.front(c, cam, vw);
     this.blit(world, cam, me);
   }
@@ -232,7 +234,30 @@ export class Renderer {
     for (let x = x0 - (x0 % 2); x < x1; x += 2) { const w = Math.round(Math.sin((x + cam.x) * 0.05 + t * 0.04) * 2 + Math.sin((x + cam.x) * 0.021 - t * 0.03) * 2); c.fillStyle = '#eaff5a'; c.fillRect(x, Math.round(y + w), 2, 2); c.fillStyle = '#a8d820'; c.fillRect(x, Math.round(y + w) + 2, 2, 4 + Math.round(noise((x + cam.x) * 0.1, 3) * 5)); }
     for (let i = 0; i < q.w / 60; i++) { const k = ((t * 0.012 + i * 0.37) % 1); const bx = q.x + ((i * 97) % q.w) - cam.x; if (k > 0.86) { c.fillStyle = '#f4ff9a'; c.fillRect(Math.round(bx) - 4, Math.round(y) - 4, 2, 2); c.fillRect(Math.round(bx) + 4, Math.round(y) - 5, 2, 2); } else dot(c, '#c4dc48', bx, y + 24 - k * 26, 1.5 + k * 2.6); }
   }
+  wind(c, q, cam, t) {
+    if (q.x > cam.x + this.vw || q.x + q.w < cam.x) return;
+    const top = q.y - cam.y; const tall = this.vh + 60;
+    const l = Math.round(q.x - cam.x);
+    c.fillStyle = '#d8fff0'; for (const k of [0, 6, 14]) { c.globalAlpha = 0.055; c.fillRect(l + k, Math.max(0, top + k * 2), q.w - k * 2, this.vh); }
+    for (let i = 0; i < q.w / 5; i++) {
+      const speed = 3.4 + (i % 3) * 1.3; const len = 18 + (i % 4) * 9; const y = tall - ((t * speed + i * 83 + cam.y) % tall + tall) % tall - 30; const x = q.x + 5 + ((i * 37) % (q.w - 10)) - cam.x + Math.sin(t * 0.05 + i) * 3;
+      for (let k = 0; k < len; k += 3) { if (y + k < top - 10) continue; c.globalAlpha = 0.8 * (1 - k / len); c.fillRect(Math.round(x + Math.sin((y + k) * 0.05 + i) * 2), Math.round(y + k), 2, 3); }
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) { const y = tall - ((t * 2.6 + i * 131 + cam.y) % tall + tall) % tall - 30; if (y > top) { c.fillStyle = i % 2 ? '#8fce6a' : '#d8b04a'; c.fillRect(Math.round(q.x + q.w / 2 + Math.sin(t * 0.06 + i * 2) * q.w * 0.35 - cam.x), Math.round(y), 4, 2); } }
+  }
+  /** Rain in two depths, and the sky lighting up once for every bolt. */
+  rain(c, cam, t) {
+    const { vw, vh } = this;
+    for (const [n, speed, len, alpha, par] of [[46, 9, 7, 0.28, 0.6], [30, 13, 12, 0.42, 1.1]]) {
+      c.fillStyle = '#c8e8f0'; c.globalAlpha = alpha;
+      for (let i = 0; i < n; i++) { const y = (((i * 97.3 + t * speed - cam.y * par) % (vh + 30)) + vh + 30) % (vh + 30) - 20; const x = (((i * 151.7 - t * speed * 0.3 - cam.x * par) % (vw + 30)) + vw + 30) % (vw + 30) - 10; for (let k = 0; k < len; k += 4) c.fillRect(Math.round(x - k * 0.3), Math.round(y + k), 1, 4); }
+    }
+    c.globalAlpha = 1;
+    if (this.fx.flash > 0) { this.fx.flash--; c.globalAlpha = this.fx.flash * 0.025; c.fillStyle = '#e8f8ff'; c.fillRect(0, 0, vw, vh); c.globalAlpha = 1; }
+  }
   raft(c, q, cam) {
+    if (q.brittle) { if (q.t < 42) stamp(c, prop('twig'), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
     if (q.sinks) { stamp(c, prop('log'), q.x - cam.x, q.y - cam.y); return; }
     const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
     if (!this.rafts) this.rafts = {};
@@ -263,7 +288,7 @@ export class Renderer {
     else if (s.kind === 'wave') { for (let i = 0; i < 4; i++) { const h = [12, 22, 17, 8][i] + (t % 4); const dx = -Math.sign(s.vx) * i * 7; c.fillStyle = '#140b16'; c.beginPath(); c.moveTo(x + dx - 7, y + 4); c.lineTo(x + dx + Math.sign(s.vx) * 5, y - h - 2); c.lineTo(x + dx + 7, y + 4); c.fill(); c.fillStyle = i % 2 ? '#9a6238' : '#c98f56'; c.beginPath(); c.moveTo(x + dx - 5, y + 3); c.lineTo(x + dx + Math.sign(s.vx) * 4, y - h + 1); c.lineTo(x + dx + 5, y + 3); c.fill(); } if (t % 3 === 0) this.fx.puffs('dust', s.x, s.y, 1, 1, 7, 18); }
     else if (s.kind === 'duck') sprite('duck', turn, back);
     else if (s.kind === 'rocket' || s.kind === 'needle') { if (s.kind === 'rocket') { c.fillStyle = t % 4 < 2 ? '#ffe27a' : '#ff8a1e'; dot(c, c.fillStyle, x - Math.cos(turn) * 15, y - Math.sin(turn) * 15, 4 + (t % 3)); } sprite(s.kind); }
-    else if (s.kind === 'potato' || s.kind === 'toast' || s.kind === 'floret' || s.kind === 'steak' || s.kind === 'pumpkin') sprite(s.kind, t * 0.2); else if (s.kind === 'sting') sprite('sting');
+    else if (s.kind === 'potato' || s.kind === 'toast' || s.kind === 'floret' || s.kind === 'steak' || s.kind === 'pumpkin') sprite(s.kind, t * 0.2); else if (s.kind === 'peel') sprite('peel', t * 0.4); else if (s.kind === 'sting') sprite('sting');
   }
   fall(c, q, cam, t, me) {
     const inside = me.x > q.x - 14 && me.x < q.x + q.w + 14 && me.y > q.y + 30;

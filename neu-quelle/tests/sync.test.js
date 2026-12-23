@@ -50,8 +50,8 @@ test('four play the whole level together over a slow line', () => {
   for (const w of g.guests) { assert.equal(w.done, true); assert.equal(w.kills, g.host.kills); assert.equal(w.score, g.host.score); }
   console.log(`# ${Math.round(n / 60)} s, largest picture ${Math.round(g.bytes / 1024)} KB`);
 });
-test('two players finish level two over the wire, standing on the same logs', () => {
-  const g = game(['bruce', 'sausage'], 5, '1-2'); const bots = [makeBot('1-2'), makeBot('1-2')];
+for (const id of ['1-2', '1-3']) test(`two players finish level ${id} over the wire`, () => {
+  const g = game(['bruce', 'sausage'], 5, id); const bots = [makeBot(id), makeBot(id)];
   const go = (i) => (w, p) => (p.dead ? {} : bots[i].act(w, p));
   for (let i = 0; i < 60 * 60 * 10 && !(g.host.done && g.guests[0].done); i++) g.step([go(0), go(1)]);
   assert.ok(g.host.done && g.guests[0].done);

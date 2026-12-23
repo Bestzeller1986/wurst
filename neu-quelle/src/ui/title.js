@@ -39,7 +39,7 @@ export class TitleScene {
   }
   /** The picture on the level card: what waits at the end. */
   preview(canvas, level = '1-1') {
-    if (level !== '1-1') { this.scene(canvas, level === 'horde' ? 'night' : 'dusk'); return; }
+    if (level !== '1-1') { this.scene(canvas, { horde: 'night', '1-2': 'dusk', '1-3': 'storm' }[level]); return; }
     const c = canvas.getContext('2d'); const { width: w, height: h } = canvas; const cam = { x: 640, y: 400 }; const floor = 300;
     this.backdrop.behind(c, cam, w, h, 60);
     for (let i = 0; i < 3; i++) c.drawImage(this.ground[i + 1], i * CHUNK, floor - 12 * this.T);
@@ -55,7 +55,7 @@ export class TitleScene {
     back.behind(c, cam, w, h, 40);
     ground[theme].forEach((el, i) => c.drawImage(el, i * CHUNK, floor - 12 * this.T));
     const at = (el, x, y) => c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy));
-    if (theme === 'night') { ['gob', 'kroete', 'keiler', 'kuerbis', 'zwiebel', 'gob'].forEach((k, i) => at(enemyFrame(k, 'walk', i % 3), 90 + i * 92, floor)); at(enemyFrame('moskito', 'attack', 1), 180, 150); at(enemyFrame('brumm', 'walk', 1), 400, 130); at(enemyFrame('griller', 'attack', 0), 590, floor); } else { at(prop('van'), 460, floor + 1); at(enemyFrame('kuerbis', 'attack', 0), 300, floor); at(enemyFrame('moskito', 'walk', 1), 240, 170); at(enemyFrame('moskito', 'attack', 1), 340, 130); at(prop('bounce'), 190, floor + 1); }
+    if (theme === 'night') { ['gob', 'kroete', 'keiler', 'kuerbis', 'zwiebel', 'gob'].forEach((k, i) => at(enemyFrame(k, 'walk', i % 3), 90 + i * 92, floor)); at(enemyFrame('moskito', 'attack', 1), 180, 150); at(enemyFrame('brumm', 'walk', 1), 400, 130); at(enemyFrame('griller', 'attack', 0), 590, floor); } else if (theme === 'storm') { at(enemyFrame('kokos', 'attack', 1), 190, floor); at(enemyFrame('kokos', 'walk', 1), 270, floor); at(enemyFrame('banane', 'attack', 0), 380, floor); at(enemyFrame('banane', 'walk', 2), 520, floor); at(prop('peel'), 330, 190); at(prop('twig'), 300, 150); at(prop('twig'), 420, 120); at(enemyFrame('griller', 'walk', 0), 590, floor); } else { at(prop('van'), 460, floor + 1); at(enemyFrame('kuerbis', 'attack', 0), 300, floor); at(enemyFrame('moskito', 'walk', 1), 240, 170); at(enemyFrame('moskito', 'attack', 1), 340, 130); at(prop('bounce'), 190, floor + 1); }
     back.front(c, cam, w);
   }
 }

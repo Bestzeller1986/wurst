@@ -177,6 +177,30 @@ const PAINT = {
     poly(c, INK, [[-8, 5], [-3, 7], [0, 4.6], [4, 7.4], [8, 4.6], [12, 7], [16, 4], [12, 11], [4, 13], [-4, 11]], 0, 0); poly(c, '#ff8a1e', [[-3, 9], [4, 10], [11, 8.6], [4, 12]], 0, 0);
     oval(c, '#4a7a30', 17, 5, 4, 4, 0, 1.2);
   },
+  banane(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1;
+    legPair(c, p, anim === 'walk', { hip: 12, w: 4, len: 7, stride: 9, color: '#c89a20', shoe: '#5a3a26' });
+    c.save(); c.translate(0, -12 - Math.abs(Math.sin(p)) * 1.5); c.rotate([-0.22, 0.2, 0.05][at] ?? 0.02);
+    cel(c, '#ffd83a', () => { c.moveTo(-7, 4); c.quadraticCurveTo(-15, -14, -4, -34); c.lineTo(2, -36); c.quadraticCurveTo(12, -18, 9, 2); c.quadraticCurveTo(2, 8, -7, 4); }, 4, 1.2);
+    line(c, '#d8a020', 1.6, [[-6, 1], [-8, -14], [-2, -30]]); box(c, '#6a4a26', -5, -40, 6, 6, 1, 1.4);
+    // Mask and hat: a bandit.
+    poly(c, '#d8311f', [[-10, -11], [10, -11], [8, -1], [2, 3], [-7, -1]], 2.4); for (const [x, y] of [[-5, -7], [1, -5], [5, -8]]) dot(c, WHITE, x, y, 1.1);
+    eye(c, 1, -17, 3.6, 1.3, 0.3, INK, 1.6); eye(c, 8, -17, 3, 1, 0.3, INK, 1.4); line(c, INK, 2, [[-3, -22], [4, -19.6]]); line(c, INK, 2, [[6, -20], [12, -22.4]]);
+    const hand = [[-14, -20], [18, -12], [12, -4]][at] ?? [9, -3]; limb(c, '#ffd83a', 4, [[3, -8], joint([3, -8], hand, 12, 1), hand]);
+    if (at !== 1) { c.translate(hand[0], hand[1]); poly(c, '#fff0a0', [[-2, 2], [-8, -6], [-3, -4], [0, -10], [3, -4], [9, -6], [3, 2]], 1.6); }
+    c.restore();
+  },
+  kokos(c, anim, i, p) {
+    if (anim === 'attack' && i === 1) { c.translate(0, -17); c.rotate(p); oval(c, '#7a4a2a', 0, 0, 17, 17, 0, 4); for (const a of [0, 1.3, 2.6, 3.9, 5.2]) line(c, '#b07a48', 1.8, [[Math.cos(a) * 5, Math.sin(a) * 5], [Math.cos(a + 0.5) * 14, Math.sin(a + 0.5) * 14]]); for (const [x, y] of [[-4, -4], [4, -4], [0, 3]]) dot(c, INK, x, y, 2.2); return; }
+    const at = anim === 'attack' ? i : -1;
+    legPair(c, p, anim === 'walk', { hip: 7, w: 4.4, len: 4, stride: 6, color: '#7a4a2a', shoe: '#4a2c1c' });
+    c.save(); c.translate(0, -20 + (at === 0 ? 3 : -Math.abs(Math.sin(p)) * 1.4)); c.rotate(at === 2 ? 0.16 : at === 0 ? -0.2 : 0);
+    oval(c, '#7a4a2a', 0, 0, 17, 16, 0, 4); for (const [a, b] of [[-13, -9], [-15, 2], [-10, 9]]) line(c, '#b07a48', 1.8, [[a, b], [a + 6, b - 2]]);
+    for (const x of [-5, 0, 5]) line(c, '#5a3620', 2.2, [[x * 0.6, -14], [x * 1.4, -22]]);
+    if (at === 2) for (const x of [2, 10]) { line(c, WHITE, 1.8, [[x - 3, -6], [x + 3, 0]]); line(c, WHITE, 1.8, [[x + 3, -6], [x - 3, 0]]); } else { eye(c, 2, -3, 4, 1.3, 0.4, '#c4322b', 1.8); eye(c, 10, -3, 3.4, 1.1, 0.4, '#c4322b', 1.6); line(c, INK, 2.4, [[-4, -9], [5, -6]]); line(c, INK, 2.4, [[8, -6], [15, -9]]); }
+    poly(c, '#4a0f1e', [[0, 5], [12, 4], [10, 10], [3, 10]], 0, 1); poly(c, WHITE, [[2, 5], [5, 5], [4, 8]], 0, 0); poly(c, WHITE, [[7, 5], [10, 5], [9, 7.6]], 0, 0);
+    c.restore();
+  },
   griller(c, anim, i, p) {
     const at = anim === 'attack' ? i : -1;
     legPair(c, p, anim === 'walk', { hip: 19, w: 10, len: 10.5, stride: 12, color: '#3c4450', shoe: '#23262f' });

@@ -40,15 +40,16 @@ const vine = (c, color, x, y, dx, sag, leaves) => { c.strokeStyle = color; c.lin
 // At sunset every colour is pulled towards violet shadows and orange light, by brightness.
 const EVENING = ['#150f2a', '#37204c', '#74305a', '#c05444', '#f09a4c', '#ffe4a8'].map(rgb);
 const MIDNIGHT = ['#080a1a', '#12183a', '#1e3260', '#2c5c86', '#5aa0b4', '#d0f0e4'].map(rgb);
+const TEMPEST = ['#0c161e', '#1a3038', '#2f5254', '#54807a', '#92b4a2', '#e4ecd4'].map(rgb);
 const graded = (EVENING) => (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * 0.84 + q * 0.16); };
 
 export function makeBackdrop(theme) {
-  const dusk = theme === 'dusk'; const night = theme === 'night'; const evening = graded(night ? MIDNIGHT : EVENING);
-  const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
-  const tone = (hex) => (dusk || night ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
+  const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const evening = graded(night ? MIDNIGHT : storm ? TEMPEST : EVENING);
+  const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night || storm) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
+  const tone = (hex) => (dusk || night || storm ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
   const sky = makeCanvas(8, 480);
   const s = sky.getContext('2d');
-  const tones = (night ? ['#070b22', '#0c1434', '#142450', '#1e3a6c', '#2c5a88', '#4484a0', '#7ab4bc'] : dusk ? ['#2a1f52', '#54285f', '#983a5c', '#d8644a', '#f59a4a', '#ffcc76', '#fff0b8'] : ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0']).map(rgb);
+  const tones = (storm ? ['#141e2a', '#1e2e3a', '#2e444c', '#46625f', '#688478', '#94a88c', '#c4cca4'] : night ? ['#070b22', '#0c1434', '#142450', '#1e3a6c', '#2c5a88', '#4484a0', '#7ab4bc'] : dusk ? ['#2a1f52', '#54285f', '#983a5c', '#d8644a', '#f59a4a', '#ffcc76', '#fff0b8'] : ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0']).map(rgb);
   for (let y = 0; y < 480; y++) for (let x = 0; x < 8; x++) {
     const v = (y / 480) * (tones.length - 1); const k = Math.min(tones.length - 2, Math.floor(v));
     // Ordered dots instead of a smooth gradient.
@@ -108,7 +109,7 @@ export function makeBackdrop(theme) {
   const r = ray.getContext('2d');
   const g = r.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(255,240,170,.34)'); g.addColorStop(1, 'rgba(255,240,170,0)');
   r.fillStyle = g; r.beginPath(); r.moveTo(110, 0); r.lineTo(148, 0); r.lineTo(64, 420); r.lineTo(0, 420); r.fill();
-  const mistColor = night ? 'rgba(110,190,220' : dusk ? 'rgba(255,150,90' : 'rgba(214,240,180';
+  const mistColor = storm ? 'rgba(170,205,200' : night ? 'rgba(110,190,220' : dusk ? 'rgba(255,150,90' : 'rgba(214,240,180';
   const haze = makeCanvas(1, 200);
   const h = haze.getContext('2d'); const q = h.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, `${mistColor},0)`); q.addColorStop(1, `${mistColor},.55)`); h.fillStyle = q; h.fillRect(0, 0, 1, 200);
 

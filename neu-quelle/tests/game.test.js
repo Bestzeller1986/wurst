@@ -109,9 +109,9 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
-test('a simple player finishes level two with every hero, with real damage', () => {
+for (const [n, id2] of [['two', '1-2'], ['three', '1-3']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
   for (const id of HERO_IDS) {
-    const w = new World('1-2', 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot('1-2');
+    const w = new World(id2, 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot(id2);
     for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
     assert.ok(w.done && !w.bossDown, `${id} is stuck at ${bot.at}`);
   }
@@ -148,4 +148,18 @@ test('survival: a fallen friend returns with the next wave, and every third wave
   wave(1); b.safe = 0; w.damage(b, 999, { x: 0 }); for (let i = 0; i < 200; i++) { a.hp = a.maxHp; w.step([{}, {}]); } assert.ok(b.dead && !w.outro);
   clear(); wave(2); assert.ok(!b.dead); clear(); wave(3); clear(); for (let i = 0; i < 20; i++) w.step([{}, {}]);
   const chest = w.pickups.find((q) => q.kind === 'chest'); assert.ok(chest); a.x = chest.x; a.y = chest.y; w.step([{}, {}]); w.step([{}, {}]); assert.ok(a.guns.length > 1 && b.guns.length > 1); assert.equal(w.found.size, 0);
+});
+const crowns = (hero = 'bruce') => { const w = new World('1-3'); w.foes = []; w.arenas = []; w.level.lightning = false; const p = w.addPlayer(hero, { guns: ['pistole'], melee: 'faust' }); return { w, p }; };
+test('twigs break after a moment and grow back', () => { const { w, p } = crowns(); const m = w.movers[0]; p.x = m.x + 24; p.y = m.y - 2; for (let i = 0; i < 25; i++) w.step([{}]); assert.equal(p.on, m); for (let i = 0; i < 30; i++) w.step([{}]); assert.ok(!p.ground && p.y > m.y0 + 10); for (let i = 0; i < 220; i++) w.step([{}]); assert.equal(m.y, m.y0); });
+test('the wind carries every hero to the top and lets them down', () => {
+  for (const id of HERO_IDS) { const { w, p } = crowns(id); const z = w.winds[0]; p.x = z.x + z.w / 2; p.y = 50 * 24; let top = 1e9; for (let i = 0; i < 260; i++) { w.step([{}]); top = Math.min(top, p.y); } assert.ok(top < z.y + 20, id); const y = p.y; for (let i = 0; i < 40; i++) w.step([{ y: 1 }]); assert.ok(p.y > y + 60, id); }
+});
+test('lightning warns for a second, then hits only its spot', () => {
+  const { w, p } = crowns(); w.level.lightning = true; for (let i = 0; i < 900 && !w.bolt; i++) w.step([{}]); assert.ok(w.bolt); const { x, y } = w.bolt; assert.ok(w.bolt.t >= 60);
+  p.x = x - 90; p.y = y; p.safe = 0; const hp = p.hp; for (let i = 0; i < 90 && w.bolt; i++) w.step([{}]); assert.equal(p.hp, hp);
+  w.bolt = { x: p.x, y: p.y, t: 2 }; p.safe = 0; w.step([{}]); w.step([{}]); assert.ok(p.hp < hp);
+});
+test('a rolling coconut stays on its ledge, a banana peel comes back', () => {
+  const { w, p } = crowns(); p.x = 30 * 24; p.y = 38 * 24; const k = newFoe(9000, 'kokos', 38 * 24, 38 * 24); k.active = k.seen = true; w.foes.push(k); for (let i = 0; i < 600; i++) { p.hp = 100; w.step([{}]); } assert.ok(!k.dead && k.y === 38 * 24);
+  w.foes = []; w.shots = []; const b = newFoe(9001, 'banane', 36 * 24, 38 * 24); b.active = b.seen = true; w.foes.push(b); let turned = false; for (let i = 0; i < 200; i++) { p.hp = 100; p.safe = 9; w.step([{}]); turned ||= w.shots.some((s) => s.kind === 'peel' && s.vx > 1); } assert.ok(turned);
 });

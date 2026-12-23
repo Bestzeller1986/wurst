@@ -105,6 +105,8 @@ export function updatePlayer(world, p, input) {
   p.sticky = world.inSlime(p);
   if (p.sticky) { p.vy = p.vy > 0 ? Math.min(p.vy, 1.5) : p.vy; p.vx *= 0.86; p.coyote = Math.max(p.coyote, 2); if (world.tick % 9 === 0) world.emit('blub', p.x, p.y - 10); }
 
+  if (world.winds.length && world.inWind(p) && !down) { p.vy = Math.max(p.vy - 1.35, Math.min(p.vy, -6)); p.jumps = 0; if (p.vy < 0) p.rising = false; }
+
   // The sausage flies for as long as jump is held and the tank lasts.
   p.flying = false;
   if (hero.id === 'sausage') {

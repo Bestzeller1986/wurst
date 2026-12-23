@@ -32,7 +32,7 @@ export function glow(color, r) {
   }
   return glows.get(key);
 }
-const COLORS = { gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], moskito: ['#8a5ac8', '#d8c8ff', '#ff5a6a'], kuerbis: ['#f08a2a', '#ffd070', '#4a7a30'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
+const COLORS = { gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], moskito: ['#8a5ac8', '#d8c8ff', '#ff5a6a'], kuerbis: ['#f08a2a', '#ffd070', '#4a7a30'], banane: ['#ffd83a', '#fff0a0', '#d8311f'], kokos: ['#7a4a2a', '#fff6e0', '#b07a48'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
 const r = (a, b) => a + Math.random() * (b - a);
 
 export class Effects {
@@ -61,6 +61,10 @@ export class Effects {
       case 'quack': this.boom(x, y, e.radius, 'quack'); this.text(x, y - 20, 'QUAK!', '#ffe02e', 15); break;
       case 'veg': this.boom(x, y, e.radius, 'veg'); this.bits(x, y, 7, 5, ['#3f8f3a', '#6cb934', '#a8c66a']); break;
       case 'mash': this.boom(x, y, e.radius, 'fire'); this.bits(x, y, 9, 5, ['#f08a2a', '#ffd070', '#c45a1a']); break;
+      case 'crack': this.bits(x, y + 4, 4, 1.6, ['#8a6a4a', '#c9a078'], { big: 3 }); break;
+      case 'snap': this.bits(x, y + 4, 12, 3, ['#8a6a4a', '#5a4030', '#5aa878'], { big: 7 }); this.puffs('dust', x, y, 4, 1.2, 7, 22); break;
+      case 'charge': this.sparks(x, y - 3, 5, 4, ['#fff', '#9af0ff', '#ffe27a'], { a: -1.57 }); this.light(x, y - 6, 60, '150,220,255', 12); break;
+      case 'bolt': { const top = y - 420; const pts = Array.from({ length: 9 }, (_, i) => [x + (i === 8 ? 0 : r(-20, 20)), top + (i / 8) * 420]); this.lines.push({ pts, life: 14, t: 0, color: '#c8f4ff', w: 6 }); this.light(x, y - 60, 260, '190,230,255', 18); this.sparks(x, y - 4, 22, 8, ['#fff', '#9af0ff']); this.puffs('smoke', x, y - 6, 6, 2, 10, 34); this.flash = 9; break; }
       case 'bounce': this.puffs('spore', x, y, 8, 2.4, 8, 26); break;
       case 'blub': this.puffs('spore', x, y, 2, 0.8, 5, 22); break;
       case 'goal': this.sparks(x, y, 60, 8, ['#ffe27a', '#fff', '#ff6a7a', '#6ad8ff'], { life: 60 }); this.text(x, y - 30, 'FEIERABEND!', '#ffe27a', 24, 110); break;
