@@ -93,6 +93,12 @@ await check('iPhone: nach Level 1 geht es mit Level 2 weiter, auch über das Men
   if (!(await page.evaluate(() => spiel.save.best['1-2']?.score > 0))) throw new Error('Bestwert fehlt');
   await page.screenshot({ path: '/tmp/k2.png' }); await page.evaluate(() => spiel.menus.show('records')).catch(() => {}); await page.screenshot({ path: '/tmp/k3.png' });
 });
+await check('iPhone: nach Welt 1 geht es in Welt 2 weiter, und man kann zurück', PHONE, async (page) => {
+  await page.evaluate(() => { for (let i = 1; i < 6; i++) spiel.save.best[`1-${i}`] = { score: 1, time: 100, combo: 1, kills: 1 }; spiel.menus.show('campaign'); });
+  await page.getByRole('button', { name: 'Welt 1, zur nächsten' }).tap(); await page.getByText('Fließband ins Glück').waitFor(); await page.screenshot({ path: '/tmp/w2.png' });
+  const r = await page.getByRole('button', { name: 'Los geht’s' }).boundingBox(); assert.ok(r.y + r.height <= 390); await page.getByRole('button', { name: 'Los geht’s' }).tap(); await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.level.id === '2-1', null, { timeout: 30000 });
+  await page.evaluate(() => { spiel.app.quit(); spiel.menus.show('campaign'); }); await page.getByRole('button', { name: 'Welt 2, zur nächsten' }).tap(); await page.getByText('Grün ist die Hölle').waitFor();
+});
 await check('iPhone: Schwierigkeit in der Kampagne und mitten im Level ändern', PHONE, async (page) => {
   await page.getByRole('button', { name: 'Kampagne' }).tap(); const b = (n) => page.getByRole('button', { name: n, exact: true });
   if (await b('Leicht').getAttribute('aria-pressed') !== 'true') throw new Error('Leicht ist nicht voreingestellt');
@@ -102,7 +108,7 @@ await check('iPhone: Schwierigkeit in der Kampagne und mitten im Level ändern',
   await b('Zurück').tap(); await b('Weiter').tap(); if (await page.evaluate(() => spiel.mode) !== 'play') throw new Error('Geht nicht weiter');
 });
 await check('jedes Level lässt sich von vorn bis hinten zeichnen', PC, async (page) => {
-  for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', 'horde', 'rush']) {
+  for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', 'horde', 'rush']) {
     await page.evaluate((id) => spiel.app.start(id), id); await page.waitForFunction((id) => spiel.mode === 'play' && spiel.world.level.id === id, id, { timeout: 30000 });
     // Every trap, every enemy and every kind of shot comes into the picture, and the clock runs.
     await page.evaluate(() => { const g = spiel; const w = g.world; for (let x = 60; x < w.grid.w * 24; x += 300) { const y = w.grid.floorBelow(x, 0); g.me.x = x; g.me.y = y ?? 300; g.me.vy = 0; g.me.hp = g.me.maxHp; g.me.dead = false; for (let i = 0; i < 24; i++) { g.tick(); if (g.mode !== 'play') return; if (i % 6 === 0) g.render.draw(w, g.me); } } });

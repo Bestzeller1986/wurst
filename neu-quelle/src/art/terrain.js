@@ -51,10 +51,26 @@ const NIGHT = { grass: ramp(['#8ce0c0', '#4aa898', '#2c7a7c', '#205864', '#183c5
 const STORM = { grass: ramp(['#b4dc8c', '#6cae6c', '#3f8260', '#2a6054', '#1d4448', '#142e38']), earth: ramp(['#7a7266', '#5a5450', '#443f42', '#302d35', '#211f29', '#17161f', '#0e0e15']) };
 const SIEGE = { grass: ramp(['#c8a05a', '#8a6a3c', '#5c4a34', '#40362e', '#2c2628', '#1e1a20']), earth: ramp(['#6e4a48', '#523638', '#3c282e', '#2a1c24', '#1e141c', '#140e16', '#0c0810']), brick: ramp(['#c0a8a8', '#94808a', '#70606e', '#524656', '#3a3242', '#26202e', '#120e18']) };
 const MINE = { rock: ramp(['#a8d8c8', '#64a098', '#417478', '#2b505e', '#1d3648', '#132434', '#0a1420']), wall: ramp(['#43305c', '#34264c', '#281e3e', '#1c1630', '#130f22']) };
+const FACTORY = { earth: ramp(['#8a8478', '#68665f', '#4c4d4e', '#36393f', '#25282f', '#181a21', '#0d0f15']), rock: ramp(['#9aa8ac', '#74848a', '#546268', '#3c484f', '#29323a', '#1a2028', '#0d1016']), plate: ramp(['#b8c4c0', '#8a9c9c', '#677c80', '#4c6067', '#36464f', '#232f38', '#111820']), wall: ramp(['#2f4148', '#26353d', '#1d2a32', '#151f27', '#0e151c']), grate: ramp(['#d8dcc8', '#98a4a0', '#6a7878', '#47545a', '#29333a']), warn: ramp(['#ffd23a', '#d89a1c', '#23222a', '#15141b']) };
+/** Riveted steel plates with rust, and a yellow and black edge where one can walk. */
+function plate(gx, y, u, depth, wob) {
+  const row = Math.floor(y / T); const bx = gx + (row % 2) * 36; const id = hash(Math.floor(bx / 72), row, 2);
+  const lx = ((bx % 72) + 72) % 72; const ly = y % T; const P = FACTORY.plate;
+  if (u > 1 && u <= 7) { const s = (((gx + u) % 22) + 22) % 22 < 11; return FACTORY.warn[(s ? 0 : 2) + (u > 5 || noise(gx * 0.22, u, 5) > 0.76 ? 1 : 0)]; }
+  if (u === 8) return OUT;
+  let k = 2 + Math.floor(id * 1.8); if (lx < 1 || ly < 1) k = 5; else if (lx === 1 || ly === 1) k -= 1; else if (lx > 69 || ly > T - 3) k += 1;
+  const rx = Math.min(lx, 72 - lx); const ry = Math.min(ly, T - ly);
+  if (rx >= 4 && rx <= 6 && ry >= 4 && ry <= 6) k = rx === 4 || ry === 4 ? 0 : 4;
+  k += (depth > 34 ? 1 : 0) + (depth > 62 ? 1 : 0) + (depth > 88 ? 1 : 0);
+  const rust = noise(gx * 0.05, y * 0.11, 23) + wob * 0.22;
+  if (rust > 0.86 && depth < 60 && k < 5) return [[150, 84, 48], [112, 60, 42], [78, 44, 38], [54, 34, 34], [40, 28, 30]][Math.min(4, k)];
+  return P[Math.max(0, Math.min(6, k))];
+}
 export function paintChunk(grid, n, theme) {
+  const works = theme === 'factory'; const PLANK = works ? FACTORY.grate : WOOD;
   const BRICK = theme === 'siege' ? SIEGE.brick : SAND;
-  const ROCK = theme === 'mine' ? MINE.rock : STONE; const WALL = theme === 'mine' ? MINE.wall : DARK_WALL;
-  const [GRASS, EARTH] = theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
+  const ROCK = works ? FACTORY.rock : theme === 'mine' ? MINE.rock : STONE; const WALL = works ? FACTORY.wall : theme === 'mine' ? MINE.wall : DARK_WALL;
+  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
   const H = grid.h * T;
@@ -102,6 +118,7 @@ export function paintChunk(grid, n, theme) {
       const rock = kind === '#' && nearCave(jx, Math.floor((y + (wob - 0.5) * 30) / T));
       if (depth <= 0) col = null;
       else if (depth <= 1.3 && u > 1) col = OUT;
+      else if (kind === 'R' && works) col = plate(gx, y, u, depth, wob);
       else if (kind === 'R') {
         const row = Math.floor(y / 12); const bx = gx + (row % 2) * 12;
         const id = hash(Math.floor(bx / 24), row, 2);
@@ -119,12 +136,13 @@ export function paintChunk(grid, n, theme) {
       } else {
         const k = depth + (noise(gx * 0.09, y * 0.13, 5) - 0.5) * 16;
         col = steps(EARTH, k, gx, y);
+        if (works && (Math.abs(((gx % 96) + 96) % 96) < 2 || y % 48 < 2) && depth > 2 && depth < 80) col = EARTH[Math.min(6, 4 + (depth > 40 ? 1 : 0))];
         const [, id, ox, oy] = cells(gx, y, 30, 7);
         const r = 3 + id * 14; const d = Math.hypot(ox, oy * 1.35);
-        if (id < 0.34 && depth > 8 && d < r) { const s = d > r - 1.2 ? 4 : ox + oy < -r * 0.35 ? 1 : ox + oy > r * 0.5 ? 3 : 2; col = steps(ROCK, DEEP[Math.min(5, s)] - 2 + (depth > 45 ? 20 : 0), gx, y); f = 0.95; }
+        if (id < (works ? 0.12 : 0.34) && depth > 8 && d < r) { const s = d > r - 1.2 ? 4 : ox + oy < -r * 0.35 ? 1 : ox + oy > r * 0.5 ? 3 : 2; col = steps(ROCK, DEEP[Math.min(5, s)] - 2 + (depth > 45 ? 20 : 0), gx, y); f = 0.95; }
         else if (depth < 70 && Math.abs(noise(gx * 0.05, y * 0.02, 15) - 0.5) < 0.012) col = EARTH[Math.min(6, 3 + (depth > 26 ? 1 : 0))];
       }
-      if (col && col !== OUT || u <= 1) {
+      if (!works && (col && col !== OUT || u <= 1)) {
         // Something green grows on everything that sees the sky.
         const above = u <= 14 ? grid.at(Math.floor(gx / T), Math.floor((y - u) / T)) : '#';
         const list = rock ? MOSS : GRASS;
@@ -157,19 +175,19 @@ export function paintChunk(grid, n, theme) {
       const ty = Math.floor(y / T); const tx = Math.floor(gx / T);
       if (ly < 9) {
         const k = ly === 0 ? 0 : ly < 5 ? 1 + (noise(gx * 0.12, ly * 0.8, 41) > 0.6 ? 1 : 0) : ly < 7 ? 3 : 4;
-        col = lx < 1 || ly === 8 ? OUT : WOOD[Math.min(4, k + (id > 0.7 ? 1 : 0))];
+        col = lx < 1 || ly === 8 ? OUT : PLANK[Math.min(4, k + (id > 0.7 ? 1 : 0))];
         if (ly < 4 && (lx === 3 || lx === 13) && ly === 2) col = OUT;
       } else {
         const left = grid.at(tx - 1, ty) !== '='; const right = grid.at(tx + 1, ty) !== '=';
         const px = left ? (gx % T) - 6 : right ? T - 6 - (gx % T) : 99;
-        if ((left || right) && px >= 0 && px < 11 - (ly - 9) * 0.8 && ly < 21) col = px < 1 || px > 9.4 - (ly - 9) * 0.8 ? OUT : WOOD[3];
+        if ((left || right) && px >= 0 && px < 11 - (ly - 9) * 0.8 && ly < 21) col = px < 1 || px > 9.4 - (ly - 9) * 0.8 ? OUT : PLANK[3];
       }
     }
     if (!col) continue;
     out[i] = col[0] * f; out[i + 1] = col[1] * f; out[i + 2] = col[2] * f; out[i + 3] = 255;
   }
   c.putImageData(image, 0, 0);
-  growProps(c, grid, n * CHUNK, CHUNK, nearCave);
+  growProps(c, grid, n * CHUNK, CHUNK, nearCave, theme);
   return el;
 }
 

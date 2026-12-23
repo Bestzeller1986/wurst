@@ -33,7 +33,7 @@ export function glow(color, r) {
   }
   return glows.get(key);
 }
-const COLORS = { gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], moskito: ['#8a5ac8', '#d8c8ff', '#ff5a6a'], kuerbis: ['#f08a2a', '#ffd070', '#4a7a30'], moehre: ['#f0802a', '#6cb934', '#b85414'], knobi: ['#fff6f0', '#5f3f86', '#d8311f'], banane: ['#ffd83a', '#fff0a0', '#d8311f'], kokos: ['#7a4a2a', '#fff6e0', '#b07a48'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
+const COLORS = { drohne: ['#c8d2d8', '#d8311f', '#ffd23a'], kaffee: ['#c4483a', '#6a3a1e', '#d8f0f0'], mixer: ['#f2ead6', '#c8d2d8', '#d8311f'], gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], moskito: ['#8a5ac8', '#d8c8ff', '#ff5a6a'], kuerbis: ['#f08a2a', '#ffd070', '#4a7a30'], moehre: ['#f0802a', '#6cb934', '#b85414'], knobi: ['#fff6f0', '#5f3f86', '#d8311f'], banane: ['#ffd83a', '#fff0a0', '#d8311f'], kokos: ['#7a4a2a', '#fff6e0', '#b07a48'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
 const r = (a, b) => a + Math.random() * (b - a);
 
 export class Effects {
@@ -90,6 +90,8 @@ export class Effects {
       case 'clang': this.sparks(x, y, 9, 6, ['#fff', '#ffe27a', '#aee0ff']); this.light(x, y, 50, '255,240,180', 5); break;
       case 'smash': this.add({ kind: 'star', x, y, size: e.light ? 9 : 19, life: e.light ? 5 : 8, turn: r(0, 3) }); this.sparks(x, y, e.light ? 4 : 10, 6, ['#fff', '#ffe27a', '#ff8a1e']); break;
       case 'splat': this.bits(x, y, 3, 2.2, ['#ffd22e', '#ffe98a', '#e0a01e'], { big: 3.4 }); break;
+      case 'coffee': this.puffs('dust', x, y, 2, 0.8, 5, 18); this.bits(x, y, 4, 2.4, ['#6a3a1e', '#a8683a'], { big: 3 }); break;
+      case 'press': this.puffs('dust', x - 26, y, 3, 1.6, 7, 24); this.puffs('dust', x + 26, y, 3, 1.6, 7, 24); this.sparks(x, y - 4, 8, 5, ['#fff', '#ffe27a', '#ff9a3a']); break;
       case 'acidsplat': this.puffs('spore', x, y, 3, 1, 6, 20); this.bits(x, y, 4, 2.6, ['#b8ff3a', '#7ad82e'], { big: 3 }); break;
       case 'kill': {
         const cols = COLORS[e.kind]; const big = e.kind === 'griller' || e.kind === 'keiler';

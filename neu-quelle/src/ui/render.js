@@ -1,5 +1,5 @@
 // Draws a World into a small canvas and blows it up to the screen.
-import { sawAt, jetAt } from '../game/world.js';
+import { sawAt, jetAt, pressAt, PRESS } from '../game/world.js';
 import { T } from '../game/grid.js';
 import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
 import { makeBackdrop } from '../art/backdrop.js';
@@ -51,6 +51,7 @@ export class Renderer {
   /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
   *prepare(world, heroes) {
     this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
+    this.hot = world.level.theme === 'factory';
     const theme = world.level.theme ?? 'jungle'; const sky = theme === 'mine' ? 'night' : theme;
     this.backdrop = ((this.backdrops ??= {})[sky] ??= makeBackdrop(sky));
     yield 0.08;
@@ -105,6 +106,7 @@ export class Renderer {
     for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.checks) if (seen(q.x, q.y)) stamp(c, prop('flag', q.on ? 1 + (Math.floor(t / 7) % 4) : 0), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.lamps) if (seen(q.x, q.y)) { const sway = Math.round(Math.sin(t * 0.03 + q.x) * 1.5); c.fillStyle = '#2a1c1a'; for (let i = 0; i < 60; i += 4) { if (world.grid.solidPx(q.x, q.y - 12 - i)) break; c.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y - 14 - i), 1, 3); } stamp(c, prop('lamp'), q.x - cam.x + sway, q.y - cam.y); }
+    for (const q of world.presses) if (seen(q.x, q.y - 60, 120)) this.press(c, q, cam, world);
     for (const q of world.jets) if (seen(q.x, q.y)) this.jet(c, q, cam, world.tick);
     for (const q of world.saws) { const [x, y] = sawAt(q, world.tick); c.fillStyle = '#1c1020'; for (let i = 0; i <= 12; i++) { const px = q.x + (q.dx * i) / 12; const py = q.y + (q.dy * i) / 12; if (seen(px, py)) c.fillRect(Math.round(px - cam.x) - 1, Math.round(py - cam.y) - 1, 3, 3); } if (seen(x, y)) stamp(c, prop('saw', Math.floor(t / 2) % 3), x - cam.x, y - cam.y); }
     for (const q of world.gems) if (seen(q.x, q.y)) stamp(c, prop('crystal', q.look), q.x - cam.x, q.y - cam.y + 2);
@@ -177,7 +179,7 @@ export class Renderer {
   foe(c, f, cam, t) {
     const x = f.x - cam.x; const y = f.y - cam.y;
     let anim = 'walk'; let i = Math.floor(f.def.fly ? t / 2 : Math.abs(f.vx) > 0.2 ? f.stride * 1.6 : f.kind === 'gob' || f.kind === 'deckel' ? 0 : (t + f.id * 9) / 11) % 8;
-    if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : 1; } else if (f.state === 'after') { anim = 'attack'; i = 2; }
+    if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : f.kind === 'mixer' ? 1 + (Math.floor(t / 3) % 2) : 1; } else if (f.state === 'after') { anim = 'attack'; i = 2; }
     if (f.kind === 'moehre' && f.state === 'ready') i = 0;
     const el = enemyFrame(f.kind, anim, i);
     c.fillStyle = 'rgba(8,6,20,.3)';
@@ -232,20 +234,38 @@ export class Renderer {
     const px = Math.round(x - cam.x);
     for (let i = 0; i < 9; i++) { const py = Math.round(y - cam.y - i * 22); stamp(c, prop('thorn', i % 3), px - 12, py); stamp(c, prop('thorn', (i + 1) % 3), px + 12, py - 8, true); }
   }
-  slime(c, q, cam, t) {
+  slime(c, q, cam, t, hot = this.hot) {
+    const [body, line1, line2, pop, bub] = hot ? ['#c46a10', '#fff2a0', '#ffb82e', '#fff6c8', '#ffd35a'] : ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48'];
     const x0 = Math.max(0, Math.floor(q.x - cam.x)); const x1 = Math.min(this.vw, Math.ceil(q.x + q.w - cam.x)); const y = q.y - cam.y;
     if (x1 <= x0 || y > this.vh) return;
-    c.globalAlpha = 0.9; c.fillStyle = '#5f8a12';
+    c.globalAlpha = 0.9; c.fillStyle = body;
     for (let x = x0 - (x0 % 2); x < x1; x += 2) { const w = Math.round(Math.sin((x + cam.x) * 0.05 + t * 0.04) * 2 + Math.sin((x + cam.x) * 0.021 - t * 0.03) * 2); c.fillRect(x, Math.round(y + w), 2, q.h + 4); }
     c.globalAlpha = 1;
-    for (let x = x0 - (x0 % 2); x < x1; x += 2) { const w = Math.round(Math.sin((x + cam.x) * 0.05 + t * 0.04) * 2 + Math.sin((x + cam.x) * 0.021 - t * 0.03) * 2); c.fillStyle = '#eaff5a'; c.fillRect(x, Math.round(y + w), 2, 2); c.fillStyle = '#a8d820'; c.fillRect(x, Math.round(y + w) + 2, 2, 4 + Math.round(noise((x + cam.x) * 0.1, 3) * 5)); }
-    for (let i = 0; i < q.w / 60; i++) { const k = ((t * 0.012 + i * 0.37) % 1); const bx = q.x + ((i * 97) % q.w) - cam.x; if (k > 0.86) { c.fillStyle = '#f4ff9a'; c.fillRect(Math.round(bx) - 4, Math.round(y) - 4, 2, 2); c.fillRect(Math.round(bx) + 4, Math.round(y) - 5, 2, 2); } else dot(c, '#c4dc48', bx, y + 24 - k * 26, 1.5 + k * 2.6); }
+    for (let x = x0 - (x0 % 2); x < x1; x += 2) { const w = Math.round(Math.sin((x + cam.x) * 0.05 + t * 0.04) * 2 + Math.sin((x + cam.x) * 0.021 - t * 0.03) * 2); c.fillStyle = line1; c.fillRect(x, Math.round(y + w), 2, 2); c.fillStyle = line2; c.fillRect(x, Math.round(y + w) + 2, 2, 4 + Math.round(noise((x + cam.x) * 0.1, 3) * 5)); }
+    for (let i = 0; i < q.w / 60; i++) { const k = ((t * 0.012 + i * 0.37) % 1); const bx = q.x + ((i * 97) % q.w) - cam.x; if (k > 0.86) { c.fillStyle = pop; c.fillRect(Math.round(bx) - 4, Math.round(y) - 4, 2, 2); c.fillRect(Math.round(bx) + 4, Math.round(y) - 5, 2, 2); } else dot(c, bub, bx, y + 24 - k * 26, 1.5 + k * 2.6); }
   }
   jet(c, q, cam, tick) {
     const x = q.x - cam.x; const y = q.y - cam.y; const k = jetAt(q, tick);
     if (k === 1) for (let i = 0; i < 4; i++) dot(c, '#8a8494', x + Math.sin(tick * 0.3 + i * 2) * 5, y - 8 - ((tick * 1.4 + i * 9) % 30), 2.4);
     if (k === 2) for (let i = 0; i < 13; i++) { const s = ((tick * 0.05 + i / 13) % 1); const w = 9 * Math.sin(Math.min(1, s * 1.7 + 0.25) * Math.PI * 0.8) + 2; dot(c, s < 0.3 ? '#fff2a0' : s < 0.55 ? '#ffc61a' : s < 0.8 ? '#ff8a1e' : '#e0481c', x + Math.sin(i * 5 + tick * 0.2) * 5 * s, y - 8 - s * 78, w); }
     stamp(c, prop('jet'), x, y);
+  }
+  /** The rod comes out of the ceiling, or out of a frame of its own where there is none. */
+  press(c, q, cam, world) {
+    const k = pressAt(q, world.tick); const x = Math.round(q.x - cam.x) + (k === 0.06 && this.time % 4 < 2 ? 1 : 0); const floor = Math.round(q.y - cam.y); const y = Math.round(floor - PRESS * (1 - k));
+    const top = q.top ??= (() => { for (let d = PRESS + 30; d < 280; d += 12) if (world.grid.solidPx(q.x, q.y - d)) return d; return 0; })(); const up = floor - (top || PRESS + 46);
+    if (!top) { for (const s of [-1, 1]) { c.fillStyle = '#111820'; c.fillRect(x + s * 40 - 5, up, 10, floor - up); c.fillStyle = '#4c6067'; c.fillRect(x + s * 40 - 4, up, 8, floor - up); c.fillStyle = '#8a9c9c'; c.fillRect(x + s * 40 - 4, up, 2, floor - up); } c.fillStyle = '#111820'; c.fillRect(x - 47, up - 13, 94, 16); c.fillStyle = '#677c80'; c.fillRect(x - 46, up - 12, 92, 13); c.fillStyle = '#b8c4c0'; c.fillRect(x - 46, up - 12, 92, 2); }
+    c.fillStyle = '#111820'; c.fillRect(x - 7, up, 14, y - up - 30); c.fillStyle = '#98a4a0'; c.fillRect(x - 6, up, 12, y - up - 30); c.fillStyle = '#e4ece4'; c.fillRect(x - 4, up, 3, y - up - 30);
+    c.fillStyle = 'rgba(255,60,30,.24)'; if (k > 0 && k < 0.1 && this.time % 10 < 6) c.fillRect(x - 30, floor - 3, 60, 4);
+    stamp(c, prop('press'), x, y);
+  }
+  belt(c, q, cam) {
+    const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y); if (x > this.vw || x + q.w < 0) return;
+    c.fillStyle = '#0d0f15'; c.fillRect(x - 3, y - 1, q.w + 6, 15); c.fillStyle = '#3c484f'; c.fillRect(x - 2, y, q.w + 4, 4); c.fillRect(x - 2, y + 10, q.w + 4, 3); c.fillStyle = '#25282f'; c.fillRect(x, y + 4, q.w, 6);
+    const run = Math.floor(this.time * q.vx); c.fillStyle = '#8a9c9c'; for (let i = ((run % 12) + 12) % 12; i < q.w; i += 12) { c.fillRect(x + i, y, 5, 2); c.fillRect(x + q.w - i - 4, y + 11, 5, 2); }
+    // Arrows show where it goes.
+    c.fillStyle = '#ffd23a'; for (let i = 20; i < q.w - 8; i += 36) { const o = (((run + i) % q.w) + q.w) % q.w; if (o < 8 || o > q.w - 10) continue; for (let k = 0; k < 3; k++) c.fillRect(x + o + (q.vx > 0 ? k : -k) * 2, y + 5 + k, 2, 5 - k * 2 || 1); }
+    for (const w of [2, q.w - 3]) { dot(c, '#6a7f84', x + w, y + 7, 6); dot(c, '#23222a', x + w, y + 7, 2.4); c.fillStyle = '#d8dcc8'; const a = this.time * 0.2 * Math.sign(q.vx); c.fillRect(Math.round(x + w + Math.cos(a) * 4) - 1, Math.round(y + 7 + Math.sin(a) * 4) - 1, 2, 2); }
   }
   /** Rails on wooden trestles, all along the way of the cart. */
   track(c, q, cam) {
@@ -279,6 +299,7 @@ export class Renderer {
   }
   raft(c, q, cam) {
     if (q.cart) { stamp(c, prop('cart'), q.x - cam.x, q.y - cam.y + (q.vx && Math.floor(q.x / 9) % 3 === 0 ? 1 : 0)); return; }
+    if (q.belt) { this.belt(c, q, cam); return; }
     if (q.brittle) { if (q.t < 42) stamp(c, prop('twig'), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
     if (q.sinks) { stamp(c, prop('log'), q.x - cam.x, q.y - cam.y); return; }
     const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
@@ -306,6 +327,8 @@ export class Renderer {
     if (s.kind === 'bullet') { for (const [w, col, l] of [[4, s.side === 'hero' ? '#ff9a1e' : '#ff3b2e', 1.5], [2, '#fff8d0', 1.1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * l, y - s.vy * l); c.stroke(); } }
     else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
     else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
+    else if (s.kind === 'can') sprite('can', s.t * 0.12);
+    else if (s.kind === 'coffee') { dot(c, '#2a140c', x, y, s.r + 1.6); dot(c, '#8a5430', x, y, s.r); dot(c, '#e0b080', x - 1.4, y - 1.4, 1.5); }
     else if (s.kind === 'acid') { dot(c, '#1f3a10', x, y, s.r + 1.6); dot(c, '#9aea2e', x, y, s.r); dot(c, '#f0ffb0', x - 1.5, y - 1.5, 1.7); }
     else if (s.kind === 'wave') { for (let i = 0; i < 4; i++) { const h = [12, 22, 17, 8][i] + (t % 4); const dx = -Math.sign(s.vx) * i * 7; c.fillStyle = '#140b16'; c.beginPath(); c.moveTo(x + dx - 7, y + 4); c.lineTo(x + dx + Math.sign(s.vx) * 5, y - h - 2); c.lineTo(x + dx + 7, y + 4); c.fill(); c.fillStyle = i % 2 ? '#9a6238' : '#c98f56'; c.beginPath(); c.moveTo(x + dx - 5, y + 3); c.lineTo(x + dx + Math.sign(s.vx) * 4, y - h + 1); c.lineTo(x + dx + 5, y + 3); c.fill(); } if (t % 3 === 0) this.fx.puffs('dust', s.x, s.y, 1, 1, 7, 18); }
     else if (s.kind === 'duck') sprite('duck', turn, back);

@@ -66,10 +66,16 @@ export class Menus {
     const now = this.app.save.settings.ease;
     return el('div', { class: 'row', style: 'gap:8px' }, Object.entries(EASE).map(([id, e]) => el('button', { class: `btn small ${id === now ? 'hot' : ''}`, 'aria-pressed': String(id === now), onclick: () => { this.app.ease(id); this.redraw(); } }, e.name)));
   }
+  /** Only one world open: just a word. Otherwise a button that goes on to the next one. */
+  worlds() {
+    const s = this.app.save; const open = [...new Set(LEVEL_LIST.filter((l) => levelOpen(s, l.id)).map((l) => l.id[0]))];
+    if (open.length < 2) return el('b', {}, 'Level');
+    return el('button', { class: 'btn small', 'aria-label': `Welt ${s.level[0]}, zur nächsten wechseln`, onclick: () => { const to = open[(open.indexOf(s.level[0]) + 1) % open.length]; s.level = LEVEL_LIST.find((l) => l.id[0] === to).id; this.app.extra = null; store(s); this.redraw(); } }, `Welt ${s.level[0]} ›`);
+  }
   /** One button per level. */
   levels(shared) {
     const s = this.app.save; const { app } = this; const extra = (shared && app.extra) || null;
-    return el('div', { class: 'row', style: 'gap:8px' }, el('b', {}, 'Level'), LEVEL_LIST.map((l) => el('button', { class: `btn small num ${l.id === s.level && !extra ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !extra), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.extra = null; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))), shared ? [['horde', 'Überleben'], ['rush', 'Boss-Rennen']].map(([id, name]) => el('button', { class: `btn small ${extra === id ? 'hot' : ''}`, 'aria-pressed': String(extra === id), onclick: () => { app.extra = id; this.redraw(); } }, name)) : null);
+    return el('div', { class: 'row', style: 'gap:8px' }, this.worlds(), LEVEL_LIST.filter((l) => l.id[0] === s.level[0]).map((l) => el('button', { class: `btn small num ${l.id === s.level && !extra ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !extra), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.extra = null; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))), shared ? [['horde', 'Überleben'], ['rush', 'Boss-Rennen']].map(([id, name]) => el('button', { class: `btn small ${extra === id ? 'hot' : ''}`, 'aria-pressed': String(extra === id), onclick: () => { app.extra = id; this.redraw(); } }, name)) : null);
   }
   campaign() {
     const s = this.app.save; const id = levelOpen(s, s.level) ? s.level : '1-1'; const level = LEVEL_LIST.find((l) => l.id === id); const best = s.best[id];

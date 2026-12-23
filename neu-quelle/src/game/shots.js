@@ -160,7 +160,7 @@ function hitThings(world, s) {
 function finish(world, s, hit, target = null) {
   s.life = 0;
   if (s.radius) explode(world, s.x, s.y, s.radius, s.dmg, s.side, s.kind === 'duck' ? 'quack' : s.kind === 'cabbage' ? 'purple' : s.kind === 'floret' ? 'veg' : s.kind === 'pumpkin' ? 'mash' : 'boom', s.by);
-  else if (hit) world.emit(s.kind === 'mustard' ? 'splat' : s.kind === 'acid' ? 'acidsplat' : 'spark', s.x, s.y, { a: Math.atan2(-s.vy, -s.vx), flesh: !!target });
+  else if (hit) world.emit(s.kind === 'mustard' ? 'splat' : s.kind === 'acid' ? 'acidsplat' : s.kind === 'coffee' ? 'coffee' : 'spark', s.x, s.y, { a: Math.atan2(-s.vy, -s.vx), flesh: !!target });
 }
 
 export const ring = (world, x, y, n, speed, more) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; shoot(world, { x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, ...more }); } };

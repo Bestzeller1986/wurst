@@ -65,7 +65,7 @@ export function move(grid, b, platforms = [], drop = false) {
   for (let i = 0; i < n; i++) {
     const y = b.y + step;
     if (hits(grid, b.x, y, b.w, b.h)) {
-      if (step > 0) { b.y = Math.floor(y / T) * T; b.ground = true; } else b.y = Math.ceil((y - b.h) / T) * T + b.h;
+      if (step > 0) { b.y = Math.floor(y / T) * T; b.ground = true; b.on = platforms.find((p) => p.belt && p.y === b.y && b.x > p.x && b.x < p.x + p.w) ?? null; } else b.y = Math.ceil((y - b.h) / T) * T + b.h;
       b.vy = 0;
       return;
     }

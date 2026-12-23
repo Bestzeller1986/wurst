@@ -1,4 +1,4 @@
-import { T, move } from './grid.js';
+import { T, move, blocked } from './grid.js';
 import { FOES } from '../data/foes.js';
 import { shoot, explode } from './shots.js';
 
@@ -39,6 +39,7 @@ function settle(world, f) {
   }
   f.vy = Math.min(12, f.vy + GRAVITY);
   move(world.grid, f, world.movers);
+  if (f.on?.belt && !blocked(world.grid, f.x + f.on.vx, f.y, f.w, f.h)) f.x += f.on.vx;
   f.stride += Math.abs(f.vx) * 0.09;
   if (f.y > world.grid.h * T + 80) f.dead = true;
 }
@@ -206,6 +207,38 @@ const AI = {
     if (f.state === 'strike') { f.face = f.dive; f.vx = f.dive * f.def.speed; f.vy = f.deep * Math.cos((1 - f.t / 54) * Math.PI); touch(world, f); if (f.t <= 0) { set(f, 'idle', 60 + (f.id % 5) * 9); f.vy *= 0.2; } return; }
     f.vx += Math.max(-0.14, Math.min(0.14, (p.x - f.face * 120 - f.x) * 0.01 - f.vx * 0.07)); f.vy += Math.max(-0.14, Math.min(0.14, (p.y - 130 + Math.sin(f.clock * 0.06) * 14 - f.y) * 0.014 - f.vy * 0.09));
     if (f.t <= 0 && far < 230 && dy > 20 && dy < 230) set(f, 'ready', 18);
+  },
+  /** Hovers above the hero and drops cans. The can beeps before it falls. */
+  drohne(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1;
+    if (f.state === 'ready') { f.vx *= 0.8; f.vy *= 0.8; if (f.t % 8 === 0) world.emit('beep', f.x, f.y); if (f.t <= 0) { set(f, 'strike', 12); shoot(world, { kind: 'can', side: 'foe', dmg: f.def.dmg / 0.4, direct: f.def.dmg, radius: 44, x: f.x, y: f.y + 6, vx: 0, vy: 1, g: 0.2, r: 6, life: 150 }); f.vy = -2; } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 80 + (f.id % 5) * 9); return; }
+    const tx = f.seen ? p.x + p.vx * 14 : f.homeX + Math.sin(f.clock * 0.02) * 70; const ty = f.seen ? p.y - 150 + Math.sin(f.clock * 0.05 + f.id) * 12 : f.homeY;
+    f.vx += Math.max(-0.13, Math.min(0.13, (tx - f.x) * 0.012 - f.vx * 0.09)); f.vy += Math.max(-0.12, Math.min(0.12, (ty - f.y) * 0.012 - f.vy * 0.08));
+    if (f.seen && f.t <= 0 && far < 34 && dy > 60 && world.grid.clear(f.x, f.y, p.x, p.y - 20)) set(f, 'ready', 24);
+  },
+  /** Bolted to the floor. Builds up steam, then pours hot coffee in a high arc. */
+  kaffee(world, f, p, dx, dy, far) {
+    f.t--; f.vx = 0; f.face = Math.sign(dx) || 1;
+    if (f.state === 'ready') { if (f.clock % 6 === 0) world.emit('dust', f.x, f.y - 52); if (f.t <= 0) set(f, 'strike', 40); return; }
+    if (f.state === 'strike') {
+      if (f.t % 8 === 0) { const time = Math.max(34, Math.min(66, far / 5)); shoot(world, { kind: 'coffee', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 18, y: f.y - 34, vx: (dx - f.face * 18) / time + (world.random() - 0.5) * 0.7, vy: (dy + 14) / time - 0.12 * time, g: 0.24, r: 4, life: 130 }); if (f.t % 16 === 0) world.emit('spit', f.x + f.face * 18, f.y - 34); }
+      if (f.t <= 0) set(f, 'idle', 110 + (f.id % 4) * 10); return;
+    }
+    if (f.seen && f.t <= 0 && far < 320 && Math.abs(dy) < 150) set(f, 'ready', 40);
+  },
+  /** Whirls across the floor until the cable is at its end. Then he is dizzy. */
+  mixer(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.5); if (f.t <= 0) set(f, 'strike', 84); return; }
+    if (f.state === 'strike') {
+      if (f.wall || (f.ground && edge(world, f, f.face))) f.face = -f.face;
+      walk(f, f.face * 3.7, 0.3); touch(world, f, f.def.dmg, 10); if (f.t % 10 === 0) world.emit('whirl', f.x, f.y - 16);
+      if (f.t <= 0) { set(f, 'idle', 60); f.stun = 70; world.emit('creak', f.x, f.y - 20); } return;
+    }
+    f.face = Math.sign(dx) || 1; touch(world, f, 8);
+    if (f.seen && f.t <= 0 && far < 190 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 30); world.emit('buzz', f.x, f.y - 20); return; }
+    walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
   },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);

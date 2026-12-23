@@ -17,6 +17,7 @@ export const GRAVITY = 0.62;
 export function moveGround(world) {
   for (const m of world.movers) {
     let { x, y } = m;
+    if (m.belt) continue; // stands still, only its surface runs
     if (m.cart) {
       // Off it goes a moment after somebody got in. Empty, it rolls back to where it came from.
       const riders = world.players.some((p) => !p.dead && p.x > m.x - 8 && p.x < m.x + m.w + 8 && p.y > m.y - 110 && p.y < m.y + 5);
@@ -46,6 +47,10 @@ export function moveGround(world) {
 export const sawAt = (q, tick) => { const s = (1 - Math.cos((tick / q.time) * Math.PI)) / 2; return [q.x + q.dx * s, q.y + q.dy * s]; };
 export const jetAt = (q, tick) => { const t = (tick + q.at) % 180; return t < 70 ? 0 : t < 105 ? 1 : 2; };
 
+/** How far a press is down (0 to 1), and whether it can crush right now. */
+export const pressAt = (q, tick) => { const t = (tick + q.at) % 150; return t < 70 ? 0 : t < 98 ? 0.06 : t < 104 ? (t - 97) / 7 : t < 124 ? 1 : 1 - (t - 124) / 26; };
+export const PRESS = 104;
+
 export class World {
   constructor(levelId, seed = 7, crew = 1, ease = 'schwer') {
     this.ease = EASE[ease] ?? EASE.leicht;
@@ -73,6 +78,7 @@ export class World {
     this.gems = [];
     this.saws = [];
     this.jets = [];
+    this.presses = [];
     this.bolt = null;
     this.goal = null;
     this.turrets = [];
@@ -149,6 +155,8 @@ export class World {
     else if (t.kind === 'twig') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, brittle: true, t: 0 });
     else if (t.kind === 'cart') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, vx: 0, vy: 0, cart: true, going: false, idle: 0, wait: 0 });
     else if (t.kind === 'saw') this.saws.push({ x, y, dx: t.dx * T, dy: t.dy * T, time: t.time });
+    else if (t.kind === 'belt') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: t.way * 1.5, vy: 0, belt: true });
+    else if (t.kind === 'press') this.presses.push({ x, y, at: t.at });
     else if (t.kind === 'jet') this.jets.push({ x, y, at: t.at });
     else if (t.kind === 'gem') this.gems.push({ x, y, look: t.look });
     else if (t.kind === 'wind') this.winds.push({ x: t.x * T, y, w: t.w * T });
@@ -331,6 +339,12 @@ export class World {
   }
   updateBlades() {
     for (const q of this.saws) { const [x, y] = sawAt(q, this.tick); for (const p of this.targets('foe')) if (Math.hypot(p.x - x, Math.max(p.y - p.h, Math.min(p.y, y)) - y) < 17 + p.w * 0.35) this.damage(p, 16, { x, push: 5, up: 6 }); }
+    for (const q of this.presses) {
+      const k = pressAt(q, this.tick); const before = pressAt(q, this.tick - 1); const low = q.y - PRESS * (1 - k);
+      if (k > 0 && before === 0) this.emit('creak', q.x, q.y - 80);
+      if (k === 1 && before < 1) { this.emit('press', q.x, q.y); this.shakeBy(3); }
+      if (k > before && k > 0.1) for (const f of this.targets(null)) if (Math.abs(f.x - q.x) < 26 + f.w / 2 && f.y > low - 20 && f.y - f.h < low) this.damage(f, f.isHero ? 26 : 90, { x: q.x, push: 7, up: 2, blast: true });
+    }
     for (const q of this.jets) {
       const k = jetAt(q, this.tick);
       if (k === 2 && this.tick % 6 === 0) this.emit('burn', q.x, q.y - 12);

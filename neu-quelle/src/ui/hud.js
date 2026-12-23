@@ -20,6 +20,8 @@ const HINTS = {
   cart: ['Steig in die Lore, sie fährt von allein los. Spring über die Pfeiler und lauf dabei mit.', 'Steig in die Lore, sie fährt von allein los. Spring über die Pfeiler und lauf dabei mit.'],
   saw: ['Sägen und Feuerdüsen laufen immer im gleichen Takt. Erst gucken, dann rennen!', 'Sägen und Feuerdüsen laufen immer im gleichen Takt. Erst gucken, dann rennen!'],
   slime: ['Der Schleim klebt und tut weh. Spring schnell wieder raus!', 'Der Schleim klebt und tut weh. Spring schnell wieder raus!'],
+  belt: ['Fließbänder schieben dich mit. Der Käse darunter ist heiß!', 'Fließbänder schieben dich mit. Der Käse darunter ist heiß!'],
+  press: ['Die Pressen rattern, bevor sie fallen. Warte ab, dann lauf durch!', 'Die Pressen rattern, bevor sie fallen. Warte ab, dann lauf durch!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, sawAt, jetAt } from '../src/game/world.js';
+import { World, sawAt, jetAt, pressAt } from '../src/game/world.js';
 import { T } from '../src/game/grid.js';
 import { HERO_IDS, HEROES } from '../src/data/heroes.js';
 import { GUNS, MELEE, tuned } from '../src/data/weapons.js';
@@ -109,7 +109,7 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
-for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
+for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5'], ['one of world 2', '2-1']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
   for (const id of HERO_IDS) {
     const w = new World(id2, 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot(id2);
     for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
@@ -194,4 +194,18 @@ test('boss rush: four bosses in a row, the angry ones start angry, everybody can
     for (let i = 0; i < 60 * 60 * 20 && !w.done; i++) { w.step([p.dead ? {} : bot.act(w, p)]); seen.add(w.boss.def.name); if (w.boss.awake && moods[w.round] === undefined) moods[w.round] = w.boss.mood; }
     assert.ok(w.done && w.bossDown && w.round === 3 && seen.size === 4, `${id} ${w.round}`); assert.deepEqual(moods, { 0: 0, 1: 0, 2: 1, 3: 1 });
   }
+});
+test('belts carry everyone, but never into a wall', () => {
+  const w = new World('2-1'); w.foes = []; const p = w.addPlayer('bob', { guns: ['pistole'] }); const [right] = w.movers.filter((m) => m.belt); const left = w.movers.find((m) => m.belt && m.vx < 0);
+  for (const m of [right, left]) { p.x = m.x + m.w / 2; p.y = m.y - 1; p.vx = p.vy = 0; const x = p.x; for (let i = 0; i < 20; i++) { p.hp = p.maxHp; w.step([{}]); } assert.ok((p.x - x) * m.vx > 20, `${p.x - x}`); }
+  const wall = { ...right, x: 190 * T, x0: 190 * T, y: 33 * T, vx: -1.5 }; w.movers.push(wall); p.x = 190 * T + 20; p.y = 33 * T - 1; for (let i = 0; i < 90; i++) { p.hp = p.maxHp; w.step([{}]); assert.ok(!w.grid.solidPx(p.x - p.w / 2 + 1, p.y - 4)); }
+});
+test('a press rattles first, hits only on its way down, and also flattens vegetables', () => {
+  const w = new World('2-1'); w.foes = []; const p = w.addPlayer('bruce', { guns: ['pistole'] }); const q = w.presses[0]; const gob = foe(w, 'gob', q.x, q.y); let calm = 0; let hit = 0;
+  for (let i = 0; i < 300; i++) { gob.stun = 9; p.x = q.x; p.y = q.y; p.vx = p.vy = 0; p.safe = 0; p.hp = p.maxHp; gob.x = q.x; const before = pressAt(q, w.tick); w.step([{}]); if (p.hp < p.maxHp) { if (pressAt(q, w.tick) > before) hit++; else calm++; } } assert.ok(hit > 0 && calm === 0, `${hit} ${calm}`); assert.ok(gob.dead);
+});
+test('the kitchen machines attack: cans from above, coffee in an arc, a whirl that ends dizzy', () => {
+  const seen = {}; for (const kind of ['drohne', 'kaffee', 'mixer']) { const w = new World('2-1'); w.foes = []; const p = w.addPlayer('uschi', { guns: ['pistole'] }); p.x = 14 * T; p.y = 34 * T; const f = foe(w, kind, p.x + 130, kind === 'drohne' ? p.y - 150 : p.y); let hurt = 0; let dizzy = false;
+    for (let i = 0; i < 900; i++) { p.hp = p.maxHp; p.safe = 0; w.step([{}]); if (p.hp < p.maxHp) hurt++; if (f.stun > 40) dizzy = true; } seen[kind] = [hurt > 0, dizzy]; }
+  assert.deepEqual(seen, { drohne: [true, false], kaffee: [true, false], mixer: [true, true] });
 });

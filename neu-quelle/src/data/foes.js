@@ -14,6 +14,9 @@ export const FOES = {
   kokos: { name: 'Kopfnuss', hp: 80, w: 34, h: 34, dmg: 18, speed: 0.8, xp: 20, score: 220, scrap: 2 },
   moehre: { name: 'Bohr-Möhre', hp: 60, w: 22, h: 44, dmg: 18, speed: 2.4, xp: 20, score: 210, scrap: 2 },
   knobi: { name: 'Graf Knoblauch', hp: 32, w: 28, h: 26, dmg: 12, speed: 4.4, xp: 15, score: 170, scrap: 1, fly: true },
+  drohne: { name: 'Dosen-Drohne', hp: 34, w: 30, h: 22, dmg: 14, speed: 2.2, xp: 16, score: 180, scrap: 2, fly: true },
+  kaffee: { name: 'Kaffeeautomat Klaus', hp: 90, w: 30, h: 50, dmg: 8, speed: 0, xp: 22, score: 240, scrap: 3, rooted: true, heavy: true },
+  mixer: { name: 'Rühr-Rambo', hp: 100, w: 30, h: 42, dmg: 15, speed: 1.2, xp: 26, score: 280, scrap: 3 },
   griller: { name: 'Grillmeister', hp: 420, w: 46, h: 66, dmg: 5, speed: 0.9, xp: 90, score: 1200, scrap: 14, heavy: true, elite: true },
 };
 export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000, end: 'Der Brokkolossus ist Suppe.' };

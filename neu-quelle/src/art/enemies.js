@@ -225,6 +225,41 @@ const PAINT = {
     poly(c, '#4a0f1e', [[-3, 4], [7, 4], [5, 7], [-1, 7]], 0, 0.8); poly(c, WHITE, [[-2, 4], [0, 4], [-1, 9]], 0, 0); poly(c, WHITE, [[4, 4], [6, 4], [5, 9]], 0, 0);
     poly(c, '#d8311f', [[-6, 9], [0, 11], [-5, 14]], 1); poly(c, '#d8311f', [[6, 9], [0, 11], [6, 14]], 1);
   },
+  drohne(c, anim, i, p) {
+    const at = anim === 'attack'; const f = i % 2 ? 1 : -1;
+    c.translate(0, -12);
+    for (const s of [-1, 1]) { line(c, '#4a5a62', 3, [[s * 8, -4], [s * 21, -9]]); box(c, '#6a7f84', s * 21 - 2.5, -13, 5, 7, 1, 1); c.globalAlpha = 0.7; dot(c, '#dff4f4', s * 21, -14, f * s > 0 ? 13 : 7, 1.7); c.globalAlpha = 1; }
+    // A tin can that has learned to fly.
+    box(c, '#c8d2d8', -12, -10, 24, 19, 3, 4); box(c, '#d8311f', -12, -4, 24, 10, 0, 2); line(c, '#8a9aa2', 1.4, [[-11, -7], [11, -7]]);
+    oval(c, '#1c2a34', 2, 0, 8, 6.4, 0, 0, 1); dot(c, at ? '#ff5a3a' : '#ffd23a', 4, 0, 4); dot(c, INK, 5, 0, 1.8); dot(c, WHITE, 3, -1.8, 1.2);
+    line(c, INK, 2.6, [[-6, -8], [10, -4]]);
+    if (!at || i === 0) { box(c, '#8aa0a2', -7, 9, 14, 3, 1, 1); box(c, '#e0a03c', -5, 11, 10, 9, 1, 2); line(c, '#8a4a1e', 1.4, [[-5, 15], [5, 15]]); } else for (const s of [-1, 1]) line(c, '#8aa0a2', 2.4, [[s * 4, 9], [s * 9, 15]]);
+  },
+  kaffee(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const j = at === 0 ? (i % 2 ? 1 : -1) : 0;
+    for (const x of [-12, 8]) box(c, '#23222a', x, -4, 6, 5, 1, 1);
+    c.translate(j, 0); box(c, '#8a2f2a', -17, -52, 34, 49, 4, 6); box(c, '#c4483a', -17, -52, 34, 14, 4, 3); box(c, '#2a2630', -11, -25, 26, 17, 2, 0, 1);
+    // The pot, always too full.
+    cel(c, '#d8f0f0', () => { c.moveTo(-4, -20); c.lineTo(12, -20); c.lineTo(14, -9); c.lineTo(-6, -9); c.closePath(); }, 2, 1); poly(c, '#6a3a1e', [[-4, -16], [12, -16], [13.4, -10], [-5.4, -10]], 1.4, 0.6);
+    limb(c, '#8aa0a2', 5, [[13, -36], [20, -37 - (at === 1 ? 3 : 0)], [23, -33 - (at === 1 ? 6 : 0)]]); if (at === 1) oval(c, '#8a5430', 26, -40, 5, 4, 0, 1);
+    eye(c, 0, -37, 4.4, 1.4, 0.3, '#d8311f', 2); eye(c, 9, -37, 3.8, 1.2, 0.3, '#d8311f', 1.8); line(c, INK, 2.8, [[-6, -44], [3, -40.6]]); line(c, INK, 2.8, [[6, -40.6], [14, -44]]);
+    poly(c, INK, [[-3, -30], [12, -30], [9, -27], [0, -27]], 0, 0);
+    box(c, '#ffd23a', -14, -49, 5, 5, 1, 1); box(c, '#7ad82e', -14, -42, 5, 5, 1, 1);
+    box(c, '#5a6a70', -13, -59, 9, 8, 1, 2); if (at === 0) for (const [x, y, r] of [[-9, -64, 5], [-4, -70, 6], [-12, -72, 4]]) dot(c, '#e8e4dc', x, y, r);
+    oval(c, '#e8dcc0', 6, -56, 7, 4.6, 0, 1.6); line(c, '#e8dcc0', 2.4, [[13, -58], [16, -56], [12, -54]]);
+  },
+  mixer(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const spin = at > 0; const lean = at === 0 ? -0.2 : spin ? 0.16 : 0.04;
+    legPair(c, p, anim === 'walk', { hip: 9, w: 5, len: 5.6, stride: 8, color: '#4a5a62', shoe: '#c4483a' });
+    c.save(); c.translate(0, -9); c.rotate(lean);
+    box(c, '#e8e0cc', -14, -13, 28, 14, 5, 3); box(c, '#3f8f9a', -14, -8, 28, 5, 0, 1); dot(c, '#d8311f', 8, -10, 2);
+    cel(c, '#f2ead6', () => { c.moveTo(-14, -12); c.lineTo(-14, -30); c.quadraticCurveTo(-13, -41, 2, -41); c.lineTo(20, -39); c.quadraticCurveTo(25, -31, 18, -26); c.lineTo(-2, -26); c.lineTo(-3, -12); c.closePath(); }, 5, 1);
+    eye(c, 4, -33, 4, 1.2, 0.2, '#d8311f', 1.8); eye(c, 12, -33, 3.4, 1, 0.2, '#d8311f', 1.6); line(c, INK, 2.6, [[-2, -39], [7, -36]]); line(c, INK, 2.6, [[9, -36], [17, -38]]);
+    // A red headband, because of course.
+    poly(c, '#d8311f', [[-14, -33], [-1, -37], [-1, -34], [-14, -29]], 1); poly(c, '#d8311f', [[-14, -32], [-24, -36], [-21, -30], [-26, -26], [-14, -29]], 1.4);
+    c.save(); c.translate(11, -26); if (spin) { c.globalAlpha = 0.85; for (const s of [-1, 1]) { const w = i === 1 ? 15 : 8; oval(c, '#c8d2d8', s * 3, 14, w, 11, 0, 3, 1); } dot(c, '#fff', i === 1 ? -8 : 6, 9, 3, 6); c.globalAlpha = 1; } else for (const s of [-4, 0, 4]) line(c, s ? '#9aa8ac' : '#dfe8ea', 2, [[0, 0], [s * 1.7, 9], [s * 1.5, 18], [0, 23]]); c.restore();
+    c.restore(); line(c, '#23222a', 2.4, [[-12, -14], [-20, -9], [-24, -3], [-31, -1]]); for (const y of [-3, 1]) line(c, '#c8d2d8', 1.6, [[-31, y - 1], [-36, y - 1]]);
+  },
   griller(c, anim, i, p) {
     const at = anim === 'attack' ? i : -1;
     legPair(c, p, anim === 'walk', { hip: 19, w: 10, len: 10.5, stride: 12, color: '#3c4450', shoe: '#23262f' });
@@ -245,7 +280,7 @@ const PAINT = {
     c.restore();
   },
 };
-const SIZE = { griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
+const SIZE = { kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
 export const FRAMES = { walk: 8, attack: 3 };
 
 const cache = new Map();
