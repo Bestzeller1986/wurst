@@ -2,6 +2,7 @@
 // so the same code can later run on the host of a multiplayer room.
 import { T, move } from './grid.js';
 import { LEVELS } from '../data/levels.js';
+import { wave, toughness, prize } from '../data/horde.js';
 import { FOES } from '../data/foes.js';
 import { updateShots, explode } from './shots.js';
 import { newPlayer, updatePlayer, respawn } from './player.js';
@@ -102,7 +103,7 @@ export class World {
     else if (t.kind === 'lamp') this.lamps.push({ x, y });
     else if (t.kind === 'fall') this.falls.push({ x: t.x * T, y, w: t.w * T, h: (t.to - t.y) * T });
     else if (t.kind === 'sign') this.signs.push({ x, y, text: t.text });
-    else if (t.kind === 'arena') this.arenas.push({ from: t.x * T, to: t.to * T, y, waves: t.waves, wave: -1, state: 'wait' });
+    else if (t.kind === 'arena') this.arenas.push({ from: t.x * T, to: t.to * T, y, waves: t.waves, endless: !!t.endless, wave: -1, state: 'wait' });
     else this.pickups.push({ id, kind: t.kind, x, y: t.kind === 'chest' ? y : y - 6, vx: 0, vy: 0, weapon: t.weapon, secret: t.secret, w: 16, h: 14, fixed: true, open: false });
   }
 
@@ -213,7 +214,9 @@ export class World {
     moveGround(this);
     this.players.forEach((p, i) => {
       if (p.away) return;
-      if (p.dead) { if (--p.wait <= 0) { respawn(this, p); p.warp++; } return; }
+      // In survival the fallen come back with the next wave.
+      if (p.dead && this.level.survival && !p.revive) return;
+      if (p.dead) { if (--p.wait <= 0) { respawn(this, p); p.warp++; p.revive = false; } return; }
       const from = this.events.length;
       updatePlayer(this, p, inputs[i] ?? {});
       // In a shared game everybody sees and hears their own actions at once, not a second time from the host.
@@ -312,7 +315,7 @@ export class World {
         else if (q.kind === 'heart') { if (p.hp >= p.maxHp) continue; p.hp = Math.min(p.maxHp, p.hp + 35); this.emit('heal', q.x, q.y); q.gone = true; }
         else if (q.kind === 'chest') {
           q.open = true;
-          this.found.add(q.weapon);
+          if (!q.loan) this.found.add(q.weapon);
           for (const who of this.players) if (!who.guns.includes(q.weapon)) { who.guns.push(q.weapon); who.gun = who.guns.length - 1; who.reload = 0; }
           if (q.secret) { this.secrets.add(q.secret); this.score += 1500; this.xp += 60; }
           for (let i = 0; i < 8; i++) this.drop('scrap', q.x, q.y - 16);
@@ -333,6 +336,16 @@ export class World {
     place.late = 0;
     for (const p of alive) if (!there.includes(p)) { p.x = there[0].x; p.y = there[0].y - 2; p.vx = p.vy = 0; p.safe = 90; p.warp++; this.emit('poof', p.x, p.y - 20); }
   }
+  /** A breather between two waves: friends come back, something to eat, now and then a weapon for this round. */
+  rest(a) {
+    a.t = 130; const middle = (a.from + a.to) / 2;
+    this.score += a.wave * 200; this.xp += 10 + a.wave * 3;
+    for (const p of this.players) { if (p.dead && !p.away) { p.revive = true; p.wait = 1; } else if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.15)); }
+    this.drop('heart', middle, a.y - 150); if (a.wave % 2 === 0) this.drop('heart', middle + 30, a.y - 150);
+    this.pickups = this.pickups.filter((q) => q.kind !== 'chest');
+    const weapon = prize(a.wave, this.players[0].guns);
+    if (weapon) { this.pickups.push({ id: this.nextId++, kind: 'chest', x: middle, y: a.y, vx: 0, vy: 0, weapon, loan: true, w: 16, h: 14, fixed: true, open: false }); this.emit('poof', middle, a.y - 16); }
+  }
   updateArenas() {
     for (const a of this.arenas) {
       if (a.state === 'done') continue;
@@ -342,22 +355,25 @@ export class World {
         if (inside.length && inside.every((p) => p.x > a.from + 40 && p.x < a.to - 30 && p.y <= a.y + 4)) { a.state = 'fight'; a.wave = 0; a.t = 50; this.emit('gate', a.from, a.y); }
         continue;
       }
+      if (a.endless && this.players.every((p) => p.dead)) { a.state = 'done'; this.outro = 130; continue; }
       if (this.players.every((p) => p.dead)) { a.state = 'wait'; for (const f of this.foes) if (f.arena === a) f.dead = true; continue; }
       // Nobody leaves while the waves last.
       for (const f of [...this.players, ...this.foes.filter((q) => q.arena === a)]) f.x = Math.max(a.from + f.w / 2 + 6, Math.min(a.to - f.w / 2 - 6, f.x));
       if (this.foes.some((f) => f.arena === a && !f.dead)) continue;
       if (a.t > 0) {
         if (--a.t > 0) continue;
-        if (a.wave >= a.waves.length) { a.state = 'done'; this.emit('gate', a.to, a.y); this.drop('heart', (a.from + a.to) / 2, a.y - 60); this.score += 1000; continue; }
-        a.waves[a.wave].forEach((kind, i) => {
+        if (!a.endless && a.wave >= a.waves.length) { a.state = 'done'; this.emit('gate', a.to, a.y); this.drop('heart', (a.from + a.to) / 2, a.y - 60); this.score += 1000; continue; }
+        (a.endless ? wave(a.wave + 1, () => this.random()) : a.waves[a.wave]).forEach((kind, i) => {
           const x = i % 2 ? a.to - 40 - i * 14 : a.from + 40 + i * 14;
           const f = this.toughen(newFoe(this.nextId++, kind, x, FOES[kind].fly ? a.y - 130 : a.y));
+          if (a.endless) f.hp = f.maxHp = Math.round(f.maxHp * toughness(a.wave + 1));
           f.arena = a; f.active = f.seen = true; f.stun = 30;
           this.foes.push(f);
           this.emit('poof', x, f.y - 20);
         });
         a.wave++;
-      } else a.t = 55;
+        if (a.endless) this.emit('wave', 0, 0, { n: a.wave });
+      } else { a.t = 55; if (a.endless) this.rest(a); }
     }
   }
 }

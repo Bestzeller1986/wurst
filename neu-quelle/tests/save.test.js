@@ -33,3 +33,7 @@ test('level two opens after level one, and a broken choice falls back', () => {
   assert.equal(repair({ level: '1-2' }).level, '1-1'); assert.equal(repair({ level: '9-9' }).level, '1-1'); assert.equal(repair({ level: '__proto__' }).level, '1-1');
   const s = repair({ level: '1-2', best: { '1-1': { score: 5, time: 100, combo: 2, kills: 3 } } }); assert.equal(s.level, '1-2'); assert.ok(levelOpen(s, '1-2')); assert.ok(!levelOpen(repair({}), '1-2'));
 });
+test('survival counts waves, not wins, and keeps five results per mode', () => {
+  const s = repair({}); for (let i = 1; i < 8; i++) { const w = new World('horde'); w.arenas[0].wave = i; w.score = i * 100; const r = new Run(s, w, 'bruce').finish(); assert.equal(r.wave, i); assert.equal(r.score, i * 100); }
+  assert.equal(s.stats.wins, 0); assert.equal(s.stats.wave, 7); assert.equal(s.best.horde.wave, 7); assert.equal(s.runs.length, 5); assert.ok(s.feats.includes('w5'));
+});

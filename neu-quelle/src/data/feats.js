@@ -14,5 +14,7 @@ export const FEATS = [
   { id: 'smith', name: 'Pimp my Wumme', text: 'Kaufe 5 Verbesserungen', stat: 'upgrades', goal: 5 },
   { id: 'crew', name: 'Grillparty', text: 'Schalte alle neun Figuren frei', stat: 'heroes', goal: 9 },
   { id: 'all', name: 'Jeder darf mal', text: 'Schaffe ein Level mit 5 verschiedenen Figuren', stat: 'heroWins', goal: 5 },
+  { id: 'w5', name: 'Nachtschicht', text: 'Erreiche Welle 5 in Überleben', stat: 'wave', goal: 5 },
+  { id: 'w12', name: 'Hält länger als Zwieback', text: 'Erreiche Welle 12 in Überleben', stat: 'wave', goal: 12 },
   { id: 'score', name: 'Punktegrill', text: 'Hole 40.000 Punkte in einem Level', stat: 'score', goal: 40000 },
 ];

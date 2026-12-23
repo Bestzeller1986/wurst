@@ -134,3 +134,18 @@ test('a pumpkin hurts, but does not finish anyone off', () => {
   const { w, p } = swamp('nick'); const f = newFoe(9000, 'kuerbis', p.x + 200, p.y); f.active = true; w.foes.push(f); p.safe = 0; let least = p.hp;
   for (let i = 0; i < 260 && p.hp === p.maxHp; i++) { w.step([{}]); least = Math.min(least, p.hp); } assert.ok(least < p.maxHp && least >= p.maxHp - 45, String(least));
 });
+test('survival: waves grow, everyone dies in the end, and nobody comes back alone', () => {
+  for (const id of ['sausage', 'nick', 'uschi']) {
+    const w = new World('horde', 3); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot('horde');
+    for (let i = 0; i < 60 * 60 * 20 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
+    assert.ok(w.done && w.deaths === 1 && w.arenas[0].wave >= 4, `${id} ${w.arenas[0].wave}`);
+  }
+});
+test('survival: a fallen friend returns with the next wave, and every third wave lends a weapon', () => {
+  const w = new World('horde', 3, 2); const a = w.addPlayer('bruce', { guns: ['pistole'] }, 0); const b = w.addPlayer('bob', { guns: ['pistole'] }, 1);
+  const wave = (n) => { for (let i = 0; i < 900 && !(w.arenas[0].wave === n && w.foes.length); i++) { a.hp = a.maxHp; w.step([{}, {}]); } assert.equal(w.arenas[0].wave, n); };
+  const clear = () => { for (const f of w.foes) f.dead = true; w.shots = []; };
+  wave(1); b.safe = 0; w.damage(b, 999, { x: 0 }); for (let i = 0; i < 200; i++) { a.hp = a.maxHp; w.step([{}, {}]); } assert.ok(b.dead && !w.outro);
+  clear(); wave(2); assert.ok(!b.dead); clear(); wave(3); clear(); for (let i = 0; i < 20; i++) w.step([{}, {}]);
+  const chest = w.pickups.find((q) => q.kind === 'chest'); assert.ok(chest); a.x = chest.x; a.y = chest.y; w.step([{}, {}]); w.step([{}, {}]); assert.ok(a.guns.length > 1 && b.guns.length > 1); assert.equal(w.found.size, 0);
+});

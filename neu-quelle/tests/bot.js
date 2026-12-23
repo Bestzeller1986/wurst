@@ -1,7 +1,7 @@
 // A simple player that follows way points. It proves that the level can be finished, and shows roughly how hard it is.
 import { T } from '../src/game/grid.js';
 
-const ROUTES = { '1-1': [[13, 28], [30, 25], [37, 25], [49, 27], [54, 27], [59, 27], ['mover', 0], [70, 25], [79, 25], [87, 22], [92, 26], [101, 26], [107, 26], [111, 26], [116, 26], [119, 29], [122, 34], [127, 32], [134, 34], [137, 31], [143, 34], [146, 31], [151, 28], [146, 25], [151, 22], [155, 22], [165, 22], [177, 22], [180, 19], [185, 23], [191, 20], [198, 17], [205, 17], [224, 17, 'arena'], [235, 17], [241, 20], [248, 23], [252, 26], [258, 28], [270, 28, 'boss']],
+const ROUTES = { horde: [[14, 26], [53, 26, 'loop']], '1-1': [[13, 28], [30, 25], [37, 25], [49, 27], [54, 27], [59, 27], ['mover', 0], [70, 25], [79, 25], [87, 22], [92, 26], [101, 26], [107, 26], [111, 26], [116, 26], [119, 29], [122, 34], [127, 32], [134, 34], [137, 31], [143, 34], [146, 31], [151, 28], [146, 25], [151, 22], [155, 22], [165, 22], [177, 22], [180, 19], [185, 23], [191, 20], [198, 17], [205, 17], [224, 17, 'arena'], [235, 17], [241, 20], [248, 23], [252, 26], [258, 28], [270, 28, 'boss']],
   '1-2': [[16, 26], [19, 26], [22, 26, 'log'], [26, 26, 'log'], [31, 25], [41, 25], [47, 24], [51, 23], [55, 24], [60, 26], [73, 26], [78, 23, 'throw'], [83, 19], [98, 19], [102, 27, 'log'], [107, 27, 'log'], ['mover', 4], [121, 25], [126, 25], [139, 25, 'arena', 0], [149, 25], [153, 24], [157, 23], [161, 23], [168, 23], [172, 20], [176, 20], [182, 27, 'log'], [187, 27, 'log'], [192, 27, 'log'], [197, 27, 'log'], [202, 26], [225, 26], [236, 26, 'arena', 1], [248, 26]] };
 export function makeBot(level = '1-1') {
   const WAY = ROUTES[level];
@@ -33,7 +33,7 @@ export function makeBot(level = '1-1') {
       }
       const goal = (x + 0.5) * T; const dx = goal - p.x; const near = Math.abs(dx);
       const done = near < 16 && p.ground && Math.abs(p.y - y * T) < (how === 'log' ? 66 : 30) || (how === 'throw' && p.y < y * T);
-      if (how === 'arena' ? w.arenas[WAY[k][3] ?? 0].state === 'done' : done) { k = Math.min(WAY.length - 1, k + 1); stuck = 0; best = 1e9; return out; }
+      if (how === 'arena' ? w.arenas[WAY[k][3] ?? 0].state === 'done' : done) { k = how === 'loop' ? 0 : Math.min(WAY.length - 1, k + 1); stuck = 0; best = 1e9; return out; }
       const far = Math.hypot(dx, p.y - y * T); if (far < best - 4) { best = far; stuck = Math.min(stuck, 0); } else stuck++;
       if (near > 8) out.x = Math.sign(dx);
       if (back > 0) { back--; out.x = -out.x; }

@@ -31,9 +31,10 @@ export class Hud {
     this.points = part('big'); this.coins = el('span'); const c = picture(prop('scrap', 0)); c.style.height = '20px';
     this.combo = part('combo'); this.tip = part('tip'); this.tip.hidden = true;
     this.bossBar = el('i'); this.boss = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }, world.boss?.def.name ?? ''), el('div', { class: 'bar' }, this.bossBar, el('b', { style: 'left:33%' }), el('b', { style: 'left:68%' })));
+    this.wave = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }));
     const pause = el('button', { id: 'pause', 'aria-label': 'Pause', onclick: () => this.onPause() }, el('i'), el('i'));
     pause.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { e.preventDefault(); e.stopPropagation(); this.onPause(); } });
-    this.root.replaceChildren(el('div', { class: 'hp' }, el('div', { class: 'mug' }, picture(trim(heroFrame(p.hero.id, 'idle', 0, true, 2), 0.62))), el('div', { class: 'life' }, el('div', { class: 'bar' }, this.lifeGhost, this.lifeBar, this.lifeText), this.sp, this.ammo)), el('div', { class: 'score' }, this.points, el('span', { class: 'coin' }, c, this.coins)), this.combo, this.boss, this.tip, pause, this.mates = el('div', { class: 'mates' }, world.players.map((q, i) => (q === p ? null : el('div', {}, el('span', { style: `color:${SLOTS[i]}` }, q.name), el('div', { class: 'bar' }, el('i')))))));
+    this.root.replaceChildren(el('div', { class: 'hp' }, el('div', { class: 'mug' }, picture(trim(heroFrame(p.hero.id, 'idle', 0, true, 2), 0.62))), el('div', { class: 'life' }, el('div', { class: 'bar' }, this.lifeGhost, this.lifeBar, this.lifeText), this.sp, this.ammo)), el('div', { class: 'score' }, this.points, el('span', { class: 'coin' }, c, this.coins)), this.combo, this.boss, this.wave, this.tip, pause, this.mates = el('div', { class: 'mates' }, world.players.map((q, i) => (q === p ? null : el('div', {}, el('span', { style: `color:${SLOTS[i]}` }, q.name), el('div', { class: 'bar' }, el('i')))))));
     this.others = world.players.filter((q) => q !== p);
     const button = (key, s, x, y) => { const b = el('div', { 'data-key': key, style: `--s:${s}px;--x:${x}px;--y:${y}px` }); b.innerHTML = ICON[key] ?? ''; return b; };
     this.spBtn = button('special', 66, 100, 104); this.spBtn.append(el('span', { class: 'cd' })); this.swapBtn = button('swap', 62, 12, 112);
@@ -61,6 +62,8 @@ export class Hud {
     this.others.forEach((q, i) => this.set(`m${i}`, q.away ? -1 : Math.round((q.hp / q.maxHp) * 50), (v) => { const row = this.mates.children[i]; row.style.opacity = v < 0 ? 0.4 : 1; row.querySelector('i').style.cssText = `width:${Math.max(0, v) * 2}%;--c:#ff5a4a`; }));
     const b = w.boss;
     this.set('boss', b && b.awake && !b.dead ? Math.round((b.hp / b.maxHp) * 200) : -1, (v) => { this.boss.hidden = v < 0; this.bossBar.style.width = `${v / 2}%`; });
+    const n = w.level.survival && w.arenas[0].wave > 0 ? w.arenas[0].wave : 0;
+    this.set('wave', n ? `Welle ${n}: ${w.foes.length ? `noch ${w.foes.length}` : 'geschafft'}` : '', (v) => { this.wave.hidden = !v; this.wave.firstChild.textContent = v; });
     const sign = w.signs.find((s) => Math.abs(s.x - p.x) < 70 && Math.abs(s.y - p.y) < 60);
     this.set('tip', sign ? sign.text + touch : '', (v) => { this.tip.hidden = !v; if (v) this.tip.textContent = HINTS[sign.text][touch ? 1 : 0]; });
   }

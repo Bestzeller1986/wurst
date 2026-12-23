@@ -30,7 +30,7 @@ const touch = async (page) => { const cdp = await page.context().newCDPSession(p
 const middle = async (page, key) => { const b = await page.locator(`[data-key=${key}]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 await check('jeder Menüpunkt öffnet und führt zurück', PC, async (page) => {
-  for (const [name, title] of [['Kampagne', 'Kampagne'], ['Charaktere', 'Charaktere'], ['Waffenarsenal', 'Waffenarsenal'], ['Bestwerte', 'Bestwerte'], ['Erfolge', 'Erfolge'], ['Einstellungen', 'Einstellungen']]) { await page.getByRole('button', { name }).click(); await page.getByRole('heading', { name: title }).first().waitFor(); await page.getByRole('button', { name: 'Zurück' }).click(); await page.waitForSelector('.logo'); }
+  for (const [name, title] of [['Kampagne', 'Kampagne'], ['Überleben', 'Überleben'], ['Charaktere', 'Charaktere'], ['Waffenarsenal', 'Waffenarsenal'], ['Bestwerte', 'Bestwerte'], ['Erfolge', 'Erfolge'], ['Einstellungen', 'Einstellungen']]) { await page.getByRole('button', { name }).click(); await page.getByRole('heading', { name: title }).first().waitFor(); await page.getByRole('button', { name: 'Zurück' }).click(); await page.waitForSelector('.logo'); }
 });
 await check('Figur und Waffe wählen, gesperrte nicht, bleibt gespeichert', PC, async (page) => {
   await page.getByRole('button', { name: 'Charaktere' }).click();
@@ -92,6 +92,13 @@ await check('iPhone: nach Level 1 geht es mit Level 2 weiter, auch über das Men
   const two = page.getByRole('button', { name: 'Level 2' }); if (await two.getAttribute('aria-pressed') !== 'true') throw new Error('Auswahl nicht gespeichert');
   if (!(await page.evaluate(() => spiel.save.best['1-2']?.score > 0))) throw new Error('Bestwert fehlt');
   await page.screenshot({ path: '/tmp/k2.png' }); await page.evaluate(() => spiel.menus.show('records')).catch(() => {}); await page.screenshot({ path: '/tmp/k3.png' });
+});
+await check('iPhone: Überleben startet, zählt Wellen und endet mit dem Ergebnis', PHONE, async (page) => {
+  await page.getByRole('button', { name: 'Überleben' }).tap(); await page.screenshot({ path: '/tmp/h1.png' }); await page.getByRole('button', { name: 'Los geht’s' }).tap();
+  await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.arenas[0].wave === 1, null, { timeout: 30000 }); await page.waitForTimeout(700); await page.getByText('Welle 1: noch').waitFor(); await page.screenshot({ path: '/tmp/h2.png' });
+  await page.evaluate(() => { spiel.me.safe = 0; spiel.world.damage(spiel.me, 999, { x: 0 }); }); await page.getByText('Welle 1 erreicht').waitFor({ timeout: 15000 }); await page.screenshot({ path: '/tmp/h3.png' });
+  await page.getByRole('button', { name: 'Nochmal' }).tap(); await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.level.id === 'horde', null, { timeout: 30000 });
+  if (await page.evaluate(() => spiel.save.level) !== '1-1') throw new Error('Kampagne verstellt');
 });
 await check('Bild läuft flüssig genug', PC, async (page) => {
   await start(page); const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 60; i++) { spiel.tick(); spiel.render.draw(spiel.world, spiel.me); } return (performance.now() - t) / 60; }); console.log(`     ${ms.toFixed(1)} ms je Bild ohne Grafikkarte`); assert.ok(ms < 60);

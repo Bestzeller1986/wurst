@@ -56,3 +56,8 @@ test('two players finish level two over the wire, standing on the same logs', ()
   for (let i = 0; i < 60 * 60 * 10 && !(g.host.done && g.guests[0].done); i++) g.step([go(0), go(1)]);
   assert.ok(g.host.done && g.guests[0].done);
 });
+test('two players in survival see the same wave and both reach the end', () => {
+  const g = game(['bruce', 'bob'], 5, 'horde'); const bots = [makeBot('horde'), makeBot('horde')]; const go = (i) => (w, p) => (p.dead ? {} : bots[i].act(w, p)); let same = true;
+  for (let i = 0; i < 60 * 60 * 20 && !(g.host.done && g.guests[0].done); i++) { g.step([go(0), go(1)]); if (i % 600 === 599) same &&= Math.abs(g.host.arenas[0].wave - g.guests[0].arenas[0].wave) <= 1; }
+  assert.ok(same && g.host.done && g.guests[0].done && g.host.arenas[0].wave === g.guests[0].arenas[0].wave);
+});
