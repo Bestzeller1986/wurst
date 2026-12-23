@@ -109,7 +109,7 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
-for (const [n, id2] of [['two', '1-2'], ['three', '1-3']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
+for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
   for (const id of HERO_IDS) {
     const w = new World(id2, 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot(id2);
     for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
@@ -162,4 +162,16 @@ test('lightning warns for a second, then hits only its spot', () => {
 test('a rolling coconut stays on its ledge, a banana peel comes back', () => {
   const { w, p } = crowns(); p.x = 30 * 24; p.y = 38 * 24; const k = newFoe(9000, 'kokos', 38 * 24, 38 * 24); k.active = k.seen = true; w.foes.push(k); for (let i = 0; i < 600; i++) { p.hp = 100; w.step([{}]); } assert.ok(!k.dead && k.y === 38 * 24);
   w.foes = []; w.shots = []; const b = newFoe(9001, 'banane', 36 * 24, 38 * 24); b.active = b.seen = true; w.foes.push(b); let turned = false; for (let i = 0; i < 200; i++) { p.hp = 100; p.safe = 9; w.step([{}]); turned ||= w.shots.some((s) => s.kind === 'peel' && s.vx > 1); } assert.ok(turned);
+});
+const mine = (hero = 'bruce') => { const w = new World('1-4'); w.foes = []; w.arenas = []; const p = w.addPlayer(hero, { guns: ['pistole'], melee: 'faust' }); return { w, p }; };
+test('the cart waits, carries every hero over both pillars, and comes back empty', () => {
+  for (const id of HERO_IDS) {
+    const { w, p } = mine(id); const m = w.movers.find((q) => q.cart); p.x = m.x + 48; p.y = m.y; let falls = 0;
+    for (let i = 0; i < 900 && m.x < m.x0 + m.dx; i++) { const hop = w.grid.solidPx(p.x + 46, p.y + 12) || w.grid.solidPx(p.x + 46, p.y - 12); if (hop) p.hop = 34; else p.hop = (p.hop ?? 0) - 1; const c = m.x + 40 - p.x; w.step([{ jump: p.hop > 0, x: p.hop > 0 ? (p.x > m.x + 82 ? 0 : 1) : p.on ? (Math.abs(c) > 8 ? Math.sign(c) : 0) : p.x < m.x + 80 ? 1 : 0 }]); if (p.y > m.y + 60) falls++; }
+    assert.ok(m.x === m.x0 + m.dx && !falls, id); p.x = 156 * 24; p.y = 12 * 24; for (let i = 0; i < 500; i++) w.step([{}]); assert.equal(m.x, m.x0);
+  }
+});
+test('a drill carrot cannot be hit underground, comes up under the hero, and then can', () => {
+  const { w, p } = mine(); p.x = 20 * 24; p.y = 30 * 24; const f = newFoe(9000, 'moehre', 14 * 24, 30 * 24); f.active = true; w.foes.push(f); w.step([{}]); assert.ok(!w.targets('hero').includes(f));
+  let up = false; for (let i = 0; i < 400 && !up; i++) { w.step([{}]); up = f.state === 'after'; } assert.ok(up && w.targets('hero').includes(f) && Math.abs(f.x - p.x) < 200);
 });

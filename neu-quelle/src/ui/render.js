@@ -50,8 +50,8 @@ export class Renderer {
   /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
   *prepare(world, heroes) {
     this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
-    const theme = world.level.theme ?? 'jungle';
-    this.backdrop = ((this.backdrops ??= {})[theme] ??= makeBackdrop(theme));
+    const theme = world.level.theme ?? 'jungle'; const sky = theme === 'mine' ? 'night' : theme;
+    this.backdrop = ((this.backdrops ??= {})[sky] ??= makeBackdrop(sky));
     yield 0.08;
     const n = Math.ceil((world.grid.w * T) / CHUNK);
     for (let i = 0; i < n; i++) { this.chunks.set(i, paintChunk(world.grid, i, theme)); yield 0.08 + (i / n) * 0.7; }
@@ -84,7 +84,7 @@ export class Renderer {
     this.cx += (x - this.cx) * 0.085; this.cy += (y - this.cy) * (Math.abs(y - this.cy) > 90 ? 0.13 : 0.075);
     let gloom = 0;
     for (const [from, to, a] of world.level.zones) { const d = Math.min(me.x / T - from, to - me.x / T); gloom = Math.max(gloom, Math.max(0, Math.min(1, d / 4 + 0.5)) * a); }
-    if (me.y / T < 18) gloom = Math.min(gloom, 0.1);
+    if (me.y / T < 18 && world.level.theme !== 'mine') gloom = Math.min(gloom, 0.1);
     this.gloom += (gloom - this.gloom) * 0.05;
   }
 
@@ -104,6 +104,8 @@ export class Renderer {
     for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.checks) if (seen(q.x, q.y)) stamp(c, prop('flag', q.on ? 1 + (Math.floor(t / 7) % 4) : 0), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.lamps) if (seen(q.x, q.y)) { const sway = Math.round(Math.sin(t * 0.03 + q.x) * 1.5); c.fillStyle = '#2a1c1a'; for (let i = 0; i < 60; i += 4) { if (world.grid.solidPx(q.x, q.y - 12 - i)) break; c.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y - 14 - i), 1, 3); } stamp(c, prop('lamp'), q.x - cam.x + sway, q.y - cam.y); }
+    for (const q of world.gems) if (seen(q.x, q.y)) stamp(c, prop('crystal', q.look), q.x - cam.x, q.y - cam.y + 2);
+    for (const q of world.movers) if (q.cart) this.track(c, q, cam);
     for (const q of world.winds) this.wind(c, q, cam, t);
     for (const q of world.movers) this.raft(c, q, cam);
     for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop('stalak'), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
@@ -173,6 +175,7 @@ export class Renderer {
     const x = f.x - cam.x; const y = f.y - cam.y;
     let anim = 'walk'; let i = Math.floor(f.def.fly ? t / 2 : Math.abs(f.vx) > 0.2 ? f.stride * 1.6 : f.kind === 'gob' || f.kind === 'deckel' ? 0 : (t + f.id * 9) / 11) % 8;
     if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : 1; } else if (f.state === 'after') { anim = 'attack'; i = 2; }
+    if (f.kind === 'moehre' && f.state === 'ready') i = 0;
     const el = enemyFrame(f.kind, anim, i);
     c.fillStyle = 'rgba(8,6,20,.3)';
     if (f.ground) { c.beginPath(); c.ellipse(Math.round(x), Math.round(y) + 1, f.w * 0.62, 2.6, 0, 0, 7); c.fill(); }
@@ -234,6 +237,14 @@ export class Renderer {
     for (let x = x0 - (x0 % 2); x < x1; x += 2) { const w = Math.round(Math.sin((x + cam.x) * 0.05 + t * 0.04) * 2 + Math.sin((x + cam.x) * 0.021 - t * 0.03) * 2); c.fillStyle = '#eaff5a'; c.fillRect(x, Math.round(y + w), 2, 2); c.fillStyle = '#a8d820'; c.fillRect(x, Math.round(y + w) + 2, 2, 4 + Math.round(noise((x + cam.x) * 0.1, 3) * 5)); }
     for (let i = 0; i < q.w / 60; i++) { const k = ((t * 0.012 + i * 0.37) % 1); const bx = q.x + ((i * 97) % q.w) - cam.x; if (k > 0.86) { c.fillStyle = '#f4ff9a'; c.fillRect(Math.round(bx) - 4, Math.round(y) - 4, 2, 2); c.fillRect(Math.round(bx) + 4, Math.round(y) - 5, 2, 2); } else dot(c, '#c4dc48', bx, y + 24 - k * 26, 1.5 + k * 2.6); }
   }
+  /** Rails on wooden trestles, all along the way of the cart. */
+  track(c, q, cam) {
+    const y = Math.round(q.y - cam.y) + 42; const from = q.x0 - 6; const to = q.x0 + q.dx + q.w + 6;
+    const x0 = Math.max(0, Math.round(from - cam.x)); const x1 = Math.min(this.vw, Math.round(to - cam.x)); if (x1 <= x0) return;
+    for (let x = Math.ceil((cam.x - 100) / 96) * 96; x < cam.x + this.vw + 100; x += 96) { if (x < from || x > to) continue; const l = Math.round(x - cam.x); c.fillStyle = '#2e1c18'; c.fillRect(l - 4, y + 4, 9, this.vh - y); c.fillStyle = '#6a4326'; c.fillRect(l - 3, y + 4, 7, this.vh - y); c.fillStyle = '#8f5a2e'; c.fillRect(l - 3, y + 4, 2, this.vh - y); for (let k = 0; k < 44; k += 2) { c.fillStyle = '#5a3820'; c.fillRect(l + 4 + k, y + 48 - k, 4, 4); c.fillRect(l - 6 - k, y + 48 - k, 4, 4); } }
+    c.fillStyle = '#2e1c18'; for (let x = Math.ceil((x0 + cam.x) / 14) * 14 - cam.x; x < x1; x += 14) c.fillRect(Math.round(x), y + 2, 7, 5);
+    c.fillStyle = '#1c1020'; c.fillRect(x0, y - 2, x1 - x0, 5); c.fillStyle = '#a8a4bc'; c.fillRect(x0, y - 1, x1 - x0, 2);
+  }
   wind(c, q, cam, t) {
     if (q.x > cam.x + this.vw || q.x + q.w < cam.x) return;
     const top = q.y - cam.y; const tall = this.vh + 60;
@@ -257,6 +268,7 @@ export class Renderer {
     if (this.fx.flash > 0) { this.fx.flash--; c.globalAlpha = this.fx.flash * 0.025; c.fillStyle = '#e8f8ff'; c.fillRect(0, 0, vw, vh); c.globalAlpha = 1; }
   }
   raft(c, q, cam) {
+    if (q.cart) { stamp(c, prop('cart'), q.x - cam.x, q.y - cam.y + (q.vx && Math.floor(q.x / 9) % 3 === 0 ? 1 : 0)); return; }
     if (q.brittle) { if (q.t < 42) stamp(c, prop('twig'), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
     if (q.sinks) { stamp(c, prop('log'), q.x - cam.x, q.y - cam.y); return; }
     const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
@@ -313,6 +325,7 @@ export class Renderer {
     const lights = [];
     for (const l of this.fx.lights) lights.push([l.x, l.y, l.r * (1 - (l.t / l.life) * 0.5), l.color, 1 - l.t / l.life]);
     for (const q of world.lamps) lights.push([q.x, q.y + 6, 132 + Math.sin(t * 0.2 + q.x) * 5, '255,196,96', 0.62]);
+    for (const q of world.gems) lights.push([q.x, q.y - 14, 84 + Math.sin(t * 0.05 + q.x) * 6, q.look ? '90,220,255' : '190,120,255', 0.6]);
     for (const p of world.players) if (!p.dead) lights.push([p.x + p.face * 26, p.y - 28, 150, '255,236,200', 0]);
     for (const s of world.shots) if (s.kind === 'flame' || s.kind === 'rocket') lights.push([s.x, s.y, 64, '255,150,50', 0.24]); else if (s.kind === 'acid') lights.push([s.x, s.y, 40, '160,255,60', 0.4]); else if (s.kind === 'bullet' && s.id % 2) lights.push([s.x, s.y, 34, '255,200,90', 0.3]);
     for (const q of world.checks) if (q.on) lights.push([q.x, q.y - 50, 110, '255,220,120', 0.3]);

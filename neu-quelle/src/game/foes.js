@@ -183,6 +183,30 @@ const AI = {
     if (f.seen && f.t <= 0 && far < 260 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 32); return; }
     walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
   },
+  moehre(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'idle') { f.state = 'dig'; f.t = 40; }
+    if (f.state === 'dig') {
+      f.face = Math.sign(dx) || 1; f.vx = 0;
+      if (far < 330 && Math.abs(dy) < 130 && f.ground) {
+        if (far > 10 && !edge(world, f, f.face)) f.vx = f.face * Math.min(f.def.speed, far / 6);
+        if (Math.abs(f.vx) > 0.5 && f.clock % 6 === 0) world.emit('dust', f.x, f.y);
+        if (f.t <= 0 && far < 26 && Math.abs(dy) < 70) { set(f, 'ready', 34); world.emit('creak', f.x, f.y - 4); }
+      }
+      return;
+    }
+    if (f.state === 'ready') { f.vx = 0; if (f.clock % 5 === 0) world.emit('dust', f.x, f.y); if (f.t <= 0) { set(f, 'strike', 26); f.vy = -8.6; world.emit('root', f.x, f.y); } return; }
+    if (f.state === 'strike') { touch(world, f); if (f.t <= 0) set(f, 'after', 110); return; }
+    walk(f, 0); touch(world, f, 8); if (f.t <= 0) { set(f, 'dig', 70); world.emit('root', f.x, f.y); }
+  },
+  knobi(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1;
+    if (f.state === 'idle' && !f.awake) { f.vx = f.vy = 0; if (far < 190 && dy > -20) { f.awake = true; set(f, 'ready', 18); world.emit('buzz', f.x, f.y); } return; }
+    if (f.state === 'ready') { f.vx *= 0.8; f.vy *= 0.8; if (f.t <= 0) { set(f, 'strike', 54); f.dive = f.face; f.deep = Math.max(1.5, Math.min(7, (dy - 14) / 17)); } return; }
+    if (f.state === 'strike') { f.face = f.dive; f.vx = f.dive * f.def.speed; f.vy = f.deep * Math.cos((1 - f.t / 54) * Math.PI); touch(world, f); if (f.t <= 0) { set(f, 'idle', 60 + (f.id % 5) * 9); f.vy *= 0.2; } return; }
+    f.vx += Math.max(-0.14, Math.min(0.14, (p.x - f.face * 120 - f.x) * 0.01 - f.vx * 0.07)); f.vy += Math.max(-0.14, Math.min(0.14, (p.y - 130 + Math.sin(f.clock * 0.06) * 14 - f.y) * 0.014 - f.vy * 0.09));
+    if (f.t <= 0 && far < 230 && dy > 20 && dy < 230) set(f, 'ready', 18);
+  },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
     if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }

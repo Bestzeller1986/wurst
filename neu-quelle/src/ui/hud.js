@@ -16,6 +16,8 @@ const HINTS = {
   shoot: ['Schießen mit J oder der Maus, zuschlagen mit K', 'Zielkreuz halten zum Schießen. Ganz nah wird zugeschlagen.'],
   twig: ['Dünne Äste brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!', 'Dünne Äste brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!'],
   wind: ['Spring in den Aufwind, er trägt dich nach oben. Mit S sinkst du.', 'Spring in den Aufwind, er trägt dich nach oben. Stick nach unten: sinken.'],
+  dig: ['Wo sich die Erde bewegt, bohrt gleich eine Möhre hoch. Geh weg, dann schieß!', 'Wo sich die Erde bewegt, bohrt gleich eine Möhre hoch. Geh weg, dann schieß!'],
+  cart: ['Steig in die Lore, sie fährt von allein los. Spring über die Pfeiler und lauf dabei mit.', 'Steig in die Lore, sie fährt von allein los. Spring über die Pfeiler und lauf dabei mit.'],
   slime: ['Der Schleim klebt und tut weh. Spring schnell wieder raus!', 'Der Schleim klebt und tut weh. Spring schnell wieder raus!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };

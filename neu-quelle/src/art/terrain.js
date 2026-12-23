@@ -8,10 +8,10 @@ export const CHUNK = 12 * T;
 const ramp = (list) => list.map(rgb);
 const JUNGLE_EARTH = ramp(['#9a6238', '#7a4a2e', '#5b3526', '#40251f', '#2a181b', '#190f17', '#100a12']);
 const JUNGLE_GRASS = ramp(['#e2f25c', '#a6da3e', '#6cb934', '#3f8c31', '#24622c', '#17402a']);
-const ROCK = ramp(['#a9a4c9', '#7b78a6', '#565484', '#3d3b66', '#29274a', '#1a1733', '#100d22']);
+const STONE = ramp(['#a9a4c9', '#7b78a6', '#565484', '#3d3b66', '#29274a', '#1a1733', '#100d22']);
 const MOSS = ramp(['#8ff0b4', '#4fc08c', '#2c8a70', '#1d5a58']);
 const BRICK = ramp(['#d9c79a', '#b9a47a', '#99865f', '#7a6a4e', '#564a3c', '#35302e', '#100a12']);
-const WALL = ramp(['#37325c', '#2c284e', '#231f41', '#1a1733', '#120f26']);
+const DARK_WALL = ramp(['#37325c', '#2c284e', '#231f41', '#1a1733', '#120f26']);
 const WOOD = ramp(['#e0aa62', '#b87a3e', '#8f5a2e', '#643b22', '#3a2118']);
 const OUT = rgb('#140b16');
 const DEEP = [5, 12, 24, 40, 60, 84];
@@ -49,7 +49,9 @@ const steps = (list, v, x, y) => {
 const DUSK = { grass: ramp(['#f0dc6a', '#b8b03c', '#7c8c38', '#4c6638', '#2c4636', '#1a2c2e']), earth: ramp(['#8a6058', '#64444c', '#4a3242', '#332438', '#22192c', '#181022', '#0e0a16']) };
 const NIGHT = { grass: ramp(['#8ce0c0', '#4aa898', '#2c7a7c', '#205864', '#183c50', '#10263a']), earth: ramp(['#5a6488', '#424a6c', '#303654', '#22263f', '#171a2e', '#0f1120', '#090a14']) };
 const STORM = { grass: ramp(['#b4dc8c', '#6cae6c', '#3f8260', '#2a6054', '#1d4448', '#142e38']), earth: ramp(['#7a7266', '#5a5450', '#443f42', '#302d35', '#211f29', '#17161f', '#0e0e15']) };
+const MINE = { rock: ramp(['#a8d8c8', '#64a098', '#417478', '#2b505e', '#1d3648', '#132434', '#0a1420']), wall: ramp(['#43305c', '#34264c', '#281e3e', '#1c1630', '#130f22']) };
 export function paintChunk(grid, n, theme) {
+  const ROCK = theme === 'mine' ? MINE.rock : STONE; const WALL = theme === 'mine' ? MINE.wall : DARK_WALL;
   const [GRASS, EARTH] = theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
@@ -177,7 +179,7 @@ export function crackedBlock() {
   for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
     const [edge, id, ox, oy] = cells(x + 3, y + 5, 11, 77);
     const k = edge < 1.4 ? 5 : 1 + Math.floor(id * 2) + (oy < -1 && ox < 1 ? -1 : 0);
-    const col = x < 1 || y < 1 || x > T - 2 || y > T - 2 ? OUT : ROCK[Math.max(0, k)];
+    const col = x < 1 || y < 1 || x > T - 2 || y > T - 2 ? OUT : STONE[Math.max(0, k)];
     image.data.set([col[0], col[1], col[2] * 0.86, 255], (y * T + x) * 4);
   }
   c.putImageData(image, 0, 0);

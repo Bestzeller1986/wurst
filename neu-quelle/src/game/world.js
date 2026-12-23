@@ -15,6 +15,16 @@ export const GRAVITY = 0.62;
 export function moveGround(world) {
   for (const m of world.movers) {
     let { x, y } = m;
+    if (m.cart) {
+      // Off it goes a moment after somebody got in. Empty, it rolls back to where it came from.
+      const riders = world.players.some((p) => !p.dead && p.x > m.x - 8 && p.x < m.x + m.w + 8 && p.y > m.y - 110 && p.y < m.y + 5);
+      m.idle = riders ? 0 : m.idle + 1; m.wait = riders ? m.wait + 1 : 0;
+      if (m.idle > 150) m.going = false; else if (m.wait > 45) m.going = true;
+      const to = m.going ? Math.min(m.x0 + m.dx, m.x + 2.5) : m.idle > 150 ? Math.max(m.x0, m.x - 7) : m.x;
+      if (!world.guest && to !== m.x && world.tick % 16 === 0) world.emit('rail2', m.x + m.w / 2, m.y + 22);
+      m.vx = to - m.x; m.vy = 0; m.x = to;
+      continue;
+    }
     if (m.brittle) {
       // A twig breaks a moment after the first step and has grown back after a while.
       if (m.t > 0) m.t++; else if (world.players.some((p) => !p.dead && p.ground && Math.abs(p.x - m.x - m.w / 2) < (m.w + p.w) / 2 && Math.abs(p.y - m.y) < 5)) { m.t = 1; if (!world.guest) world.emit('crack', m.x + m.w / 2, m.y); }
@@ -53,6 +63,7 @@ export class World {
     this.slime = [];
     this.bounces = [];
     this.winds = [];
+    this.gems = [];
     this.bolt = null;
     this.goal = null;
     this.turrets = [];
@@ -103,6 +114,8 @@ export class World {
     else if (t.kind === 'mover') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, dy: t.dy * T, time: t.time, vx: 0, vy: 0 });
     else if (t.kind === 'sinker') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, sinks: true });
     else if (t.kind === 'twig') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, brittle: true, t: 0 });
+    else if (t.kind === 'cart') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, vx: 0, vy: 0, cart: true, going: false, idle: 0, wait: 0 });
+    else if (t.kind === 'gem') this.gems.push({ x, y, look: t.look });
     else if (t.kind === 'wind') this.winds.push({ x: t.x * T, y, w: t.w * T });
     else if (t.kind === 'slime') this.slime.push({ x: t.x * T, y: y + 10, w: t.w * T, h: t.h * T - 10 });
     else if (t.kind === 'bounce') this.bounces.push({ x, y, t: 0 });
@@ -125,7 +138,7 @@ export class World {
   }
 
   targets(side) {
-    const foes = side === 'foe' ? [] : this.foes.filter((f) => !f.dead && f.active);
+    const foes = side === 'foe' ? [] : this.foes.filter((f) => !f.dead && f.active && f.state !== 'dig');
     if (side !== 'foe' && this.boss?.awake && !this.boss.dead) foes.push(this.boss);
     if (side === 'hero') return foes;
     return foes.concat(this.players.filter((p) => !p.dead));

@@ -140,7 +140,7 @@ function react(e) {
 }
 
 const WAVES = ['Das Gemüse hat Feierabend. Du nicht.', 'Jetzt mit Beilage.', 'Nachschlag!', 'Die Küche ist sauer.', 'Der Koch kommt persönlich.', 'Alles muss raus.', 'Wer hat die bestellt?', 'Zweite Portion.', 'Es wird voll am Tresen.', 'Reste von gestern. Sehr wütend.'];
-const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm' })[world.level.theme] ?? 'jungle';
+const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine' })[world.level.theme] ?? 'jungle';
 function tick() {
   const [sx, sy] = shoulderOf(me);
   const box = render.screen.clientWidth / render.vw;
@@ -152,7 +152,7 @@ function tick() {
   if (world.tick % 30 === 0 && !world.bossDown && !world.outro) {
     const fight = world.foes.some((f) => f.seen && Math.abs(f.x - me.x) < 420) || world.arenas.some((a) => a.state === 'fight');
     setHeat(fight ? 1 : 0);
-    if (world.level.survival) setMusic(world.arenas[0].wave % 5 === 0 && world.arenas[0].wave ? 'boss' : tune()); else if (!world.boss?.awake) setMusic(render.gloom > 0.4 ? 'cave' : tune());
+    if (world.level.survival) setMusic(world.arenas[0].wave % 5 === 0 && world.arenas[0].wave ? 'boss' : tune()); else if (!world.boss?.awake) setMusic(render.gloom > 0.4 && world.level.theme !== 'mine' ? 'cave' : tune());
   }
   if (world.done) { if (net) room.finish(); const r = run.finish(); setMode('result'); menus.show('result', r); if (r.news.length) play('feat'); if (!run.stored) toast('Dein Browser erlaubt kein Speichern.', true); setMusic('menu'); }
 }

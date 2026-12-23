@@ -2,6 +2,7 @@
 import { T } from '../src/game/grid.js';
 
 const ROUTES = {
+  '1-4': [[14, 30], [25, 30], [35, 27], [44, 27], [46, 24], [50, 21], [46, 18], [50, 15], [56, 12], [73, 12], ['mover', 0], [152, 12], [164, 12, 'arena', 0], [177, 12], [180, 15], [186, 19], [180, 23], [186, 26], [189, 30], [207, 30], [215, 30], [219, 28], [223, 26], [227, 28], [231, 30], [243, 30, 'arena', 1], [258, 30]],
   '1-3': [[16, 40], [19, 39, 'log'], [22, 39, 'log'], [25, 39, 'log'], [29, 38], [41, 38], [50, 28, 'wind'], [66, 28], [68, 27, 'log'], [71, 26, 'log'], [75, 27, 'log'], [80, 26], [84, 27, 'log'], [88, 26, 'log'], [92, 29], [103, 29, 'arena', 0], [112, 29], [119, 18, 'wind'], [139, 18], ['mover', 8], [154, 22], [157, 24, 'log'], [161, 26], [178, 26], [185, 17, 'wind'], [188, 17], [197, 22, 'wind'], [224, 22, 'arena', 1], [243, 22]],
   horde: [[14, 26], [53, 26, 'loop']], '1-1': [[13, 28], [30, 25], [37, 25], [49, 27], [54, 27], [59, 27], ['mover', 0], [70, 25], [79, 25], [87, 22], [92, 26], [101, 26], [107, 26], [111, 26], [116, 26], [119, 29], [122, 34], [127, 32], [134, 34], [137, 31], [143, 34], [146, 31], [151, 28], [146, 25], [151, 22], [155, 22], [165, 22], [177, 22], [180, 19], [185, 23], [191, 20], [198, 17], [205, 17], [224, 17, 'arena'], [235, 17], [241, 20], [248, 23], [252, 26], [258, 28], [270, 28, 'boss']],
   '1-2': [[16, 26], [19, 26], [22, 26, 'log'], [26, 26, 'log'], [31, 25], [41, 25], [47, 24], [51, 23], [55, 24], [60, 26], [73, 26], [78, 23, 'throw'], [83, 19], [98, 19], [102, 27, 'log'], [107, 27, 'log'], ['mover', 4], [121, 25], [126, 25], [139, 25, 'arena', 0], [149, 25], [153, 24], [157, 23], [161, 23], [168, 23], [172, 20], [176, 20], [182, 27, 'log'], [187, 27, 'log'], [192, 27, 'log'], [197, 27, 'log'], [202, 26], [225, 26], [236, 26, 'arena', 1], [248, 26]] };
@@ -21,7 +22,9 @@ export function makeBot(level = '1-1') {
       if (foe) { out.aim = Math.atan2(foe.y - foe.h / 2 - p.y + 28, foe.x - p.x); out.fire = true; out.melee = Math.abs(foe.x - p.x) < 50 && w.tick % 24 === 0; }
       if (foe && !foe.def.fly && Math.abs(foe.x - p.x) < 230 && Math.abs(foe.y - p.y) < 60 && !foe.isBoss) { out.x = Math.abs(foe.x - p.x) < 90 && !w.grid.solidPx(p.x - Math.sign(foe.x - p.x) * 40, p.y - 20) && w.grid.solidPx(p.x - Math.sign(foe.x - p.x) * 40, p.y + 8) ? -Math.sign(foe.x - p.x) : 0; if (++stuck < 500) { out.jump = w.shots.some((s) => s.side === 'foe' && Math.hypot(s.x - p.x, s.y - p.y) < 60); return out; } }
       let [x, y, how] = WAY[k];
-      if (x === 'mover') { const m = w.movers[y]; if (p.on === m) { if (m.x > m.x0 + m.dx - 10) { k++; } return out; } if (p.ground && p.x > m.x0 + m.dx + 10) { k++; return out; } x = (m.x + m.w / 2) / T - 0.5; y = m.y / T; if (p.ground && !p.on?.sinks && m.x > m.x0 + T) return out; }
+      if (x === 'mover') { const m = w.movers[y]; if (m.cart && p.x > m.x - 20 && p.x < m.x + m.w + 20 && m.x < m.x0 + m.dx - 10) { out.special = false; if (p.on === m) { hold = w.grid.solidPx(p.x + 46, p.y + 12) || w.grid.solidPx(p.x + 46, p.y - 12) ? 34 : 0; const c = m.x + 40 - p.x; out.x = hold ? 1 : Math.abs(c) > 8 ? Math.sign(c) : 0; } else { hold--; out.x = p.x > m.x + m.w - 14 ? 0 : 1; } out.jump = hold > 0; return out; }
+        if (m.cart && p.ground && !p.on) { if (p.x > m.x0 + m.dx + 10) { k++; return out; } out.x = m.x === m.x0 ? 1 : p.x > m.x0 - 30 ? -1 : 0; return out; }
+        if (p.on === m) { if (m.x > m.x0 + m.dx - 10) { k++; } return out; } if (p.ground && p.x > m.x0 + m.dx + 10) { k++; return out; } x = (m.x + m.w / 2) / T - 0.5; y = m.y / T; if (p.ground && !p.on?.sinks && m.x > m.x0 + T) return out; }
       const boss = w.boss ?? {};
       if (how === 'boss' && boss.awake) {
         // Keep away, jump over waves, stand on planks when it stinks.
