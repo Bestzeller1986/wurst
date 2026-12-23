@@ -11,7 +11,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const HERO = ['x', 'y', 'vx', 'vy', 'face', 'aim', 'hp', 'dead', 'wait', 'gun', 'reload', 'reloadLen', 'swing', 'swingLen', 'swingAim', 'special', 'specialCool', 'dash', 'oven', 'slide', 'flying', 'ground', 'fuel', 'hurt', 'safe', 'stride', 'kick', 'warp', 'hits', 'away', 'h'];
 const BOSS = ['x', 'y', 'vx', 'vy', 'face', 'hp', 'awake', 'dead', 'state', 't', 'mood', 'last', 'flash', 'ground'];
-const TEAM = ['score', 'combo', 'bestCombo', 'kills', 'deaths', 'scrap', 'xp', 'slowmo', 'shake', 'outro', 'done', 'bossDown', 'tick'];
+const TEAM = ['score', 'combo', 'bestCombo', 'kills', 'deaths', 'scrap', 'xp', 'slowmo', 'shake', 'outro', 'done', 'bossDown', 'tick', 'round'];
 const pack = (o, keys) => keys.map((k) => (typeof o[k] === 'number' ? r2(o[k]) : o[k]));
 const unpack = (o, keys, list) => keys.forEach((k, i) => { o[k] = list[i] ?? undefined; });
 
@@ -51,7 +51,7 @@ export function snapshot(world, slot, events) {
 /** A guest's world becomes what the host says. Returns the events to show. */
 export function apply(world, slot, m) {
   const was = world.tick;
-  const outro = world.outro;
+  const { outro, round } = world;
   unpack(world, TEAM, m.w);
   if (Math.abs(was - world.tick) < 9) world.tick = was; // small differences would only shake the moving planks
   if (outro > 1 && !world.done) world.outro = Math.max(1, world.outro);
@@ -86,6 +86,7 @@ export function apply(world, slot, m) {
   world.shots = world.shots.filter((s) => s.by === mine).concat(m.s.map(([id, kind, side, x, y, vx, vy, r, g, life, t, radius, accel]) => ({ id, kind, side, x, y, vx, vy, r, g, life, t, radius, accel, remote: true, pierce: true, hitBy: new Set() })));
   const things = new Map(world.pickups.map((q) => [q.id, q]));
   world.pickups = m.q.map(([id, kind, x, y, fixed, open]) => { const q = things.get(id) ?? { id, x, y, w: 12, h: 12 }; return Object.assign(q, { kind, tx: x, ty: y, fixed: !!fixed, open: !!open }); });
+  if (world.level.rush && world.round !== round) world.summon(world.round);
   const b = world.boss;
   if (b && m.b) { const { x, y, hp } = b; unpack(b, BOSS, m.b[0]); if (b.hp < hp) b.pain = (b.pain ?? 0) + hp - b.hp; b.tx = b.x; b.ty = b.y; if (Math.hypot(b.x - x, b.y - y) < 120) { b.x = x; b.y = y; } b.roots = m.b[1].map(([rx, t]) => ({ x: rx, t })); }
   m.k.forEach(([y, state], i) => { if (world.stalaks[i]) Object.assign(world.stalaks[i], { y, state }); });

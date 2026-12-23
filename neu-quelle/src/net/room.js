@@ -4,7 +4,7 @@ import { Peer } from 'peerjs';
 import { HEROES, HERO_IDS } from '../data/heroes.js';
 import { WEAPONS, GUNS, MELEE, upgradesFor } from '../data/weapons.js';
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const MAX = 4;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const PREFIX = 'wurst-raum-';

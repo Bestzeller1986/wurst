@@ -63,7 +63,7 @@ export class Renderer {
     const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat())]);
     for (const kind of kinds) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(kind, anim, i));
     yield 0.94;
-    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) white(bossPart(part, mood, 1, world.boss.def.king));
+    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [false, true] : [world.boss.def.king]) white(bossPart(part, mood, 1, king));
     yield 1;
   }
 

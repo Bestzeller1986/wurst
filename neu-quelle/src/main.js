@@ -63,7 +63,7 @@ const app = {
   join(code) { menus.show('multi', { wait: `Suche Raum ${code} …` }); room.join(code, app.me()); },
   leave() { room.close(); },
   chosen() { if (room.role) room.setMe(app.me()); },
-  go() { shared(room.start((Date.now() % 100000) + 1, app.horde ? 'horde' : save.level, save.settings.ease), 0); },
+  go() { shared(room.start((Date.now() % 100000) + 1, app.extra ?? save.level, save.settings.ease), 0); },
   toRoom() { net = null; world = null; setMode('menu'); if (room.role) menus.show('lobby'); else menus.show('multi'); setMusic('menu'); },
   resume() { setMode('play'); menus.show(null); clockAt = performance.now(); },
   restart() { run?.flush(); app.start(world?.level.id); },
@@ -152,7 +152,7 @@ function tick() {
   render.events(world);
   render.step(world, me);
   if (world.tick % 30 === 0 && !world.bossDown && !world.outro) {
-    const fight = world.foes.some((f) => f.seen && Math.abs(f.x - me.x) < 420) || world.arenas.some((a) => a.state === 'fight');
+    const fight = world.foes.some((f) => f.seen && Math.abs(f.x - me.x) < 420) || world.arenas.some((a) => a.state === 'fight') || world.level.rush;
     setHeat(fight ? 1 : 0);
     if (world.level.survival) setMusic(world.arenas[0].wave % 5 === 0 && world.arenas[0].wave ? 'boss' : tune()); else if (!world.boss?.awake) setMusic(render.gloom > 0.4 && world.level.theme !== 'mine' ? 'cave' : tune());
   }

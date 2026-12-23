@@ -1,4 +1,4 @@
-import { el, picture, trim, nr } from './dom.js';
+import { el, picture, trim, nr, clock } from './dom.js';
 import { heroFrame } from '../art/heroes.js';
 import { weaponSprite } from '../art/weapons.js';
 import { prop } from '../art/props.js';
@@ -35,7 +35,7 @@ export class Hud {
     this.ammo = part('ammo'); this.gunPic = el('span'); this.ammoText = el('span', { class: 'big' }); this.gunName = el('span'); this.ammo.append(this.gunPic, this.ammoText, this.gunName);
     this.points = part('big'); this.coins = el('span'); const c = picture(prop('scrap', 0)); c.style.height = '20px';
     this.combo = part('combo'); this.tip = part('tip'); this.tip.hidden = true;
-    this.bossBar = el('i'); this.boss = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }, world.boss?.def.name ?? ''), el('div', { class: 'bar' }, this.bossBar, el('b', { style: 'left:33%' }), el('b', { style: 'left:68%' })));
+    this.bossBar = el('i'); this.boss = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }), el('div', { class: 'bar' }, this.bossBar, el('b', { style: 'left:33%' }), el('b', { style: 'left:68%' })));
     this.wave = el('div', { class: 'boss', hidden: true }, el('div', { class: 'big' }));
     const pause = el('button', { id: 'pause', 'aria-label': 'Pause', onclick: () => this.onPause() }, el('i'), el('i'));
     pause.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { e.preventDefault(); e.stopPropagation(); this.onPause(); } });
@@ -67,8 +67,10 @@ export class Hud {
     this.others.forEach((q, i) => this.set(`m${i}`, q.away ? -1 : Math.round((q.hp / q.maxHp) * 50), (v) => { const row = this.mates.children[i]; row.style.opacity = v < 0 ? 0.4 : 1; row.querySelector('i').style.cssText = `width:${Math.max(0, v) * 2}%;--c:#ff5a4a`; }));
     const b = w.boss;
     this.set('boss', b && b.awake && !b.dead ? Math.round((b.hp / b.maxHp) * 200) : -1, (v) => { this.boss.hidden = v < 0; this.bossBar.style.width = `${v / 2}%`; });
+    this.set('bossname', b ? b.def.name : '', (v) => { this.boss.firstChild.textContent = v; });
     const n = w.level.survival && w.arenas[0].wave > 0 ? w.arenas[0].wave : 0;
-    this.set('wave', n ? `Welle ${n}: ${w.foes.length ? `noch ${w.foes.length}` : 'geschafft'}` : '', (v) => { this.wave.hidden = !v; this.wave.firstChild.textContent = v; });
+    const race = w.level.rush && (!b.awake || b.dead) ? `Runde ${w.round + 1} von ${w.level.rush.length}${b.dead ? ' geschafft' : ''}, ${clock(w.tick / 60)}` : '';
+    this.set('wave', n ? `Welle ${n}: ${w.foes.length ? `noch ${w.foes.length}` : 'geschafft'}` : race, (v) => { this.wave.hidden = !v; this.wave.firstChild.textContent = v; });
     const sign = w.signs.find((s) => Math.abs(s.x - p.x) < 70 && Math.abs(s.y - p.y) < 60);
     this.set('tip', sign ? sign.text + touch : '', (v) => { this.tip.hidden = !v; if (v) this.tip.textContent = HINTS[sign.text][touch ? 1 : 0]; });
   }

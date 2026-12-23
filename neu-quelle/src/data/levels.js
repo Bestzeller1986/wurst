@@ -4,8 +4,9 @@ import { storm } from './w1l3.js';
 import { mine } from './w1l4.js';
 import { fortress } from './w1l5.js';
 import { horde } from './horde.js';
+import { rush } from './rush.js';
 
-export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, horde };
+export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, horde, rush };
 /** Order and names for the menus. after: the level that has to be finished first. */
 export const LEVEL_LIST = [
   { id: '1-1', name: 'Grün ist die Hölle', world: 'Welt 1: The Green Hell', after: null },

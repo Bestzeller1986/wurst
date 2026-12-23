@@ -8,7 +8,7 @@ import { FEATS } from '../data/feats.js';
 const KEY = 'wurst-neubau';
 const fresh = () => ({
   v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', ups: {},
-  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
+  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, rush: 0, rushClean: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
   best: {}, runs: [], feats: [], seen: [],
   settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1, ease: 'leicht' },
 });
@@ -53,7 +53,7 @@ export function statOf(s, name) {
   if (name === 'heroWins') return s.stats.heroWins.length;
   if (name === 'heroes') return HERO_IDS.filter((id) => isOpen(s, HEROES[id])).length;
   if (name === 'upgrades') return Object.values(s.ups).reduce((n, u) => n + Object.values(u).reduce((a, b) => a + b, 0), 0);
-  if (name === 'score') return Math.max(0, ...Object.entries(s.best).filter(([id]) => id !== 'horde').map(([, b]) => b?.score ?? 0));
+  if (name === 'score') return Math.max(0, ...Object.entries(s.best).filter(([id]) => id !== 'horde' && id !== 'rush').map(([, b]) => b?.score ?? 0));
   if (name.startsWith('found.')) return s.stats.found[name.slice(6)] ? 1 : 0;
   return s.stats[name] ?? 0;
 }
@@ -97,17 +97,18 @@ export class Run {
     const { save: s, world: w } = this;
     if (this.closed) return this.result;
     this.closed = true;
-    const time = Math.round(w.tick / 60); const waves = w.level.survival ? w.arenas[0].wave : 0;
+    const time = Math.round(w.tick / 60); const waves = w.level.survival ? w.arenas[0].wave : 0; const rounds = w.level.rush?.length ?? 0;
     const parts = [['Gegner und Kombos', w.score]];
     const add = (name, n) => { if (n > 0) { parts.push([name, n]); w.score += n; } };
+    if (rounds) add('Zeitbonus', Math.max(0, 600 - time) * 40);
     if (!waves) {
     add('Zeitbonus', Math.max(0, w.level.par - time) * 20);
     if (!w.deaths) add('Nicht gestorben', 5000);
-    if (w.secrets.size === w.level.secrets) add('Alle Verstecke', 3000);
+    if (!rounds && w.secrets.size === w.level.secrets) add('Alle Verstecke', 3000);
     }
     const before = levelOf(s.xp - (this.was.xp));
     if (waves) s.stats.wave = Math.max(s.stats.wave, waves);
-    else {
+    else if (rounds) { s.stats.bosses += rounds; s.stats.kings += w.level.rush.filter((r) => r.king).length; s.stats.rush++; if (!w.deaths) s.stats.rushClean++; } else {
     s.stats.wins++; if (w.bossDown) { s.stats.bosses++; if (w.boss?.def.king) s.stats.kings++; } if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
     if (!s.stats.heroWins.includes(this.hero)) s.stats.heroWins.push(this.hero);
     }

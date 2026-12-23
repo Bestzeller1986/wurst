@@ -61,3 +61,9 @@ test('two players in survival see the same wave and both reach the end', () => {
   for (let i = 0; i < 60 * 60 * 20 && !(g.host.done && g.guests[0].done); i++) { g.step([go(0), go(1)]); if (i % 600 === 599) same &&= Math.abs(g.host.arenas[0].wave - g.guests[0].arenas[0].wave) <= 1; }
   assert.ok(same && g.host.done && g.guests[0].done && g.host.arenas[0].wave === g.guests[0].arenas[0].wave);
 });
+test('in the boss rush a guest gets every new boss', () => {
+  const g = game(['bruce', 'bob'], 5, 'rush'); const names = new Set();
+  for (let n = 0; n < 4; n++) { for (let i = 0; i < 900 && !(g.host.boss.awake && g.host.boss.state === 'rest'); i++) { for (const p of g.host.players) p.hp = p.maxHp; g.step([]); } for (let i = 0; i < 12; i++) g.step([]);
+    const [a, b] = [g.host.boss, g.guests[0].boss]; assert.equal(b.def.name, a.def.name); assert.equal(b.maxHp, a.maxHp); assert.ok(b.awake); names.add(b.def.name); a.hp = 0; for (let i = 0; i < 230; i++) g.step([]); }
+  assert.equal(names.size, 4); for (let i = 0; i < 400; i++) g.step([]); assert.ok(g.host.done && g.guests[0].done);
+});

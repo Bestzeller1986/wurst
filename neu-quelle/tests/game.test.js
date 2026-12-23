@@ -188,3 +188,10 @@ test('jets of fire burn only in their time, saws keep to their track', () => {
   for (let i = 0; i < 360; i++) { p.x = q.x; p.y = q.y; p.vx = p.vy = 0; p.safe = 0; p.hp = p.maxHp; w.step([{}]); if (p.hp < p.maxHp) { if (jetAt(q, w.tick) === 2) hot++; else cold++; } } assert.ok(hot > 20 && cold === 0);
   for (const s of w.saws) for (let t = 0; t < 400; t += 7) { const [x, y] = sawAt(s, t); assert.ok(Math.abs(x - s.x) <= Math.abs(s.dx) + 0.01 && Math.abs(y - s.y) <= Math.abs(s.dy) + 0.01); }
 });
+test('boss rush: four bosses in a row, the angry ones start angry, everybody can win', () => {
+  for (const id of ['sausage', 'bob', 'uschi']) {
+    const w = new World('rush', 5, 1, 'leicht'); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot('rush'); const seen = new Set(); const moods = {};
+    for (let i = 0; i < 60 * 60 * 20 && !w.done; i++) { w.step([p.dead ? {} : bot.act(w, p)]); seen.add(w.boss.def.name); if (w.boss.awake && moods[w.round] === undefined) moods[w.round] = w.boss.mood; }
+    assert.ok(w.done && w.bossDown && w.round === 3 && seen.size === 4, `${id} ${w.round}`); assert.deepEqual(moods, { 0: 0, 1: 0, 2: 1, 3: 1 });
+  }
+});

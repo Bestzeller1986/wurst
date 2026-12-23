@@ -3,6 +3,7 @@
 import { T, move } from './grid.js';
 import { LEVELS } from '../data/levels.js';
 import { wave, toughness, prize } from '../data/horde.js';
+import { GIFTS } from '../data/rush.js';
 import { EASE } from '../data/ease.js';
 import { FOES } from '../data/foes.js';
 import { updateShots, explode } from './shots.js';
@@ -95,6 +96,8 @@ export class World {
     this.scrap = 0;
     this.xp = 0;
     this.bossDown = false;
+    this.round = 0;
+    this.lull = 0;
     this.checkpoint = { x: this.level.start.x * T, y: this.level.start.y * T };
     this.done = false;
     this.outro = 0;
@@ -111,6 +114,22 @@ export class World {
     for (const f of [...this.foes, this.boss]) if (f) { const k = f.isBoss ? this.ease.boss / old.boss : this.ease.foe / old.foe; f.hp *= k; f.maxHp *= k; }
   }
 
+  /** Boss rush: a breather after a boss, unless he was the last. */
+  nextRound() {
+    if (!this.level.rush || this.round >= this.level.rush.length - 1) return false;
+    const b = this.boss; const middle = (b.from + b.to) / 2; this.lull = 330;
+    for (const p of this.players) if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.4));
+    for (let i = 0; i < 3; i++) this.drop('heart', middle + (i - 1) * 40, b.floor - 120);
+    this.pickups = this.pickups.filter((q) => q.kind !== 'chest');
+    this.pickups.push({ id: this.nextId++, kind: 'chest', x: middle, y: b.floor, vx: 0, vy: 0, weapon: GIFTS[this.round], loan: true, w: 16, h: 14, fixed: true, open: false }); this.emit('poof', middle, b.floor - 16);
+    return true;
+  }
+  /** Puts the boss of the given round into the arena. */
+  summon(round) {
+    const { from, to, floor, homeX } = this.boss; this.round = round;
+    this.boss = this.toughen(newBoss(this.boss.id, homeX, floor, from, to, this.level.rush[round]));
+  }
+
   /** The same seed always gives the same sequence. */
   random() {
     this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
@@ -124,7 +143,7 @@ export class World {
     const y = t.y * T;
     const id = this.nextId++;
     if (FOES[t.kind]) this.foes.push(newFoe(id, t.kind, x, y));
-    else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T, t.king);
+    else if (t.kind === 'boss') this.boss = newBoss(id, x, y, t.from * T, t.to * T, t);
     else if (t.kind === 'mover') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, dy: t.dy * T, time: t.time, vx: 0, vy: 0 });
     else if (t.kind === 'sinker') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, sinks: true });
     else if (t.kind === 'twig') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: 0, vy: 0, brittle: true, t: 0 });
@@ -267,6 +286,7 @@ export class World {
     if (foesRun) {
       if (awake) for (const f of this.foes) if (!f.dead) updateFoe(this, f);
       if (awake && this.boss) updateBoss(this, this.boss);
+      if (this.lull > 0 && --this.lull === 0) { this.summon(this.round + 1); this.emit('poof', this.boss.x, this.boss.floor - 60); this.shakeBy(10); }
       this.updateTraps();
       this.updateSlime();
       this.updateBlades();

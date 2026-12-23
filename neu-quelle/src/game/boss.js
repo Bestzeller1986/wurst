@@ -5,9 +5,10 @@ import { shoot } from './shots.js';
 import { newFoe } from './foes.js';
 
 const GRAVITY = 0.62;
-export function newBoss(id, x, y, from, to, king) {
-  const BASE = king ? KING : BOSS;
-  return { id, isBoss: true, def: BASE, kind: 'boss', x, y, homeX: x, floor: y, from, to, vx: 0, vy: 0, w: BASE.w, h: BASE.h, hp: BASE.hp, maxHp: BASE.hp, face: -1, awake: false, dead: false, state: 'sleep', t: 0, clock: 0, mood: 0, flash: 0, stun: 0, roots: [], last: '', heavy: true, invulnerable: false };
+export function newBoss(id, x, y, from, to, { king, mad = 0, life = 1, name, title, end } = {}) {
+  const KIND = king ? KING : BOSS;
+  const BASE = { ...KIND, hp: Math.round(KIND.hp * life), name: name ?? KIND.name, title: title ?? KIND.title, end: end ?? KIND.end };
+  return { id, isBoss: true, def: BASE, kind: 'boss', x, y, homeX: x, floor: y, from, to, vx: 0, vy: 0, w: BASE.w, h: BASE.h, hp: BASE.hp, maxHp: BASE.hp, face: -1, awake: false, dead: false, state: 'sleep', t: 0, clock: 0, mood: mad, mad, flash: 0, stun: 0, roots: [], last: '', heavy: true, invulnerable: false };
 }
 
 const PLAN = [['slam', 'toss', 'leap'], ['slam', 'toss', 'leap', 'roots', 'call'], ['slam', 'toss', 'leap', 'roots', 'gas', 'leap']];
@@ -30,17 +31,17 @@ export function updateBoss(world, b) {
   if (b.state === 'dying') {
     if (--b.t % 9 === 0) { world.emit('boom', b.x + (world.random() - 0.5) * 120, b.y - world.random() * 160, { radius: 40 + world.random() * 40 }); world.shakeBy(8); }
     if (b.t <= 0) {
-      set(b, 'gone', 0); world.bossDown = true; world.xp += b.def.xp; world.score += b.def.score; world.outro = 260; world.shakeBy(16);
+      set(b, 'gone', 0); world.xp += b.def.xp; world.score += b.def.score; if (!world.nextRound()) { world.bossDown = true; world.outro = 260; } world.shakeBy(16);
       world.emit('bossdead', b.x, b.y - 80); for (let i = 0; i < 40; i++) world.drop('scrap', b.x + (world.random() - 0.5) * 60, b.y - 60 - world.random() * 80);
     }
     return;
   }
   if (!players.length) { // Everyone is down: the boss takes a breath and starts over.
-    if (b.state !== 'sleep') { b.awake = false; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * world.ease.heal); b.mood = 0; b.x = b.homeX; b.y = b.floor; b.vx = b.vy = 0; b.roots = []; b.invulnerable = false; world.clouds = []; set(b, 'sleep', 0); for (const f of world.foes) if (f.x > b.from) f.dead = true; world.emit('bossreset', b.x, b.y); }
+    if (b.state !== 'sleep') { b.awake = false; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * world.ease.heal); b.mood = b.mad; b.x = b.homeX; b.y = b.floor; b.vx = b.vy = 0; b.roots = []; b.invulnerable = false; world.clouds = []; set(b, 'sleep', 0); for (const f of world.foes) if (f.x > b.from) f.dead = true; world.emit('bossreset', b.x, b.y); }
     return;
   }
   const p = world.nearestPlayer(b.x, b.y);
-  const mood = b.hp < b.maxHp * 0.33 ? 2 : b.hp < b.maxHp * 0.68 ? 1 : 0;
+  const mood = Math.max(b.mad, b.hp < b.maxHp * 0.33 ? 2 : b.hp < b.maxHp * 0.68 ? 1 : 0);
   if (mood > b.mood && b.ground !== false) { b.mood = mood; b.invulnerable = true; set(b, 'roar', 95); world.emit('roar', b.x, b.y - 120); world.shakeBy(14); for (let i = 0; i < 3; i++) world.drop('heart', b.x, b.y - 120); }
   b.t--;
   ACT[b.state](world, b, p);
