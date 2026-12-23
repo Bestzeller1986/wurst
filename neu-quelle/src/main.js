@@ -142,7 +142,7 @@ function react(e) {
 }
 
 const WAVES = ['Das Gemüse hat Feierabend. Du nicht.', 'Jetzt mit Beilage.', 'Nachschlag!', 'Die Küche ist sauer.', 'Der Koch kommt persönlich.', 'Alles muss raus.', 'Wer hat die bestellt?', 'Zweite Portion.', 'Es wird voll am Tresen.', 'Reste von gestern. Sehr wütend.'];
-const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine', siege: 'siege', factory: 'factory' })[world.level.theme] ?? 'jungle';
+const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine', siege: 'siege', factory: 'factory', frost: 'frost', furnace: 'furnace', toxic: 'swamp', core: 'factory' })[world.level.theme] ?? 'jungle';
 function tick() {
   const [sx, sy] = shoulderOf(me);
   const box = render.screen.clientWidth / render.vw;

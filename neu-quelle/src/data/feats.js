@@ -17,6 +17,7 @@ export const FEATS = [
   { id: 'w5', name: 'Nachtschicht', text: 'Erreiche Welle 5 in Überleben', stat: 'wave', goal: 5 },
   { id: 'w12', name: 'Hält länger als Zwieback', text: 'Erreiche Welle 12 in Überleben', stat: 'wave', goal: 12 },
   { id: 'king', name: 'Majestätsbeleidigung', text: 'Besiege König Rotkohl', stat: 'kings', goal: 1 },
+  { id: 'wolf', name: 'Garantiefall', text: 'Besiege den Fleischwolf 3000', stat: 'wolves', goal: 1 },
   { id: 'rush', name: 'Vier-Gänge-Menü', text: 'Schaffe das Boss-Rennen', stat: 'rush', goal: 1 },
   { id: 'rush0', name: 'Ohne Nachwürzen', text: 'Schaffe das Boss-Rennen, ohne zu sterben', stat: 'rushClean', goal: 1 },
   { id: 'score', name: 'Punktegrill', text: 'Hole 40.000 Punkte in einem Level', stat: 'score', goal: 40000 },

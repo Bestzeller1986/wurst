@@ -2,6 +2,7 @@
 import { T } from '../game/grid.js';
 import { makeCanvas } from './bake.js';
 import { hash, noise, cells, rgb } from './noise.js';
+import { WORKS } from './works.js';
 import { growProps } from './props.js';
 
 export const CHUNK = 12 * T;
@@ -52,6 +53,7 @@ const STORM = { grass: ramp(['#b4dc8c', '#6cae6c', '#3f8260', '#2a6054', '#1d444
 const SIEGE = { grass: ramp(['#c8a05a', '#8a6a3c', '#5c4a34', '#40362e', '#2c2628', '#1e1a20']), earth: ramp(['#6e4a48', '#523638', '#3c282e', '#2a1c24', '#1e141c', '#140e16', '#0c0810']), brick: ramp(['#c0a8a8', '#94808a', '#70606e', '#524656', '#3a3242', '#26202e', '#120e18']) };
 const MINE = { rock: ramp(['#a8d8c8', '#64a098', '#417478', '#2b505e', '#1d3648', '#132434', '#0a1420']), wall: ramp(['#43305c', '#34264c', '#281e3e', '#1c1630', '#130f22']) };
 const FACTORY = { earth: ramp(['#8a8478', '#68665f', '#4c4d4e', '#36393f', '#25282f', '#181a21', '#0d0f15']), rock: ramp(['#9aa8ac', '#74848a', '#546268', '#3c484f', '#29323a', '#1a2028', '#0d1016']), plate: ramp(['#b8c4c0', '#8a9c9c', '#677c80', '#4c6067', '#36464f', '#232f38', '#111820']), wall: ramp(['#2f4148', '#26353d', '#1d2a32', '#151f27', '#0e151c']), grate: ramp(['#d8dcc8', '#98a4a0', '#6a7878', '#47545a', '#29333a']), warn: ramp(['#ffd23a', '#d89a1c', '#23222a', '#15141b']) };
+const ICE = ramp(['#ffffff', '#d4f6ff', '#9adcf4', '#62b4dc', '#3a86b8']);
 /** Riveted steel plates with rust, and a yellow and black edge where one can walk. */
 function plate(gx, y, u, depth, wob) {
   const row = Math.floor(y / T); const bx = gx + (row % 2) * 36; const id = hash(Math.floor(bx / 72), row, 2);
@@ -67,7 +69,7 @@ function plate(gx, y, u, depth, wob) {
   return P[Math.max(0, Math.min(6, k))];
 }
 export function paintChunk(grid, n, theme) {
-  const works = theme === 'factory'; const PLANK = works ? FACTORY.grate : WOOD;
+  const works = !!WORKS[theme]; const [tr, tg, tb] = WORKS[theme]?.tint ?? [1, 1, 1]; const PLANK = works ? FACTORY.grate : WOOD;
   const BRICK = theme === 'siege' ? SIEGE.brick : SAND;
   const ROCK = works ? FACTORY.rock : theme === 'mine' ? MINE.rock : STONE; const WALL = works ? FACTORY.wall : theme === 'mine' ? MINE.wall : DARK_WALL;
   const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
@@ -76,7 +78,7 @@ export function paintChunk(grid, n, theme) {
   const H = grid.h * T;
   const x0 = n * CHUNK - M;
   const tile = (px, py) => grid.at(Math.floor(px / T), Math.floor(py / T));
-  const isSolid = (c) => c === '#' || c === 'R';
+  const isSolid = (c) => c === '#' || c === 'R' || c === 'I';
   const mask = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) mask[y * W + x] = isSolid(tile(x0 + x, y)) ? 1 : 0;
   const inside = distances(mask, W, H);
@@ -118,7 +120,8 @@ export function paintChunk(grid, n, theme) {
       const rock = kind === '#' && nearCave(jx, Math.floor((y + (wob - 0.5) * 30) / T));
       if (depth <= 0) col = null;
       else if (depth <= 1.3 && u > 1) col = OUT;
-      else if (kind === 'R' && works) col = plate(gx, y, u, depth, wob);
+      else if (kind === 'I' && u <= 13 + wob * 6) { const s = noise(gx * 0.09 + y * 0.09, 1, 61); col = u <= 2 ? ICE[0] : ICE[Math.min(4, 1 + Math.floor(u / 6) + (s > 0.6 && s < 0.68 ? -1 : 0) + (hash(gx, y, 4) > 0.93 ? 1 : 0))]; }
+      else if ((kind === 'R' || kind === 'I') && works) col = plate(gx, y, u, depth, wob);
       else if (kind === 'R') {
         const row = Math.floor(y / 12); const bx = gx + (row % 2) * 12;
         const id = hash(Math.floor(bx / 24), row, 2);
@@ -184,7 +187,7 @@ export function paintChunk(grid, n, theme) {
       }
     }
     if (!col) continue;
-    out[i] = col[0] * f; out[i + 1] = col[1] * f; out[i + 2] = col[2] * f; out[i + 3] = 255;
+    out[i] = col[0] * f * tr; out[i + 1] = col[1] * f * tg; out[i + 2] = col[2] * f * tb; out[i + 3] = 255;
   }
   c.putImageData(image, 0, 0);
   growProps(c, grid, n * CHUNK, CHUNK, nearCave, theme);

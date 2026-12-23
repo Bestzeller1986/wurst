@@ -1,4 +1,5 @@
 // Draws a World into a small canvas and blows it up to the screen.
+import { WORKS } from '../art/works.js';
 import { sawAt, jetAt, pressAt, PRESS } from '../game/world.js';
 import { T } from '../game/grid.js';
 import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
@@ -51,7 +52,7 @@ export class Renderer {
   /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
   *prepare(world, heroes) {
     this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
-    this.hot = world.level.theme === 'factory';
+    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; this.cookies = world.level.theme === 'furnace';
     const theme = world.level.theme ?? 'jungle'; const sky = theme === 'mine' ? 'night' : theme;
     this.backdrop = ((this.backdrops ??= {})[sky] ??= makeBackdrop(sky));
     yield 0.08;
@@ -64,7 +65,7 @@ export class Renderer {
     const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat())]);
     for (const kind of kinds) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(kind, anim, i));
     yield 0.94;
-    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [false, true] : [world.boss.def.king]) white(bossPart(part, mood, 1, king));
+    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [false, true] : [world.boss.def.wolf ? 'wolf' : world.boss.def.king]) white(bossPart(part, mood, 1, king));
     yield 1;
   }
 
@@ -131,6 +132,7 @@ export class Renderer {
     for (const q of world.clouds) this.cloud(c, q, cam, t);
     this.light(c, world, cam, t, me);
     if (world.level.lightning) this.rain(c, cam, t);
+    if (world.level.theme === 'frost') this.flakes(c, cam, t, ['#ffffff', '#cfeefa'], 1.1); if (world.level.theme === 'furnace') this.flakes(c, cam, t, ['#ffc040', '#ff6a1e'], -1.2);
     this.backdrop.front(c, cam, vw);
     this.blit(world, cam, me);
   }
@@ -210,13 +212,15 @@ export class Renderer {
     if (b.state === 'flying') { near = [64, -120]; away = [-68, -118]; head[1] -= 6; }
     if (b.state === 'roar' || b.state === 'intro' && k < 92 && k > 20) { near = [84, -96 + bob * 2]; away = [-86, -92 - bob * 2]; head[1] -= 10; head[0] += (t % 4 < 2 ? 2 : -2); }
     if (b.state === 'leaves') { near = [54, -128 + bob]; away = [-58, -124 - bob]; head[1] -= 4; }
+    if (b.state === 'suck') { near = [66, -70 + bob * 3]; away = [-60, -64 - bob * 3]; head[1] += 20; head[0] += k < 130 ? (t % 4 < 2 ? 3 : -3) : 0; if (k < 130) { c.fillStyle = '#fff0d8'; for (let i = 0; i < 26; i++) { const q = 1 - ((t * 0.022 + i * 0.137) % 1); const s = i % 2 ? 1 : -1; c.globalAlpha = 0.7 * (1 - q); c.fillRect(Math.round(x + s * (40 + q * 380)), Math.round(y - 70 + Math.sin(i * 7) * (20 + q * 90)), Math.round(8 + q * 16), 2); } c.globalAlpha = 1; } }
+    if (b.state === 'blades') { near = [58, -30 - bob]; away = [-60, -28 + bob]; body[1] += 6; head[1] += 10; }
     if (b.state === 'gas') { head[1] += 14; body[1] += 6; near = [40, -52]; away = [-46, -46]; }
     if (b.state === 'dying') { head[0] += (t % 4 < 2 ? 3 : -3); near[1] += 24; away[1] += 20; head[1] += 12; }
     if (calm) { head[1] += 26; near = [46, -14]; away = [-50, -12]; body[1] += 8; }
     const shine = b.flash > 0 || (b.state === 'dying' && t % 8 < 3);
-    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, b.def.king); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
+    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, b.def.wolf ? 'wolf' : b.def.king); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
     c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, Math.max(30, 74 - (b.floor - b.y) * 0.2), 5, 0, 0, 7); c.fill();
-    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
+    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
     link([-36, -80 + bob], away); part('fist', away[0], away[1]);
     part('foot', -24, -Math.max(0, Math.sin(walk)) * 9); part('foot', 24, -Math.max(0, -Math.sin(walk)) * 9);
     part('body', body[0], body[1]); part('head', head[0], head[1], m);
@@ -234,8 +238,8 @@ export class Renderer {
     const px = Math.round(x - cam.x);
     for (let i = 0; i < 9; i++) { const py = Math.round(y - cam.y - i * 22); stamp(c, prop('thorn', i % 3), px - 12, py); stamp(c, prop('thorn', (i + 1) % 3), px + 12, py - 8, true); }
   }
-  slime(c, q, cam, t, hot = this.hot) {
-    const [body, line1, line2, pop, bub] = hot ? ['#c46a10', '#fff2a0', '#ffb82e', '#fff6c8', '#ffd35a'] : ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48'];
+  slime(c, q, cam, t) {
+    const [body, line1, line2, pop, bub] = this.goo;
     const x0 = Math.max(0, Math.floor(q.x - cam.x)); const x1 = Math.min(this.vw, Math.ceil(q.x + q.w - cam.x)); const y = q.y - cam.y;
     if (x1 <= x0 || y > this.vh) return;
     c.globalAlpha = 0.9; c.fillStyle = body;
@@ -287,6 +291,12 @@ export class Renderer {
     c.globalAlpha = 1;
     for (let i = 0; i < 4; i++) { const y = tall - ((t * 2.6 + i * 131 + cam.y) % tall + tall) % tall - 30; if (y > top) { c.fillStyle = i % 2 ? '#8fce6a' : '#d8b04a'; c.fillRect(Math.round(q.x + q.w / 2 + Math.sin(t * 0.06 + i * 2) * q.w * 0.35 - cam.x), Math.round(y), 4, 2); } }
   }
+  /** Snow comes down, embers go up. */
+  flakes(c, cam, t, colors, speed) {
+    const { vw, vh } = this; const wrap = (v, n) => ((v % n) + n) % n;
+    for (let i = 0; i < 54; i++) { const par = 0.5 + (i % 3) * 0.35; c.fillStyle = colors[i % 2]; c.globalAlpha = 0.35 + (i % 3) * 0.2; const s = i % 3 === 2 ? 2 : 1; c.fillRect(Math.round(wrap(i * 151.7 + Math.sin(t * 0.02 + i) * 14 - cam.x * par, vw + 20) - 10), Math.round(wrap(i * 97.3 + t * speed * par - cam.y * par, vh + 20) - 10), s + 1, s + 1); }
+    c.globalAlpha = 1;
+  }
   /** Rain in two depths, and the sky lighting up once for every bolt. */
   rain(c, cam, t) {
     const { vw, vh } = this;
@@ -300,7 +310,7 @@ export class Renderer {
   raft(c, q, cam) {
     if (q.cart) { stamp(c, prop('cart'), q.x - cam.x, q.y - cam.y + (q.vx && Math.floor(q.x / 9) % 3 === 0 ? 1 : 0)); return; }
     if (q.belt) { this.belt(c, q, cam); return; }
-    if (q.brittle) { if (q.t < 42) stamp(c, prop('twig'), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
+    if (q.brittle) { if (q.t < 42) stamp(c, prop(this.cookies || this.goo[0] === '#c46a10' ? 'cookie' : 'twig'), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
     if (q.sinks) { stamp(c, prop('log'), q.x - cam.x, q.y - cam.y); return; }
     const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
     if (!this.rafts) this.rafts = {};
@@ -327,6 +337,9 @@ export class Renderer {
     if (s.kind === 'bullet') { for (const [w, col, l] of [[4, s.side === 'hero' ? '#ff9a1e' : '#ff3b2e', 1.5], [2, '#fff8d0', 1.1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * l, y - s.vy * l); c.stroke(); } }
     else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
     else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
+    else if (s.kind === 'shard') sprite('shard');
+    else if (s.kind === 'slice') sprite('slice', s.t * 0.16);
+    else if (s.kind === 'blade') { const el = prop('blade', Math.floor(t / 2) % 3); c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy)); if (t % 4 === 0) this.fx.sparks(s.x, s.y + 18, 2, 3, ['#ffe27a', '#ff9a3a']); }
     else if (s.kind === 'can') sprite('can', s.t * 0.12);
     else if (s.kind === 'coffee') { dot(c, '#2a140c', x, y, s.r + 1.6); dot(c, '#8a5430', x, y, s.r); dot(c, '#e0b080', x - 1.4, y - 1.4, 1.5); }
     else if (s.kind === 'acid') { dot(c, '#1f3a10', x, y, s.r + 1.6); dot(c, '#9aea2e', x, y, s.r); dot(c, '#f0ffb0', x - 1.5, y - 1.5, 1.7); }

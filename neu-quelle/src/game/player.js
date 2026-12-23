@@ -78,7 +78,8 @@ export function updatePlayer(world, p, input) {
     }
     const top = hero.speed * (p.special > 0 && hero.id === 'sausage' ? 1.25 : 1);
     const want = p.hurt > 8 ? p.vx : x * top;
-    const change = p.ground ? 0.6 : 0.42;
+    const icy = p.ground && !p.on && world.grid.at(Math.floor(p.x / T), Math.floor((p.y + 4) / T)) === 'I';
+    const change = icy ? 0.14 : p.ground ? 0.6 : 0.42;
     p.vx += Math.max(-change, Math.min(change, want - p.vx));
   }
 
@@ -118,6 +119,10 @@ export function updatePlayer(world, p, input) {
       if (world.tick % 5 === 0) world.emit('flap', p.x, p.y);
     }
   }
+
+  // The meat grinder breathes in: run, or be dinner.
+  const wolf = world.boss;
+  if (wolf?.awake && wolf.state === 'suck' && wolf.t < 130 && !p.dead) { const step = Math.sign(wolf.x - p.x) * 1.3; if (Math.abs(wolf.x - p.x) < 460 && Math.abs(wolf.x - p.x) > 20 && !blocked(world.grid, p.x + step, p.y, p.w, p.h)) p.x += step; }
 
   // Specials that move the hero.
   if (p.dash > 0) {

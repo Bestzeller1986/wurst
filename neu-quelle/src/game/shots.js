@@ -115,8 +115,8 @@ export function updateShots(world) {
     for (let i = 0; i < n && s.life > 0; i++) {
       const px = s.x; const py = s.y;
       s.x += s.vx / n; s.y += s.vy / n;
-      if (s.kind === 'wave') {
-        const floor = world.grid.solidPx(s.x, s.y + 4);
+      if (s.kind === 'wave' || s.kind === 'blade') {
+        const floor = world.grid.solidPx(s.x, s.y + (s.kind === 'blade' ? 24 : 4));
         if (!floor || world.grid.solidPx(s.x, s.y - 8)) { s.life = 0; break; }
       } else if (!s.ghost && world.grid.solidPx(s.x, s.y)) {
         const tx = Math.floor(s.x / T); const ty = Math.floor(s.y / T);

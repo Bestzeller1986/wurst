@@ -1,18 +1,19 @@
 // The Brokkolossus: three phases, five attacks and very bad breath.
 import { move } from './grid.js';
-import { BOSS, KING } from '../data/foes.js';
+import { BOSS, KING, WOLF } from '../data/foes.js';
 import { shoot } from './shots.js';
 import { newFoe } from './foes.js';
 
 const GRAVITY = 0.62;
-export function newBoss(id, x, y, from, to, { king, mad = 0, life = 1, name, title, end } = {}) {
-  const KIND = king ? KING : BOSS;
+export function newBoss(id, x, y, from, to, { king, wolf, mad = 0, life = 1, name, title, end } = {}) {
+  const KIND = wolf ? WOLF : king ? KING : BOSS;
   const BASE = { ...KIND, hp: Math.round(KIND.hp * life), name: name ?? KIND.name, title: title ?? KIND.title, end: end ?? KIND.end };
   return { id, isBoss: true, def: BASE, kind: 'boss', x, y, homeX: x, floor: y, from, to, vx: 0, vy: 0, w: BASE.w, h: BASE.h, hp: BASE.hp, maxHp: BASE.hp, face: -1, awake: false, dead: false, state: 'sleep', t: 0, clock: 0, mood: mad, mad, flash: 0, stun: 0, roots: [], last: '', heavy: true, invulnerable: false };
 }
 
 const PLAN = [['slam', 'toss', 'leap'], ['slam', 'toss', 'leap', 'roots', 'call'], ['slam', 'toss', 'leap', 'roots', 'gas', 'leap']];
 const ROYAL = [['slam', 'leaves', 'leap'], ['leaves', 'rain', 'leap', 'call', 'slam'], ['leaves', 'rain', 'roots', 'leap', 'rain', 'slam']];
+const GRIND = [['slam', 'blades', 'toss'], ['blades', 'suck', 'toss', 'call', 'slam'], ['blades', 'suck', 'rain', 'leap', 'slam']];
 const set = (b, state, t) => { b.state = state; b.t = t; };
 
 export function updateBoss(world, b) {
@@ -60,9 +61,9 @@ function landing(world, b) {
   for (const dir of [-1, 1]) wave(world, b, dir, 4.6 + b.mood * 0.7);
 }
 function choose(world, b) {
-  const plan = (b.def.king ? ROYAL : PLAN)[b.mood].filter((x) => x !== b.last && !(x === 'call' && world.foes.some((f) => f.x > b.from)));
+  const plan = (b.def.wolf ? GRIND : b.def.king ? ROYAL : PLAN)[b.mood].filter((x) => x !== b.last && !(x === 'call' && world.foes.some((f) => f.x > b.from)));
   b.last = plan[Math.floor(world.random() * plan.length)];
-  const time = { slam: 46, toss: 34, leap: 34, roots: 40, gas: 70, call: 50, leaves: 44, rain: 40 }[b.last];
+  const time = { slam: 46, toss: 34, leap: 34, roots: 40, gas: 70, call: 50, leaves: 44, rain: 40, blades: 42, suck: 180 }[b.last];
   set(b, b.last, Math.round(time * (1 - b.mood * 0.12)));
   world.emit('grunt', b.x, b.y - 110);
 }
@@ -85,13 +86,27 @@ const ACT = {
     b.vx = 0; b.face = Math.sign(p.x - b.x) || 1;
     if (b.t > 0) return;
     const n = 3 + b.mood * 2;
-    for (let i = 0; i < n; i++) { const time = 46 + i * 5; const to = p.x + (i - (n - 1) / 2) * 62; shoot(world, { kind: 'floret', side: 'foe', dmg: 40, radius: 44, x: b.x + b.face * 40, y: b.y - 130, vx: (to - b.x - b.face * 40) / time, vy: (p.y - b.y + 130) / time - 0.15 * time, g: 0.3, r: 8, life: 170 }); }
+    for (let i = 0; i < n; i++) { const time = 46 + i * 5; const to = p.x + (i - (n - 1) / 2) * 62; shoot(world, { kind: b.def.wolf ? 'can' : 'floret', side: 'foe', dmg: 40, radius: 44, x: b.x + b.face * 40, y: b.y - 130, vx: (to - b.x - b.face * 40) / time, vy: (p.y - b.y + 130) / time - 0.15 * time, g: 0.3, r: 8, life: 170 }); }
     world.emit('toss', b.x, b.y - 130); set(b, 'slammed', 24);
   },
   leap(world, b, p) { b.vx = 0; if (b.t <= 0) { b.vy = -14.5; b.ground = false; b.vx = Math.max(-8, Math.min(8, (p.x - b.x) / 44)); b.leapX = b.vx; set(b, 'flying', 200); world.emit('leap', b.x, b.y); } },
   flying(world, b) { b.vx = b.leapX; if (b.ground && b.t < 190) { b.vx = 0; rest(b); } if (b.t <= 0) rest(b); },
   roots(world, b, p) { b.vx = 0; if (b.t > 0) return; const n = 4 + b.mood; for (let i = 0; i < n; i++) b.roots.push({ x: Math.max(b.from + 20, Math.min(b.to - 20, p.x + (i - (n - 1) / 2) * 74 + (world.random() - 0.5) * 24)), t: 46 + i * 5, hit: false }); world.emit('rumble', b.x, b.floor); set(b, 'slammed', 40); },
   gas(world, b) { b.vx = 0; if (b.t === 40) world.emit('warn', b.x, b.y - 150, { text: 'Hoch mit dir!' }); if (b.t > 0) return; world.clouds.push({ kind: 'gas', x: (b.from + b.to) / 2, y: b.floor, w: b.to - b.from, h: 46, life: 170, dmg: 9 }); world.emit('fart', b.x, b.floor - 30); set(b, 'slammed', 120); },
+  /** Saw blades roll over the floor to both sides. Jump, or stand on a plank. */
+  blades(world, b, p) {
+    b.vx = 0; b.face = Math.sign(p.x - b.x) || 1; if (b.t > 0) return;
+    for (let i = 0; i <= b.mood; i++) for (const dir of b.mood ? [-1, 1] : [b.face]) shoot(world, { kind: 'blade', side: 'foe', dmg: 16, x: b.x + dir * (56 - i * 4), y: b.floor - 19, vx: dir * (4.4 - i * 1.5), vy: 0, r: 13, life: 210, pierce: true, hitBy: new Set() });
+    world.emit('saw', b.x, b.floor - 20); world.emit('clang', b.x + b.face * 50, b.floor - 20); set(b, 'slammed', 34);
+  },
+  /** Breathes in. player.js does the pulling, because every device moves its own hero. */
+  suck(world, b, p) {
+    b.vx = 0; if (b.t > 130) { b.face = Math.sign(p.x - b.x) || 1; return; }
+    if (b.t === 130) world.emit('warn', b.x, b.y - 170, { text: 'Lauf weg!' });
+    if (b.t % 10 === 0) { world.emit('whirl', b.x, b.y - 60); world.shakeBy(2); }
+    for (const q of world.targets('foe')) if (Math.abs(q.x - b.x) < 62 && q.y > b.floor - 120) world.damage(q, 20, { x: b.x, push: 10, up: 7 });
+    if (b.t <= 0) set(b, 'slammed', 50);
+  },
   /** A fan of razor sharp leaves. There is always a gap to stand in or jump through. */
   leaves(world, b, p) {
     b.vx = 0; b.face = Math.sign(p.x - b.x) || 1;
@@ -106,10 +121,10 @@ const ACT = {
     if (b.t === 39) b.marks = Array.from({ length: 5 + b.mood }, (_, i) => Math.max(b.from + 24, Math.min(b.to - 24, i ? b.from + 40 + world.random() * (b.to - b.from - 80) : p.x)));
     for (const x of b.marks ?? []) if (b.t % 9 === 0) world.emit('charge', x, b.floor);
     if (b.t > 0) return;
-    (b.marks ?? []).forEach((x, i) => shoot(world, { kind: 'cabbage', side: 'foe', dmg: 45, direct: 18, radius: 46, x, y: b.floor - 330 - i * 34, vx: 0, vy: 3, g: 0.12, r: 9, life: 220 }));
+    (b.marks ?? []).forEach((x, i) => shoot(world, { kind: b.def.wolf ? 'can' : 'cabbage', side: 'foe', dmg: 45, direct: 18, radius: 46, x, y: b.floor - 330 - i * 34, vx: 0, vy: 3, g: 0.12, r: 9, life: 220 }));
     b.marks = []; set(b, 'slammed', 46);
   },
-  call(world, b) { b.vx = 0; if (b.t > 0) return; for (const x of [b.from + 60, b.to - 60]) { const f = world.toughen(newFoe(world.nextId++, b.def.king ? 'gob' : 'zwiebel', x, b.floor)); f.active = f.seen = true; f.stun = 25; world.foes.push(f); world.emit('poof', x, b.floor - 16); } set(b, 'slammed', 20); },
+  call(world, b) { b.vx = 0; if (b.t > 0) return; for (const x of [b.from + 60, b.to - 60]) { const f = world.toughen(newFoe(world.nextId++, b.def.wolf ? 'ratte' : b.def.king ? 'gob' : 'zwiebel', x, b.floor)); f.active = f.seen = true; f.stun = 25; world.foes.push(f); world.emit('poof', x, b.floor - 16); } set(b, 'slammed', 20); },
 };
 
 function updateRoots(world, b) {

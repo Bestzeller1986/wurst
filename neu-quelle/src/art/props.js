@@ -1,6 +1,7 @@
 // Plants, bones and useful junk.
 import { T } from '../game/grid.js';
 import { bake, cel, oval, box, poly, flat, dot, line, dark, light } from './bake.js';
+import { WORKS } from './works.js';
 import { hash } from './noise.js';
 
 const INK = '#140b16';
@@ -61,6 +62,10 @@ const P = {
   cog: [54, 34, 27, 30, (c, k) => { const pts = []; for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2 + k; const l = i % 4 < 2 ? 19 : 15; pts.push([Math.cos(a) * l, -6 + Math.sin(a) * l]); } poly(c, ['#8a7a6a', '#6f8286', '#a0623e', '#6f8286'][k % 4], pts, 3.4); dot(c, INK, 0, -6, 6); c.clearRect(-30, 3, 60, 40); }],
   cable: [22, 92, 11, 2, (c, k) => { const h = 34 + k * 16; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(0, -2); c.quadraticCurveTo(6, h * 0.5, -1, h); c.stroke(); c.strokeStyle = ['#c4722e', '#3f8f9a', '#8a3a44'][k % 3]; c.lineWidth = 2; c.stroke(); if (k % 2) { box(c, '#5a6a70', -4, h - 4, 7, 9, 1, 1.4); flat(c, '#ffe27a', -2, h + 2, 3, 3); } }],
   hook: [30, 96, 15, 2, (c, k) => { const h = 26 + k * 12; for (let i = 0; i < h; i += 6) { c.strokeStyle = '#7d8d92'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(0, i, i % 12 ? 0.8 : 2, 3.4, 0, 0, 7); c.stroke(); } c.save(); c.translate(0, h); c.strokeStyle = '#7a2f20'; c.lineWidth = 11; c.beginPath(); c.moveTo(0, 7); c.quadraticCurveTo(5, 20, 0, 34); c.stroke(); c.strokeStyle = '#c4532b'; c.lineWidth = 9; c.stroke(); c.strokeStyle = '#f0956a'; c.lineWidth = 2; c.beginPath(); c.moveTo(-2, 9); c.quadraticCurveTo(3, 20, -2, 32); c.stroke(); c.restore(); }],
+  cookie: [58, 26, 5, 6, (c) => { box(c, '#c98a3e', 0, 0, 48, 11, 5, 4); for (const [x, y] of [[8, 4], [17, 7], [26, 3], [35, 7], [42, 4]]) dot(c, '#5a2f1c', x, y, 2.4, 2); line(c, '#f0c078', 1.4, [[5, 1.6], [42, 1.6]]); }],
+  slice: [22, 22, 11, 11, (c) => { box(c, '#b8742e', -7, -7, 14, 14, 3, 2); box(c, '#ffdc98', -5, -5, 10, 10, 2, 1); dot(c, '#d8311f', 0, 0, 2.6); }],
+  shard: [28, 14, 14, 7, (c) => { poly(c, '#9adcf4', [[-10, -3], [4, -4], [12, 0], [4, 4], [-10, 3]], 1.6); line(c, '#ffffff', 1.2, [[-7, -1], [6, -1]]); }],
+  blade: [54, 54, 27, 27, (c, k) => { c.rotate(k * 0.2); const pts = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const l = i % 2 ? 17 : 24; pts.push([Math.cos(a + (i % 2 ? 0 : 0.14)) * l, Math.sin(a + (i % 2 ? 0 : 0.14)) * l]); } poly(c, '#dfe8ea', pts, 4); dot(c, '#8a2f2a', 0, 0, 9); dot(c, '#ffd23a', 0, 0, 4); }],
   can: [18, 20, 9, 10, (c) => { box(c, '#c8d2d8', -5, -7, 10, 14, 1, 2); box(c, '#d8311f', -5, -3, 10, 6, 0, 1, 0); dot(c, '#ffe27a', 0, 0, 2); }],
   press: [76, 40, 38, 34, (c) => { box(c, '#5a6a70', -12, -34, 24, 14, 1, 3); box(c, '#8a9c9c', -31, -22, 62, 15, 2, 4); for (const x of [-24, 24]) dot(c, '#dfe8e4', x, -15, 2.4); for (let i = 0; i < 6; i++) poly(c, i % 2 ? '#23222a' : '#ffd23a', [[-30 + i * 10, -7], [-20 + i * 10, -7], [-20 + i * 10, 0], [-30 + i * 10, 0]], 0.8, 0.5); }],
   needle: [18, 8, 9, 4, (c) => { line(c, '#eaffb0', 2, [[-6, 0], [6, 0]]); }, { shade: 0 }],
@@ -70,7 +75,7 @@ const P = {
 
 /** Decorates the surface of one terrain chunk. */
 export function growProps(c, grid, x0, w, nearCave, theme) {
-  const works = theme === 'factory';
+  const works = !!WORKS[theme];
   const open = (t) => t === '.' || t === 'c';
   const put = (name, k, x, y) => { const s = prop(name, k); c.drawImage(s, Math.round(x - x0 - s.ox), Math.round(y - s.oy)); };
   for (let ty = 1; ty < grid.h; ty++) for (let tx = Math.floor(x0 / T) - 2; tx <= Math.floor((x0 + w) / T) + 2; tx++) {

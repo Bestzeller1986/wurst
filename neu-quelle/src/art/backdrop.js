@@ -1,6 +1,7 @@
 // The jungle behind the action: sky, mountains, waterfalls and four depths of trees, each moving at its own speed.
 import { makeCanvas } from './bake.js';
 import { hash, noise, rgb } from './noise.js';
+import { WORKS } from './works.js';
 import { STRIPS, SMOG, FILL, DUSTY } from './factory.js';
 
 const W = 1024;
@@ -46,14 +47,14 @@ const EMBER = ['#0e0a14', '#2a1420', '#54202a', '#8a3428', '#cc6a34', '#ffc878']
 const graded = (EVENING) => (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * 0.84 + q * 0.16); };
 
 export function makeBackdrop(theme) {
-  const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING);
-  const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night || storm || siege) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
-  const tone = (hex) => (dusk || night || storm || siege ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
-  const works = theme === 'factory';
-  const [low, middle, close] = works ? FILL : ['#2f7a6c', '#17494a', '#0f2e33'].map(tone);
+  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING);
+  const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night || storm || siege || face?.grade) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
+  const tone = (hex) => (dusk || night || storm || siege || face?.grade ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
+  const works = !!face;
+  const [low, middle, close] = (works ? FILL : ['#2f7a6c', '#17494a', '#0f2e33']).map(tone);
   const sky = makeCanvas(8, 480);
   const s = sky.getContext('2d');
-  const tones = (works ? SMOG : siege ? ['#160c1c', '#301428', '#5a1c30', '#8c2c30', '#c04a30', '#ee8440', '#ffc06a'] : storm ? ['#141e2a', '#1e2e3a', '#2e444c', '#46625f', '#688478', '#94a88c', '#c4cca4'] : night ? ['#070b22', '#0c1434', '#142450', '#1e3a6c', '#2c5a88', '#4484a0', '#7ab4bc'] : dusk ? ['#2a1f52', '#54285f', '#983a5c', '#d8644a', '#f59a4a', '#ffcc76', '#fff0b8'] : ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0']).map(rgb);
+  const tones = (works ? face.sky ?? SMOG : siege ? ['#160c1c', '#301428', '#5a1c30', '#8c2c30', '#c04a30', '#ee8440', '#ffc06a'] : storm ? ['#141e2a', '#1e2e3a', '#2e444c', '#46625f', '#688478', '#94a88c', '#c4cca4'] : night ? ['#070b22', '#0c1434', '#142450', '#1e3a6c', '#2c5a88', '#4484a0', '#7ab4bc'] : dusk ? ['#2a1f52', '#54285f', '#983a5c', '#d8644a', '#f59a4a', '#ffcc76', '#fff0b8'] : ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0']).map(rgb);
   for (let y = 0; y < 480; y++) for (let x = 0; x < 8; x++) {
     const v = (y / 480) * (tones.length - 1); const k = Math.min(tones.length - 2, Math.floor(v));
     // Ordered dots instead of a smooth gradient.
@@ -113,7 +114,7 @@ export function makeBackdrop(theme) {
   const r = ray.getContext('2d');
   const g = r.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(255,240,170,.34)'); g.addColorStop(1, 'rgba(255,240,170,0)');
   r.fillStyle = g; r.beginPath(); r.moveTo(110, 0); r.lineTo(148, 0); r.lineTo(64, 420); r.lineTo(0, 420); r.fill();
-  const mistColor = works ? DUSTY : siege ? 'rgba(230,90,50' : storm ? 'rgba(170,205,200' : night ? 'rgba(110,190,220' : dusk ? 'rgba(255,150,90' : 'rgba(214,240,180';
+  const mistColor = works ? face.mist ?? DUSTY : siege ? 'rgba(230,90,50' : storm ? 'rgba(170,205,200' : night ? 'rgba(110,190,220' : dusk ? 'rgba(255,150,90' : 'rgba(214,240,180';
   const haze = makeCanvas(1, 200);
   const h = haze.getContext('2d'); const q = h.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, `${mistColor},0)`); q.addColorStop(1, `${mistColor},.55)`); h.fillStyle = q; h.fillRect(0, 0, 1, 200);
 

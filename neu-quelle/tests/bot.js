@@ -34,8 +34,9 @@ export function makeBot(level = '1-1') {
         out.x = Math.abs(d) < 150 && !wall ? Math.sign(d) : 0;
         if (wall && Math.abs(d) < 120) { out.x = -Math.sign(d); out.jump = true; }
         if (boss.roots.some((r) => r.t < 24 && Math.abs(r.x - p.x) < 40)) out.x = 1;
-        const near = w.shots.some((s) => s.side === 'foe' && s.kind === 'wave' && Math.abs(s.x - p.x) < 70);
+        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade') && Math.abs(s.x - p.x) < 70);
         if (near || w.clouds.length) hold = 18;
+        if (boss.state === 'suck' && Math.abs(d) < 400) out.x = Math.sign(d) || 1;
         if (hold-- > 0) out.jump = true; return out;
       }
       if (how === 'wind') { const z = w.winds.find((q) => p.x < q.x + q.w + 8 && q.x - p.x < 90); if (z && p.y > y * T - 14) { const m = z.x + z.w / 2 - p.x; out.x = Math.abs(m) > 8 ? Math.sign(m) : 0; out.jump = p.ground; return out; } }

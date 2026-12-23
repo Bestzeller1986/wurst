@@ -260,6 +260,36 @@ const PAINT = {
     c.save(); c.translate(11, -26); if (spin) { c.globalAlpha = 0.85; for (const s of [-1, 1]) { const w = i === 1 ? 15 : 8; oval(c, '#c8d2d8', s * 3, 14, w, 11, 0, 3, 1); } dot(c, '#fff', i === 1 ? -8 : 6, 9, 3, 6); c.globalAlpha = 1; } else for (const s of [-4, 0, 4]) line(c, s ? '#9aa8ac' : '#dfe8ea', 2, [[0, 0], [s * 1.7, 9], [s * 1.5, 18], [0, 23]]); c.restore();
     c.restore(); line(c, '#23222a', 2.4, [[-12, -14], [-20, -9], [-24, -3], [-31, -1]]); for (const y of [-3, 1]) line(c, '#c8d2d8', 1.6, [[-31, y - 1], [-36, y - 1]]);
   },
+  eis(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const h = anim === 'walk' ? Math.abs(Math.sin(p)) * 3 : 0;
+    box(c, '#e0b070', -3, -12 - h, 6, 13, 2, 1.6); c.translate(0, -10 - h); c.rotate(at === 0 ? -0.22 : at === 1 ? 0.24 : Math.sin(p) * 0.06);
+    cel(c, '#ff7ab0', () => { c.moveTo(-13, 0); c.lineTo(-13, -28); c.quadraticCurveTo(-12, -41, 0, -41); c.quadraticCurveTo(12, -41, 13, -28); c.lineTo(13, 0); c.closePath(); }, 5, 1.2);
+    poly(c, '#6a3a24', [[-13, -26], [-13, -31], [-9, -39], [0, -42], [9, -39], [13, -31], [13, -23], [8, -27], [3, -22], [-3, -27], [-8, -22]], 2.6); for (const [x, y, q] of [[-7, -33, '#ffd23a'], [1, -36, '#8fe0ff'], [7, -31, '#fff']]) box(c, q, x, y, 4, 1.8, 0.6, 0, 0);
+    if (at !== 1) for (const [x, y, w] of [[-9, 1, 3], [6, 2, 2.4]]) oval(c, '#ff9ac4', x, y, w, 4, 0, 1);
+    eye(c, 1, -16, 4, 1.3, 0.2, '#2a78b4', 1.9); eye(c, 9, -16, 3.4, 1.1, 0.2, '#2a78b4', 1.6); line(c, INK, 2.6, [[-5, -22], [4, -18.6]]); line(c, INK, 2.6, [[6, -18.6], [13, -21]]);
+    poly(c, '#5a1030', [[-3, -9], [11, -9], [8, -4], [0, -4]], 0, 1); poly(c, WHITE, [[0, -9], [3, -9], [1.5, -6]], 0, 0); poly(c, WHITE, [[6, -9], [9, -9], [7.5, -6]], 0, 0);
+    limb(c, '#ff9ac4', 4, [[8, -8], [at === 1 ? 20 : 15, at === 0 ? -20 : -8]]); if (at !== 1) poly(c, '#bfe8ff', at === 0 ? [[13, -20], [19, -34], [20, -19]] : [[14, -6], [27, -10], [15, -11]], 1);
+  },
+  toast(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const s = at === 0 ? 3 : 0;
+    legPair(c, p, anim === 'walk', { hip: 8, w: 4.6, len: 5, stride: 7, color: '#5a6478', shoe: '#8a2f2a' }); c.translate(0, -7 + s);
+    if (at !== 1) for (const x of [-8, 2]) { box(c, '#b8742e', x, -36 + s * 2, 11, 12, 3, 1.6); box(c, '#ffdc98', x + 2, -34 + s * 2, 7, 9, 2, 1); }
+    box(c, '#c2cede', -17, -27, 34, 26, 7, 5); box(c, INK, -13, -28, 26, 3, 1, 0, 0); if (at === 0) flat(c, '#ff6a2e', -12, -27, 24, 1.6); box(c, '#d8311f', -17, -8, 34, 5, 1, 1.4); box(c, '#3a3a50', -21, -20 + s, 5, 7, 1, 1.4);
+    // A bandana and very little patience.
+    poly(c, '#23222a', [[-17, -21], [17, -21], [17, -25], [-17, -25]], 1); poly(c, '#23222a', [[-16, -23], [-26, -27], [-23, -21], [-27, -17]], 1);
+    eye(c, 3, -15, 4, 1.3, 0.2, '#d8311f', 1.8); eye(c, 11, -15, 3.4, 1.1, 0.2, '#d8311f', 1.6); line(c, INK, 2.6, [[-3, -20], [6, -17]]); line(c, INK, 2.6, [[8, -17], [15, -20]]); line(c, INK, 2, [[0, -8.6], [12, -8.6]]);
+  },
+  ratte(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const run = Math.sin(p) * 3; c.rotate(at === 1 ? -0.2 : 0);
+    c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(-14, -8); c.quadraticCurveTo(-28, -4 + run, -35, -15); c.stroke(); c.strokeStyle = '#d8a0a8'; c.lineWidth = 2.4; c.stroke();
+    for (const [x, k] of [[-10, run], [-5, -run], [8, run], [12, -run]]) line(c, '#d8a0a8', 3, [[x, -5], [x + k + (at === 1 ? 5 : 0), 0]]);
+    cel(c, '#8a7a8a', () => { c.moveTo(-17, -5); c.quadraticCurveTo(-18, -21, -2, -21); c.quadraticCurveTo(14, -20, 27, -8); c.quadraticCurveTo(16, 0, -17, -5); }, 4, 1.2);
+    oval(c, '#d8a0a8', 6, -20, 5.4, 6, 0.2, 1.4); oval(c, '#8a7a8a', 1, -20, 4.4, 5, 0, 1.2); dot(c, '#ff9ab0', 27, -8, 2.4);
+    eye(c, 13, -13, 3.2, 0.9, 0.2, '#d8311f', 1.5); line(c, INK, 2.2, [[7, -18], [16, -15]]);
+    poly(c, at === 1 ? '#4a0f1e' : WHITE, at === 1 ? [[13, -6], [25, -6], [17, 1]] : [[20, -5], [24, -5], [22, -1]], 0, 0.8); if (at === 1) poly(c, WHITE, [[19, -6], [23, -6], [21, -2]], 0, 0);
+    // One tooth, one eye patch strap, no regrets.
+    poly(c, '#d8311f', [[-6, -20], [3, -21], [2, -12], [-7, -11]], 1.2);
+  },
   griller(c, anim, i, p) {
     const at = anim === 'attack' ? i : -1;
     legPair(c, p, anim === 'walk', { hip: 19, w: 10, len: 10.5, stride: 12, color: '#3c4450', shoe: '#23262f' });
@@ -280,7 +310,7 @@ const PAINT = {
     c.restore();
   },
 };
-const SIZE = { kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
+const SIZE = { eis: [84, 84, 38, 74], toast: [96, 80, 44, 68], ratte: [92, 56, 46, 44],  kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
 export const FRAMES = { walk: 8, attack: 3 };
 
 const cache = new Map();
@@ -353,8 +383,30 @@ const ROYALTY = {
   },
   fist(c) { ball(c, 25); }, foot(c) { cel(c, '#5a1e62', () => { c.moveTo(-15, -22); c.lineTo(13, -22); c.quadraticCurveTo(29, -6, 32, -4); c.quadraticCurveTo(34, 4, 24, 4); c.lineTo(-20, 4); c.closePath(); }, 5, 1.4); oval(c, '#ffc61a', 14, -7, 5, 4, 0, 1.4); },
 };
+// The meat grinder of doom: a funnel full of regrets, a sieve for a mouth and two hydraulic fists.
+const STEEL = {
+  head(c, mood) {
+    const m = ['#8a9ca4', '#94908e', '#a87a6c'][mood];
+    cel(c, '#b8c8cc', () => { c.moveTo(-46, -54); c.lineTo(46, -54); c.lineTo(28, -22); c.lineTo(-28, -22); c.closePath(); }, 9, 1.4); oval(c, '#23222a', 0, -54, 45, 9, 0, 0, 1.4);
+    for (const [x, a] of [[-24, -0.5], [-6, 0.2], [14, -0.1], [29, 0.5]]) { c.save(); c.translate(x, -58); c.rotate(a); oval(c, x === 14 ? '#e8806a' : '#c4532b', 0, -4, 6, 14, 0, 2.4); c.restore(); } cel(c, '#9fb2b8', () => c.ellipse(0, -52, 46, 9, 0, 0.05, 3.1), 3, 1);
+    box(c, m, -38, -26, 78, 62, 14, 10, 1.4); for (const [x, y] of [[-32, -20], [34, -20], [-32, 30], [34, 30]]) dot(c, '#dfe8ea', x, y, 2.6);
+    for (const [x, r] of [[-12, 10], [17, 11]]) { dot(c, INK, x, -6, r + 3); dot(c, mood === 2 ? '#ff5a2e' : mood ? '#ffb02e' : '#ffe27a', x, -6, r); dot(c, '#fff8d8', x - 2, -8, r * 0.4); dot(c, INK, x + 3, -5, r * 0.3); }
+    line(c, INK, 7, [[-30, -22], [-3, -13]]); line(c, INK, 7, [[8, -13], [34, -23]]);
+    // The sieve plate.
+    oval(c, '#3a4650', 4, 22, 25 + mood * 2, 12 + mood * 2, 0, 0, 2); for (let k = 0; k < 9; k++) dot(c, k % 3 === mood ? '#e8806a' : INK, -14 + (k % 5) * 9, 17 + Math.floor(k / 5) * 9, 3);
+    if (mood) { line(c, INK, 2.6, [[-34, 0], [-24, 9], [-30, 18]]); for (const [x, y] of [[-40, 8], [-44, 0], [42, 6]]) dot(c, '#ffd23a', x, y, 2.4); } if (mood === 2) { line(c, '#ff8a1e', 3, [[24, -26], [30, -40], [26, -48]]); line(c, INK, 2.6, [[20, 34], [28, 24], [24, 14]]); }
+    c.strokeStyle = '#d8311f'; c.lineWidth = 6; c.beginPath(); c.moveTo(39, 4); c.lineTo(52, 4); c.lineTo(52, -12); c.stroke(); dot(c, INK, 52, -16, 7); dot(c, '#d8311f', 52, -16, 5.4);
+  },
+  body(c) {
+    box(c, '#c4483a', -42, -44, 86, 84, 12, 13, 1.4); box(c, '#2a2630', -28, -28, 58, 34, 4, 0, 1.4); for (let k = 0; k < 6; k++) flat(c, k % 2 ? '#ff8a1e' : '#ffd23a', -24 + k * 9, -24 + (k % 3) * 3, 6, 26 - (k % 3) * 3);
+    for (let k = 0; k < 7; k++) poly(c, k % 2 ? '#23222a' : '#ffd23a', [[-40 + k * 12, 18], [-28 + k * 12, 18], [-32 + k * 12, 30], [-44 + k * 12, 30]], 0, 0.6);
+    for (const [x, y] of [[-37, -39], [39, -39], [-37, 35], [39, 35]]) dot(c, '#ffe0d0', x, y, 2.6); box(c, '#dfe8ea', -12, 9, 30, 8, 1, 1.4); line(c, INK, 1.6, [[-8, 13], [14, 13]]);
+  },
+  fist(c) { box(c, '#8a9ca4', -23, -20, 46, 40, 9, 9, 1.4); for (const x of [-12, 0, 12]) line(c, INK, 2.8, [[x, 2], [x, 18]]); box(c, '#ffd23a', -23, -12, 46, 7, 0, 1.4, 1); dot(c, '#dfe8ea', 0, -9, 3); },
+  foot(c) { box(c, '#3a4650', -20, -20, 46, 24, 6, 6, 1.4); for (const x of [-12, 0, 12, 21]) dot(c, '#8a9ca4', x, -4, 3.6); line(c, '#8a9ca4', 3, [[-14, -14], [20, -14]]); },
+};
 export function bossPart(part, mood = 0, res = 1, king = false) {
-  const BOSS = king ? ROYALTY : GREEN;
+  const BOSS = king === 'wolf' ? STEEL : king ? ROYALTY : GREEN;
   const key = `boss|${king}|${part}|${mood}|${res}`;
   if (!cache.has(key)) cache.set(key, bake(part === 'head' ? 160 : 124, part === 'head' ? 148 : 112, part === 'head' ? 78 : 62, part === 'head' ? 92 : 60, (c) => BOSS[part](c, mood), { res, shade: 0.18 }));
   return cache.get(key);

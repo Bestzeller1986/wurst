@@ -1,6 +1,6 @@
 // The level as a grid of tiles, and how bodies move through it.
 export const T = 24;
-const SOLID = new Set(['#', 'R', 'X']);
+const SOLID = new Set(['#', 'R', 'X', 'I']);
 
 export class Grid {
   constructor(w, h) {

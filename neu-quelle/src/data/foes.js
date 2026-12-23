@@ -17,7 +17,11 @@ export const FOES = {
   drohne: { name: 'Dosen-Drohne', hp: 34, w: 30, h: 22, dmg: 14, speed: 2.2, xp: 16, score: 180, scrap: 2, fly: true },
   kaffee: { name: 'Kaffeeautomat Klaus', hp: 90, w: 30, h: 50, dmg: 8, speed: 0, xp: 22, score: 240, scrap: 3, rooted: true, heavy: true },
   mixer: { name: 'Rühr-Rambo', hp: 100, w: 30, h: 42, dmg: 15, speed: 1.2, xp: 26, score: 280, scrap: 3 },
+  eis: { name: 'Eis am Kill', hp: 58, w: 24, h: 48, dmg: 9, speed: 1.2, xp: 20, score: 210, scrap: 2 },
+  toast: { name: 'Toast-Terrorist', hp: 72, w: 32, h: 36, dmg: 12, speed: 0.9, xp: 24, score: 250, scrap: 3 },
+  ratte: { name: 'Ratte Renate', hp: 26, w: 30, h: 22, dmg: 9, speed: 3, xp: 11, score: 130, scrap: 1 },
   griller: { name: 'Grillmeister', hp: 420, w: 46, h: 66, dmg: 5, speed: 0.9, xp: 90, score: 1200, scrap: 14, heavy: true, elite: true },
 };
 export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000, end: 'Der Brokkolossus ist Suppe.' };
 export const KING = { name: 'KÖNIG ROTKOHL', title: 'Seine Majestät lässt schön grillen.', hp: 3300, w: 84, h: 150, xp: 700, score: 14000, end: 'Der König ist jetzt Beilage. Welt 1 gehört dir.', king: true };
+export const WOLF = { name: 'FLEISCHWOLF 3000', title: 'Garantie abgelaufen. Deine auch.', hp: 3700, w: 84, h: 150, xp: 1000, score: 18000, end: 'Reif für den Wertstoffhof. Welt 2 gehört dir.', wolf: true };

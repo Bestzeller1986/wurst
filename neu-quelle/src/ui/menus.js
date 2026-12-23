@@ -203,7 +203,7 @@ export class Menus {
     const next = LEVEL_LIST.find((l) => l.after === r.level);
     const cell = (n, v) => el('div', {}, el('span', {}, n), el('b', {}, v));
     return el('div', { class: 'page' }, el('div', { class: 'result' }, el('div', { class: 'stage' }, this.live(r.hero, 'win')), el('div', { class: 'col' },
-      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === 'rush' ? `Alle Bosse in ${clock(r.time)}` : r.level === '1-5' ? 'Welt 1 geschafft!' : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
+      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === 'rush' ? `Alle Bosse in ${clock(r.time)}` : r.level.endsWith('-5') ? `Welt ${r.level[0]} geschafft!` : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
       el('div', { class: 'sum' }, r.parts.map(([n, v]) => cell(n, nr(v))), el('div', { class: 'big' }, el('span', {}, r.record ? 'Neuer Bestwert' : 'Gesamt'), el('span', {}, nr(r.score)))),
       el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}${r.wave ? '' : `${r.level === 'rush' ? '' : `, Verstecke ${r.secrets} von ${r.allSecrets}`}, Tode ${r.deaths}`}`),
       el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),

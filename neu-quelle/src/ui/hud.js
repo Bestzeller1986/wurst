@@ -22,6 +22,9 @@ const HINTS = {
   slime: ['Der Schleim klebt und tut weh. Spring schnell wieder raus!', 'Der Schleim klebt und tut weh. Spring schnell wieder raus!'],
   belt: ['Fließbänder schieben dich mit. Der Käse darunter ist heiß!', 'Fließbänder schieben dich mit. Der Käse darunter ist heiß!'],
   press: ['Die Pressen rattern, bevor sie fallen. Warte ab, dann lauf durch!', 'Die Pressen rattern, bevor sie fallen. Warte ab, dann lauf durch!'],
+  ice: ['Eis ist glatt: früh bremsen oder einfach springen.', 'Eis ist glatt: früh bremsen oder einfach springen.'],
+  cookie: ['Kekse brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!', 'Kekse brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!'],
+  sink: ['Die Stämme sinken unter dir. Spring zügig weiter!', 'Die Stämme sinken unter dir. Spring zügig weiter!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };
 

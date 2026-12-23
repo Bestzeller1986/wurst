@@ -240,6 +240,33 @@ const AI = {
     if (f.seen && f.t <= 0 && far < 190 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 30); world.emit('buzz', f.x, f.y - 20); return; }
     walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
   },
+  /** Keeps its distance and throws three splinters. */
+  eis(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 7);
+    if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) { set(f, 'strike', 16); const a = Math.atan2(dy + 4, dx); for (const k of [-0.2, 0, 0.2]) shoot(world, { kind: 'shard', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 14, y: f.y - 30, vx: Math.cos(a + k) * 4.8, vy: Math.sin(a + k) * 4.8, r: 4, life: 90 }); f.vx = -f.face * 1.8; world.emit('sting', f.x, f.y - 30); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 100 + (f.id % 5) * 9); return; }
+    if (f.seen && f.t <= 0 && far < 270 && Math.abs(dy) < 120 && world.grid.clear(f.x, f.y - 30, p.x, p.y - 26)) { set(f, 'ready', 30); return; }
+    const dir = far < 120 ? -f.face : far > 220 ? f.face : 0; walk(f, f.seen && dir && !(f.ground && edge(world, f, dir)) ? dir * f.def.speed : 0, 0.12);
+  },
+  /** Two slices, high up and down again: one on the hero, one behind. */
+  toast(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 8);
+    if (f.state === 'ready') { walk(f, 0); if (f.t <= 0) { set(f, 'strike', 18); for (const k of [0, 62]) { const time = 58 + k * 0.2; shoot(world, { kind: 'slice', side: 'foe', dmg: f.def.dmg, x: f.x, y: f.y - 36, vx: (dx + f.face * k) / time, vy: (dy + 20) / time - 0.13 * time, g: 0.26, r: 7, life: 160 }); } f.vy = -3; world.emit('toss', f.x, f.y - 36); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 100 + (f.id % 4) * 12); return; }
+    if (f.seen && f.t <= 0 && far < 340) { set(f, 'ready', 34); return; }
+    const dir = far < 100 ? -f.face : f.face; walk(f, f.seen && (far < 100 || far > 260) && !(f.ground && edge(world, f, dir)) ? dir * f.def.speed : 0);
+  },
+  /** Small, fast, rarely alone. */
+  ratte(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.6); if (f.t <= 0) { set(f, 'strike', 34); f.vy = -6.4; f.vx = f.face * 5; world.emit('buzz', f.x, f.y); } return; }
+    if (f.state === 'strike') { touch(world, f); if (f.ground && f.t < 28) { f.vx *= 0.8; if (f.t <= 0) set(f, 'after', 34); } else if (f.t <= -40) set(f, 'after', 34); return; }
+    if (f.state === 'after') { walk(f, 0, 0.4); if (f.t <= 0) set(f, 'walk', 20); return; }
+    f.face = Math.sign(dx) || 1; if (!f.seen) { walk(f, 0); return; }
+    if (far < 96 && f.t <= 0 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 16); return; }
+    if (f.ground && f.wall) f.vy = -9;
+    walk(f, f.ground && edge(world, f, f.face) && dy < 40 ? 0 : f.face * f.def.speed * (0.8 + (f.id % 4) * 0.08));
+  },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
     if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }
