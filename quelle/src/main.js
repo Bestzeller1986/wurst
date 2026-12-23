@@ -35,7 +35,7 @@ const input = createInput({ left: $('t-left'), right: $('t-right'), jump: $('t-j
 
 function resetView() {
   view = {
-    width: innerWidth, height: innerHeight, look: save.looks[sim.heroId], oldCoins: new Set(save.levelCoins[levelId] ?? []),
+    width: stage.clientWidth, height: stage.clientHeight, look: save.looks[sim.heroId], oldCoins: new Set(save.levelCoins[levelId] ?? []),
     alpha: 1, prevX: sim.hero.x, prevY: sim.hero.y, particles: [], time: view?.time ?? 0, moveTime: 0,
   };
   backlog = 0;
@@ -43,18 +43,21 @@ function resetView() {
 
 function resize() {
   const ratio = Math.min(2, devicePixelRatio || 1);
-  stage.width = Math.round(innerWidth * ratio);
-  stage.height = Math.round(innerHeight * ratio);
+  // The size of the page itself: unlike innerWidth it stays the same if Safari has zoomed in.
+  const { clientWidth: width, clientHeight: height } = stage;
+  stage.width = Math.round(width * ratio);
+  stage.height = Math.round(height * ratio);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  view.width = innerWidth;
-  view.height = innerHeight;
-  const upright = innerHeight > innerWidth;
+  view.width = width;
+  view.height = height;
+  const upright = height > width;
   if (!upright) { uprightOk = false; if (screen === 'turn') show('pause'); }
   else if (touch && !uprightOk && screen === 'play') { input.clear(); show('turn'); }
 }
 
 function show(next) {
   screen = next;
+  document.documentElement.classList.toggle('playing', next === 'play');
   for (const [name, id] of Object.entries(SCREENS)) $(id).hidden = name !== next;
   const inLevel = ['play', 'pause', 'turn', 'win'].includes(next);
   $('hud').hidden = !inLevel;
@@ -282,6 +285,8 @@ function drawTitle() {
 
 let last = performance.now();
 function frame(now) {
+  // iPhones sometimes report a rotation before the new size is known.
+  if (view.width !== stage.clientWidth || view.height !== stage.clientHeight) resize();
   advance(now - last);
   last = now;
   const inLevel = ['play', 'pause', 'turn', 'win'].includes(screen);
@@ -305,13 +310,19 @@ $('map-back').onclick = () => show('title');
 $('choose-back').onclick = showMap;
 $('choose-wardrobe').onclick = () => showCloset('choose');
 $('wardrobe-back').onclick = () => ({ title: () => show('title'), choose: showChoice, map: showMap }[closetFrom]());
-$('pause').onclick = pause;
+/** Reacts to the touch itself: phones send no click for a second finger. */
+function onPress(id, action) {
+  let touched = -Infinity;
+  $(id).addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { touched = e.timeStamp; action(); } });
+  $(id).addEventListener('click', (e) => { if (e.timeStamp - touched > 800) action(); });
+}
+onPress('pause', pause);
 $('resume').onclick = () => { input.clear(); show('play'); resize(); };
 $('restart').onclick = $('again').onclick = startLevel;
 $('quit').onclick = $('win-map').onclick = showMap;
 $('upright').onclick = () => { uprightOk = true; show('play'); };
 $('next').onclick = () => { if (levelId === LEVELS.length) showCloset('map'); else { levelId++; showChoice(); } };
-$('mute').onclick = () => { save.muted = !save.muted; keep(); showMute(); };
+onPress('mute', () => { save.muted = !save.muted; keep(); showMute(); });
 
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape') return;
@@ -332,6 +343,30 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (held.delete(e.code) && screen !== 'play') e.preventDefault(); }, true);
 addEventListener('blur', () => { held.clear(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+// Safari on the iPhone ignores the zoom limits of the viewport tag, so zooming is stopped here.
+const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02;
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(type, (e) => { if (!zoomed()) e.preventDefault(); }, { passive: false });
+}
+document.addEventListener('dblclick', (e) => e.preventDefault());
+document.addEventListener('touchstart', (e) => {
+  if (screen === 'play' && !e.target.closest?.('button')) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (!zoomed() && e.cancelable && (screen === 'play' || e.touches.length > 1)) e.preventDefault();
+}, { passive: false });
+window.visualViewport?.addEventListener('resize', () => {
+  const now = zoomed();
+  document.documentElement.classList.toggle('zoomed', now);
+  if (!now) return;
+  pause();
+  // Setting the tag again makes Safari go back to normal size.
+  const tag = document.querySelector('meta[name=viewport]');
+  const content = tag.content;
+  tag.content = `${content}, minimum-scale=1`;
+  setTimeout(() => { tag.content = content; }, 50);
+});
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('resize', resize);
 

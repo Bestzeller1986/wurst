@@ -135,6 +135,68 @@ await check('phone: two thumbs work together and sliding off lets go', async () 
   await page.context().close();
 });
 
+// Safari on the iPhone ignores user-scalable=no, so this page allows zooming in its viewport tag too.
+await check('phone: two fingers or fast double taps never zoom the page while playing', async () => {
+  const page = await open(PHONE);
+  await page.evaluate(() => { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'; });
+  const cdp = await page.context().newCDPSession(page);
+  const send = async (type, points) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await page.waitForTimeout(20);
+  };
+  const scale = () => page.evaluate(() => visualViewport.scale);
+  const spread = async (a, b) => {
+    await send('touchStart', [a]);
+    await send('touchStart', [a, b]);
+    for (let i = 1; i <= 8; i++) await send('touchMove', [[a[0] - i * 12, a[1]], [b[0] + i * 12, b[1]]]);
+    await send('touchEnd', []);
+    await page.waitForTimeout(100);
+  };
+  await start(page);
+  for (const [name, a, b] of [['buttons', [150, 330], [700, 330]], ['top edge', [300, 25], [500, 25]], ['top edge and button', [350, 25], [640, 330]], ['pause button', [420, 200], [815, 30]]]) {
+    await page.evaluate(() => { if (window.__game.screen === 'pause') document.getElementById('resume').click(); });
+    await spread(a, b);
+    assert.equal(await scale(), 1, `spread on ${name}`);
+  }
+  await page.evaluate(() => { if (window.__game.screen === 'pause') document.getElementById('resume').click(); });
+  for (const [x, y] of [[785, 330], [420, 25]]) {
+    for (let i = 0; i < 4; i++) { await send('touchStart', [[x, y]]); await send('touchEnd', []); }
+    await page.waitForTimeout(400);
+    assert.equal(await scale(), 1, `double tap at ${x},${y}`);
+  }
+  assert.equal(await screen(page), 'play');
+  await page.context().close();
+});
+
+await check('phone: running with one thumb and tapping pause with the other', async () => {
+  const page = await open(PHONE);
+  await start(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const run = { x: 150, y: 330, id: 0 };
+  const b = await page.locator('#pause').boundingBox();
+  await touch('touchStart', [run]);
+  await touch('touchStart', [run, { x: b.x + 20, y: b.y + 20, id: 1 }]);
+  await touch('touchEnd', [run]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(150);
+  assert.equal(await screen(page), 'pause');
+  await page.tap('#resume');
+  await page.tap('#mute');
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__game.save.muted), true);
+  await page.context().close();
+});
+
+await check('the picture always fits the window, even without a resize event', async () => {
+  const page = await open(PC, () => window.addEventListener('resize', (e) => e.stopImmediatePropagation(), true));
+  await start(page);
+  await page.setViewportSize({ width: 900, height: 500 });
+  await page.waitForTimeout(150);
+  assert.deepEqual(await page.evaluate(() => { const s = document.getElementById('stage'); return [s.width, s.height]; }), [900, 500]);
+  await page.context().close();
+});
+
 await check('phone upright: pauses with a hint to turn, can be played anyway', async () => {
   const page = await open(PHONE);
   await start(page);

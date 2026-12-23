@@ -13,8 +13,11 @@
 :root { --ink: #2a1f3d; --cream: #fff4dc; --sun: #ffc93c; --red: #e2483d; --grass: #62b446; --soil: #9c5b36; color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #49b6e8; }
-body { font: 17px/1.35 "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif; color: var(--ink); touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+body { font: 17px/1.35 "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif; color: var(--ink); touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* While playing, no touch may move or zoom the page. If it is zoomed anyway, two fingers can undo it. */
+.playing, .playing * { touch-action: none !important; }
+.zoomed, .zoomed * { touch-action: pinch-zoom !important; }
+#stage { touch-action: none; position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 h1, h2, p { margin: 0; font-weight: 400; }
 [hidden] { display: none !important; }
 button { font: inherit; color: var(--ink); cursor: pointer; border: 3px solid var(--ink); background: var(--cream); border-radius: 14px; padding: 8px 18px; min-height: 46px; box-shadow: 0 4px 0 var(--ink); }
@@ -1756,8 +1759,8 @@ var backlog = 0;
 var input = createInput({ left: $("t-left"), right: $("t-right"), jump: $("t-jump"), power: $("t-power") }, () => screen === "play");
 function resetView() {
   view = {
-    width: innerWidth,
-    height: innerHeight,
+    width: stage.clientWidth,
+    height: stage.clientHeight,
     look: save.looks[sim.heroId],
     oldCoins: new Set(save.levelCoins[levelId] ?? []),
     alpha: 1,
@@ -1771,12 +1774,13 @@ function resetView() {
 }
 function resize() {
   const ratio = Math.min(2, devicePixelRatio || 1);
-  stage.width = Math.round(innerWidth * ratio);
-  stage.height = Math.round(innerHeight * ratio);
+  const { clientWidth: width, clientHeight: height } = stage;
+  stage.width = Math.round(width * ratio);
+  stage.height = Math.round(height * ratio);
   ctx2.setTransform(ratio, 0, 0, ratio, 0, 0);
-  view.width = innerWidth;
-  view.height = innerHeight;
-  const upright = innerHeight > innerWidth;
+  view.width = width;
+  view.height = height;
+  const upright = height > width;
   if (!upright) {
     uprightOk = false;
     if (screen === "turn") show("pause");
@@ -1787,6 +1791,7 @@ function resize() {
 }
 function show(next) {
   screen = next;
+  document.documentElement.classList.toggle("playing", next === "play");
   for (const [name, id] of Object.entries(SCREENS)) $(id).hidden = name !== next;
   const inLevel = ["play", "pause", "turn", "win"].includes(next);
   $("hud").hidden = !inLevel;
@@ -2028,6 +2033,7 @@ function drawTitle() {
 }
 var last = performance.now();
 function frame2(now) {
+  if (view.width !== stage.clientWidth || view.height !== stage.clientHeight) resize();
   advance(now - last);
   last = now;
   const inLevel = ["play", "pause", "turn", "win"].includes(screen);
@@ -2050,7 +2056,19 @@ $("map-back").onclick = () => show("title");
 $("choose-back").onclick = showMap;
 $("choose-wardrobe").onclick = () => showCloset("choose");
 $("wardrobe-back").onclick = () => ({ title: () => show("title"), choose: showChoice, map: showMap })[closetFrom]();
-$("pause").onclick = pause;
+function onPress(id, action) {
+  let touched = -Infinity;
+  $(id).addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") {
+      touched = e.timeStamp;
+      action();
+    }
+  });
+  $(id).addEventListener("click", (e) => {
+    if (e.timeStamp - touched > 800) action();
+  });
+}
+onPress("pause", pause);
 $("resume").onclick = () => {
   input.clear();
   show("play");
@@ -2069,11 +2087,11 @@ $("next").onclick = () => {
     showChoice();
   }
 };
-$("mute").onclick = () => {
+onPress("mute", () => {
   save.muted = !save.muted;
   keep();
   showMute();
-};
+});
 addEventListener("keydown", (e) => {
   if (e.code !== "Escape") return;
   if (screen === "play") pause();
@@ -2101,6 +2119,31 @@ addEventListener("blur", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();
+});
+var zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02;
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(type, (e) => {
+    if (!zoomed()) e.preventDefault();
+  }, { passive: false });
+}
+document.addEventListener("dblclick", (e) => e.preventDefault());
+document.addEventListener("touchstart", (e) => {
+  if (screen === "play" && !e.target.closest?.("button")) e.preventDefault();
+}, { passive: false });
+document.addEventListener("touchmove", (e) => {
+  if (!zoomed() && e.cancelable && (screen === "play" || e.touches.length > 1)) e.preventDefault();
+}, { passive: false });
+window.visualViewport?.addEventListener("resize", () => {
+  const now = zoomed();
+  document.documentElement.classList.toggle("zoomed", now);
+  if (!now) return;
+  pause();
+  const tag = document.querySelector("meta[name=viewport]");
+  const content = tag.content;
+  tag.content = `${content}, minimum-scale=1`;
+  setTimeout(() => {
+    tag.content = content;
+  }, 50);
 });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("resize", resize);

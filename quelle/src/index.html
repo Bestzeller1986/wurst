@@ -9,8 +9,11 @@
 :root { --ink: #2a1f3d; --cream: #fff4dc; --sun: #ffc93c; --red: #e2483d; --grass: #62b446; --soil: #9c5b36; color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #49b6e8; }
-body { font: 17px/1.35 "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif; color: var(--ink); touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+body { font: 17px/1.35 "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif; color: var(--ink); touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* While playing, no touch may move or zoom the page. If it is zoomed anyway, two fingers can undo it. */
+.playing, .playing * { touch-action: none !important; }
+.zoomed, .zoomed * { touch-action: pinch-zoom !important; }
+#stage { touch-action: none; position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 h1, h2, p { margin: 0; font-weight: 400; }
 [hidden] { display: none !important; }
 button { font: inherit; color: var(--ink); cursor: pointer; border: 3px solid var(--ink); background: var(--cream); border-radius: 14px; padding: 8px 18px; min-height: 46px; box-shadow: 0 4px 0 var(--ink); }
