@@ -123,7 +123,8 @@ export class World {
     }
     if (f.invulnerable) return 'blocked';
     f.hp -= dmg;
-    f.flash = 5;
+    // Under constant fire it blinks instead of staying white.
+    if (this.tick - (f.flashAt ?? -99) > 9) { f.flash = 3; f.flashAt = this.tick; }
     f.seen = true;
     if (opt.slow) f.slow = Math.max(f.slow ?? 0, opt.slow);
     if (opt.burn) f.burn = Math.max(f.burn ?? 0, opt.burn);

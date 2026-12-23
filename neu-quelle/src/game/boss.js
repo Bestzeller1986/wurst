@@ -43,7 +43,7 @@ export function updateBoss(world, b) {
   ACT[b.state](world, b, p);
   b.vy = Math.min(14, b.vy + GRAVITY);
   const fell = b.vy; const was = b.ground;
-  move(world.grid, b, []);
+  move(world.grid, b, [], true); // planks do not carry him
   b.x = Math.max(b.from + 50, Math.min(b.to - 50, b.x));
   if (b.ground && !was && fell > 6) landing(world, b);
   updateRoots(world, b);
