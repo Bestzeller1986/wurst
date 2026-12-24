@@ -156,3 +156,8 @@ body:not(.touch) #pad { display: none; }
 .levels .num { flex: 1 1 0; min-width: 0; padding-inline: 0; }
 .levels > :first-child { flex: none; }
 @media (max-width: 760px) { .level { grid-template-columns: 1fr 1.12fr; gap: 12px; } .level .row { gap: 6px; } .level .row .btn { padding-inline: 8px; } }
+
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .mode { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 14px; text-align: left; background: rgba(255, 246, 224, .12); padding: 10px 14px; min-height: 118px; }
+.mode canvas { width: 92px; height: 92px; object-fit: contain; } .mode span { display: grid; gap: 4px; font-size: 18px; } .mode .big { font-size: clamp(16px, 2.3vw, 26px); color: var(--senf); } .mode small { font-size: 16px; color: #cfc4b0; }
+@media (hover: hover) { .mode:hover { background: rgba(255, 198, 26, .24); } }
+.sum .mine { color: var(--senf); }

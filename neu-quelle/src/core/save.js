@@ -4,11 +4,12 @@ import { WEAPONS, GUNS, MELEE, UPGRADE_PRICE, upgradesFor } from '../data/weapon
 import { levelOpen } from '../data/levels.js';
 import { EASE } from '../data/ease.js';
 import { FEATS } from '../data/feats.js';
+import { ranking, winners } from '../game/modes.js';
 
 const KEY = 'wurst-neubau';
 const fresh = () => ({
   v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', ups: {},
-  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, wolves: 0, spits: 0, worms: 0, tofus: 0, rush: 0, rushClean: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
+  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, wolves: 0, spits: 0, worms: 0, tofus: 0, rush: 0, rushClean: 0, duels: 0, duelWins: 0, frags: 0, hunt: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
   best: {}, runs: [], feats: [], seen: [],
   settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1, ease: 'leicht' },
 });
@@ -53,7 +54,7 @@ export function statOf(s, name) {
   if (name === 'heroWins') return s.stats.heroWins.length;
   if (name === 'heroes') return HERO_IDS.filter((id) => isOpen(s, HEROES[id])).length;
   if (name === 'upgrades') return Object.values(s.ups).reduce((n, u) => n + Object.values(u).reduce((a, b) => a + b, 0), 0);
-  if (name === 'score') return Math.max(0, ...Object.entries(s.best).filter(([id]) => id !== 'horde' && id !== 'rush').map(([, b]) => b?.score ?? 0));
+  if (name === 'score') return Math.max(0, ...Object.entries(s.best).filter(([id]) => !['horde', 'rush', 'jagd'].includes(id)).map(([, b]) => b?.score ?? 0));
   if (name.startsWith('found.')) return s.stats.found[name.slice(6)] ? 1 : 0;
   return s.stats[name] ?? 0;
 }
@@ -81,7 +82,7 @@ export function news(s) {
 
 /** Books progress from a running level into the save. Only the difference since the last call is added. */
 export class Run {
-  constructor(save, world, hero) { this.save = save; this.world = world; this.hero = hero; this.was = { kills: 0, scrap: 0, xp: 0, deaths: 0 }; this.closed = false; }
+  constructor(save, world, hero, me = world.players[0]) { this.me = me; this.save = save; this.world = world; this.hero = hero; this.was = { kills: 0, scrap: 0, xp: 0, deaths: 0 }; this.closed = false; }
   flush() {
     const { save: s, world: w, was } = this;
     s.stats.kills += w.kills - was.kills; s.stats.deaths += w.deaths - was.deaths; s.xp += w.xp - was.xp;
@@ -92,22 +93,36 @@ export class Run {
     for (const n of w.secrets) { const key = `${w.level.id}#${n}`; if (!s.stats.secretIds.includes(key)) s.stats.secretIds.push(key); }
     return store(s);
   }
+  /** Everybody's place in the arena or in a shared challenge. */
+  board() { const best = winners(this.world); return ranking(this.world).map((p) => ({ name: p.name || HEROES[p.hero.id].name, hero: p.hero.id, frags: p.frags, lost: p.lost, points: p.points, me: p === this.me, won: best.includes(p), robot: !!p.brain })); }
+  /** The arena knows no points and no personal best, only winners. */
+  duel() {
+    const { save: s, world: w, me } = this; const won = winners(w).includes(me);
+    const before = levelOf(s.xp - this.was.xp); w.kills = 0; w.deaths = me.lost; w.xp = 25 + me.frags * 8 + (won ? 50 : 0); w.scrap = 8 + me.frags * 2;
+    s.stats.duels++; if (won) s.stats.duelWins++; s.stats.frags += me.frags; this.flush();
+    this.result = { level: w.level.id, versus: true, won, tie: won && winners(w).length > 1, hero: me.hero.id, board: this.board(), time: Math.round(w.tick / 60), scrap: w.scrap, xp: w.xp, levelBefore: before, levelNow: levelOf(s.xp), news: news(s) };
+    this.stored = store(s); return this.result;
+  }
   /** Ends the level. Returns what the result screen shows. */
   finish() {
     const { save: s, world: w } = this;
     if (this.closed) return this.result;
     this.closed = true;
+    if (w.level.versus) return this.duel();
     const time = Math.round(w.tick / 60); const waves = w.level.survival ? w.arenas[0].wave : 0; const rounds = w.level.id === 'rush' ? w.level.rush.length : 0;
     const parts = [['Gegner und Kombos', w.score]];
     const add = (name, n) => { if (n > 0) { parts.push([name, n]); w.score += n; } };
     if (rounds) add('Zeitbonus', Math.max(0, 600 - time) * 40);
-    if (!waves) {
+    const hunt = w.level.mode === 'hunt';
+    if (hunt) add(`Schwierigkeit ${w.ease.name}`, Math.round(w.score * (w.ease.points - 1)));
+    if (!waves && !hunt) {
     add('Zeitbonus', Math.max(0, w.level.par - time) * 20);
     if (!w.deaths) add('Nicht gestorben', 5000);
     if (!rounds && w.secrets.size === w.level.secrets) add('Alle Verstecke', 3000);
     }
     const before = levelOf(s.xp - (this.was.xp));
-    if (waves) s.stats.wave = Math.max(s.stats.wave, waves);
+    if (hunt) s.stats.hunt = Math.max(s.stats.hunt, w.score);
+    else if (waves) s.stats.wave = Math.max(s.stats.wave, waves);
     else if (rounds) { s.stats.bosses += rounds; s.stats.kings += w.level.rush.filter((r) => r.king).length; s.stats.wolves += w.level.rush.filter((r) => r.wolf).length; s.stats.spits += w.level.rush.filter((r) => r.spit).length; s.stats.worms += w.level.rush.filter((r) => r.worm).length; s.stats.tofus += w.level.rush.filter((r) => r.tofu).length; s.stats.rush++; if (!w.deaths) s.stats.rushClean++; } else {
     s.stats.wins++; if (w.bossDown) { s.stats.bosses += w.level.rush?.length ?? 1; if (w.boss?.def.tofu) s.stats.tofus++; if (w.boss?.def.king) s.stats.kings++; if (w.boss?.def.wolf) s.stats.wolves++; if (w.boss?.def.spit) s.stats.spits++; if (w.boss?.def.worm) s.stats.worms++; } if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
     if (!s.stats.heroWins.includes(this.hero)) s.stats.heroWins.push(this.hero);
@@ -117,7 +132,7 @@ export class Run {
     const run = { score: w.score, time, kills: w.kills, combo: w.bestCombo, hero: this.hero, level: w.level.id, deaths: w.deaths, wave: waves, day: new Date().toISOString().slice(0, 10) };
     s.best[w.level.id] = { score: Math.max(old?.score ?? 0, run.score), time: Math.min(old?.time ?? 1e9, time), kills: Math.max(old?.kills ?? 0, run.kills), combo: Math.max(old?.combo ?? 0, run.combo), wave: Math.max(old?.wave ?? 0, waves) };
     s.runs = [...s.runs, run].sort((a, b) => b.score - a.score).filter((r, i, all) => all.slice(0, i).filter((q) => q.level === r.level).length < 5);
-    this.result = { ...run, parts, secrets: w.secrets.size, allSecrets: w.level.secrets, scrap: w.scrap, xp: w.xp, record: !old || run.score > old.score, levelBefore: before, levelNow: levelOf(s.xp), news: news(s) };
+    this.result = { ...run, parts, secrets: w.secrets.size, allSecrets: w.level.secrets, scrap: w.scrap, xp: w.xp, record: !old || run.score > old.score, levelBefore: before, levelNow: levelOf(s.xp), news: news(s), board: hunt && w.players.length > 1 ? this.board() : null };
     this.stored = store(s);
     return this.result;
   }

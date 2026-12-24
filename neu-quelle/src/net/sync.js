@@ -9,7 +9,7 @@ import { updateShots } from '../game/shots.js';
 const r1 = (n) => Math.round(n * 10) / 10;
 const r2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
-const HERO = ['x', 'y', 'vx', 'vy', 'face', 'aim', 'hp', 'dead', 'wait', 'gun', 'reload', 'reloadLen', 'swing', 'swingLen', 'swingAim', 'special', 'specialCool', 'dash', 'oven', 'slide', 'flying', 'ground', 'fuel', 'hurt', 'safe', 'stride', 'kick', 'warp', 'hits', 'away', 'h'];
+const HERO = ['x', 'y', 'vx', 'vy', 'face', 'aim', 'hp', 'dead', 'wait', 'gun', 'reload', 'reloadLen', 'swing', 'swingLen', 'swingAim', 'special', 'specialCool', 'dash', 'oven', 'slide', 'flying', 'ground', 'fuel', 'hurt', 'safe', 'stride', 'kick', 'warp', 'hits', 'away', 'h', 'slow', 'frags', 'lost', 'points'];
 const BOSS = ['x', 'y', 'h', 'vx', 'vy', 'face', 'hp', 'awake', 'dead', 'state', 't', 'mood', 'last', 'flash', 'ground'];
 const TEAM = ['score', 'combo', 'bestCombo', 'kills', 'deaths', 'scrap', 'xp', 'slowmo', 'shake', 'outro', 'done', 'bossDown', 'tick', 'round'];
 const pack = (o, keys) => keys.map((k) => (typeof o[k] === 'number' ? r2(o[k]) : o[k]));
@@ -39,8 +39,8 @@ export function snapshot(world, slot, events) {
     t: 's', w: pack(world, TEAM), c: [world.checkpoint.x, world.checkpoint.y],
     p: world.players.map((p) => [pack(p, HERO), p.guns]),
     f: world.foes.map((f) => [f.id, f.kind, r1(f.x), r1(f.y), r2(f.vx), r2(f.vy), f.face, f.state, f.t, r1(f.hp), f.maxHp, f.stun, f.slow, +f.active, +f.seen, +!!f.ground]),
-    s: world.shots.filter((s) => s.by !== me?.id).slice(0, 140).map((s) => [s.id, s.kind, s.side, r1(s.x), r1(s.y), r2(s.vx), r2(s.vy), r1(s.r), s.g, s.life, s.t, s.radius ?? 0, s.accel ?? 0]),
-    q: world.pickups.map((q) => [q.id, q.kind, r1(q.x), r1(q.y), +!!q.fixed, +!!q.open]),
+    s: world.shots.filter((s) => s.by !== me?.id).slice(0, 140).map((s) => [s.id, s.kind, s.side, r1(s.x), r1(s.y), r2(s.vx), r2(s.vy), r1(s.r), s.g, s.life, s.t, s.radius ?? 0, s.accel ?? 0, s.by ?? 0]),
+    q: world.pickups.map((q) => [q.id, q.kind, r1(q.x), r1(q.y), +!!q.fixed, +!!q.open, q.weapon ?? 0]),
     b: world.boss ? [pack(world.boss, BOSS), world.boss.roots.map((r) => [r1(r.x), r.t])] : null,
     k: world.stalaks.map((s) => [r1(s.y), s.state]), o: world.barrels.map((b) => (b.dead ? -1 : b.fuse ?? 0)), a: world.arenas.map((a) => [a.state, a.wave]), h: world.checks.map((c) => +c.on),
     u: world.turrets.map((t) => [t.id, r1(t.x), r1(t.y), t.face, t.life, t.cool]), l: world.clouds.map((c) => [c.kind, c.x, c.y, c.w, c.h, c.life]),
@@ -59,11 +59,11 @@ export function apply(world, slot, m) {
   m.p.forEach(([list, guns], i) => {
     const p = world.players[i];
     if (!p) return;
-    const more = guns.length > p.guns.length;
-    if (more) p.guns = [...guns];
+    const more = guns.length > p.guns.length || (guns.length === p.guns.length && guns.join() !== p.guns.join());
+    if (more || guns.length < p.guns.length) { p.guns = [...guns]; p.gun = Math.min(p.gun, guns.length - 1); }
     if (i === slot) {
       const v = {}; unpack(v, HERO, list);
-      p.hp = v.hp; p.away = v.away; p.safe = Math.max(p.safe, v.safe); p.oven = v.oven; p.wait = v.wait;
+      p.hp = v.hp; p.away = v.away; p.frags = v.frags; p.lost = v.lost; p.points = v.points; p.slow = v.slow; p.safe = Math.max(p.safe, v.safe); p.oven = v.oven; p.wait = v.wait;
       if (more) { p.gun = guns.length - 1; p.reload = 0; }
       if (v.hits !== p.hits) { p.hits = v.hits; p.hurt = v.hurt; p.vx = v.vx; p.vy = v.vy; }
       if (v.warp !== p.warp) { p.warp = v.warp; p.x = v.x; p.y = v.y; p.vx = p.vy = 0; p.reload = 0; p.fuel = 600; p.slide = p.dash = p.special = 0; p.shell = null; p.h = p.hero.h; }
@@ -83,9 +83,9 @@ export function apply(world, slot, m) {
     return Object.assign(f, { tx: x, ty: y, vx, vy, face, state, t, hp, maxHp, stun, slow, active: !!active, seen: !!seen, ground: !!ground });
   });
   const mine = world.players[slot].id;
-  world.shots = world.shots.filter((s) => s.by === mine).concat(m.s.map(([id, kind, side, x, y, vx, vy, r, g, life, t, radius, accel]) => ({ id, kind, side, x, y, vx, vy, r, g, life, t, radius, accel, remote: true, pierce: true, hitBy: new Set() })));
+  world.shots = world.shots.filter((s) => s.by === mine).concat(m.s.map(([id, kind, side, x, y, vx, vy, r, g, life, t, radius, accel, by]) => ({ by, id, kind, side, x, y, vx, vy, r, g, life, t, radius, accel, remote: true, pierce: true, hitBy: new Set() })));
   const things = new Map(world.pickups.map((q) => [q.id, q]));
-  world.pickups = m.q.map(([id, kind, x, y, fixed, open]) => { const q = things.get(id) ?? { id, x, y, w: 12, h: 12 }; return Object.assign(q, { kind, tx: x, ty: y, fixed: !!fixed, open: !!open }); });
+  world.pickups = m.q.map(([id, kind, x, y, fixed, open, weapon]) => { const q = things.get(id) ?? { id, x, y, w: 12, h: 12 }; return Object.assign(q, { kind, weapon: weapon || undefined, tx: x, ty: y, fixed: !!fixed, open: !!open }); });
   if (world.level.rush && world.round !== round) world.summon(world.round);
   const b = world.boss;
   if (b && m.b) { const { x, y, hp } = b; unpack(b, BOSS, m.b[0]); if (b.hp < hp) b.pain = (b.pain ?? 0) + hp - b.hp; b.tx = b.x; b.ty = b.y; if (Math.hypot(b.x - x, b.y - y) < 120) { b.x = x; b.y = y; } b.roots = m.b[1].map(([rx, t]) => ({ x: rx, t })); }
@@ -103,6 +103,7 @@ export function apply(world, slot, m) {
 /** One tick on a guest's device between two pictures from the host. */
 export function guestStep(world, slot, input) {
   world.events = [];
+  if (world.level.versus) world.freeze = 0;
   if (world.shake > 0) world.shake = Math.max(0, world.shake - 0.6);
   if (world.freeze > 0) { world.freeze--; return; }
   world.tick++;

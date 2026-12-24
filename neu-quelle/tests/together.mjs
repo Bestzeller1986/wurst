@@ -44,6 +44,12 @@ try {
   const stay = [host, guests[0], ...guests.slice(2)]; await Promise.all(stay.map((p) => p.waitForFunction(() => spiel.mode === 'result', null, { timeout: 60000 }))); say('Sieg über den Boss bei allen');
   const xp = await Promise.all(stay.map((p) => p.evaluate(() => spiel.save.xp))); assert.ok(xp.every((x) => x === xp[0] && x > 0), xp.join());
   await Promise.all(stay.map((p) => p.getByRole('button', { name: 'Zurück zum Raum' }).click())); await host.waitForFunction((n) => spiel.room.members.length === n && document.querySelector('.roomcode'), stay.length); say('danach alle zurück im Raum');
+  // The same room once more, this time against each other.
+  await Promise.all(stay.map((p) => p.evaluate(() => { spiel.input.read = () => ({}); })));
+  await host.getByRole('button', { name: /^Spielart/ }).click(); await host.getByRole('button', { name: 'Arena Fallobstwiese' }).click(); await host.getByRole('button', { name: /Los geht/ }).click(); await Promise.all(stay.map(playing)); assert.deepEqual(await Promise.all(stay.map((p) => p.evaluate(() => [spiel.world.level.id, spiel.world.players.length]))), stay.map(() => ['duell-3', stay.length]));
+  await host.evaluate(() => { const w = spiel.world; w.damage(w.players[1], 9999, { by: w.players[0].id, x: 0 }); w.players[1].safe = 0; w.damage(w.players[1], 9999, { by: w.players[0].id, x: 0 }); w.players[0].frags = 10; });
+  await Promise.all(stay.map((p) => p.waitForFunction(() => spiel.mode === 'result', null, { timeout: 30000 }))); const ends = await Promise.all(stay.map((p) => p.evaluate(() => [spiel.run.result.won, spiel.run.result.board.find((q) => q.won).name]))); assert.deepEqual(ends.map(([won]) => won), stay.map((_, i) => i === 0)); assert.equal(new Set(ends.map(([, n]) => n)).size, 1); say('Battle Arena: alle sehen denselben Sieger');
+  await Promise.all(stay.map((p) => p.getByRole('button', { name: 'Zurück zum Raum' }).click())); await host.waitForFunction((n) => spiel.room.members.length === n && document.querySelector('.roomcode'), stay.length);
   await host.getByRole('button', { name: 'Raum verlassen' }).click(); await guests[0].getByText('Der Raum wurde geschlossen').waitFor({ timeout: 15000 }); say('Raum schließen wird erklärt');
   assert.deepEqual(errors, []);
 } catch (e) { console.log('FAIL', e.message.split('\n').slice(0, 5).join(' '), errors.slice(0, 3)); process.exitCode = 1; }

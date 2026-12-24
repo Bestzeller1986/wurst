@@ -30,7 +30,7 @@ const touch = async (page) => { const cdp = await page.context().newCDPSession(p
 const middle = async (page, key) => { const b = await page.locator(`[data-key=${key}]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 await check('jeder Menüpunkt öffnet und führt zurück', PC, async (page) => {
-  for (const [name, title] of [['Kampagne', 'Kampagne'], ['Überleben', 'Überleben'], ['Charaktere', 'Charaktere'], ['Waffenarsenal', 'Waffenarsenal'], ['Bestwerte', 'Bestwerte'], ['Erfolge', 'Erfolge'], ['Einstellungen', 'Einstellungen']]) { await page.getByRole('button', { name }).click(); await page.getByRole('heading', { name: title }).first().waitFor(); await page.getByRole('button', { name: 'Zurück' }).click(); await page.waitForSelector('.logo'); }
+  for (const [name, title] of [['Kampagne', 'Kampagne'], ['Spielarten', 'Spielarten'], ['Charaktere', 'Charaktere'], ['Waffenarsenal', 'Waffenarsenal'], ['Bestwerte', 'Bestwerte'], ['Erfolge', 'Erfolge'], ['Einstellungen', 'Einstellungen']]) { await page.getByRole('button', { name }).click(); await page.getByRole('heading', { name: title }).first().waitFor(); await page.getByRole('button', { name: 'Zurück' }).click(); await page.waitForSelector('.logo'); }
 });
 await check('Figur und Waffe wählen, gesperrte nicht, bleibt gespeichert', PC, async (page) => {
   await page.getByRole('button', { name: 'Charaktere' }).click();
@@ -109,21 +109,37 @@ await check('iPhone: Schwierigkeit in der Kampagne und mitten im Level ändern',
   await b('Zurück').tap(); await b('Weiter').tap(); if (await page.evaluate(() => spiel.mode) !== 'play') throw new Error('Geht nicht weiter');
 });
 await check('jedes Level lässt sich von vorn bis hinten zeichnen', PC, async (page) => {
-  for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3', '2-4', '2-5', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3', '4-4', '4-5', '5-1', '5-2', '5-3', '5-4', '5-5', 'horde', 'rush']) {
+  for (const id of ['1-1', '1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3', '2-4', '2-5', '3-1', '3-2', '3-3', '3-4', '3-5', '4-1', '4-2', '4-3', '4-4', '4-5', '5-1', '5-2', '5-3', '5-4', '5-5', 'jagd', 'duell-1', 'duell-2', 'duell-3', 'horde', 'rush']) {
     await page.evaluate((id) => spiel.app.start(id), id); await page.waitForFunction((id) => spiel.mode === 'play' && spiel.world.level.id === id, id, { timeout: 30000 });
     // Every trap, every enemy and every kind of shot comes into the picture, and the clock runs.
     await page.evaluate(() => { const g = spiel; const w = g.world; for (let x = 60; x < w.grid.w * 24; x += 300) { const y = w.grid.floorBelow(x, 0); g.me.x = x; g.me.y = y ?? 300; g.me.vy = 0; g.me.hp = g.me.maxHp; g.me.dead = false; for (let i = 0; i < 24; i++) { g.tick(); if (g.mode !== 'play') return; if (i % 6 === 0) g.render.draw(w, g.me); } } });
   }
 });
 await check('iPhone: Überleben startet, zählt Wellen und endet mit dem Ergebnis', PHONE, async (page) => {
-  await page.getByRole('button', { name: 'Überleben' }).tap(); await page.screenshot({ path: '/tmp/h1.png' }); await page.getByRole('button', { name: 'Los geht’s' }).tap();
+  await page.getByRole('button', { name: 'Spielarten' }).tap(); await page.getByRole('button', { name: 'Überleben' }).tap(); await page.screenshot({ path: '/tmp/h1.png' }); await page.getByRole('button', { name: 'Los geht’s' }).tap();
   await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.arenas[0].wave === 1, null, { timeout: 30000 }); await page.waitForTimeout(700); await page.getByText('Welle 1: noch').waitFor(); await page.screenshot({ path: '/tmp/h2.png' });
   await page.evaluate(() => { spiel.me.safe = 0; spiel.world.damage(spiel.me, 999, { x: 0 }); }); await page.getByText('Welle 1 erreicht').waitFor({ timeout: 15000 }); await page.screenshot({ path: '/tmp/h3.png' });
   await page.getByRole('button', { name: 'Nochmal' }).tap(); await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.level.id === 'horde', null, { timeout: 30000 });
   if (await page.evaluate(() => spiel.save.level) !== '1-1') throw new Error('Kampagne verstellt');
 });
+await check('iPhone: Battle Arena gegen den Computer, von der Auswahl bis zum Ergebnis', PHONE, async (page) => {
+  await page.getByRole('button', { name: 'Spielarten' }).tap(); await page.waitForTimeout(100); await page.screenshot({ path: '/tmp/a0.png' }); await page.getByRole('button', { name: 'Battle Arena' }).tap(); await page.getByRole('button', { name: 'Arena Großküche' }).tap(); await page.waitForTimeout(100); await page.screenshot({ path: '/tmp/a1.png' });
+  const go = page.getByRole('button', { name: 'Los geht’s' }); const box = await go.boundingBox(); assert.ok(box.y + box.height <= 390, 'Knopf im Bild'); await go.tap(); await page.waitForFunction(() => spiel.mode === 'play', null, { timeout: 40000 });
+  assert.deepEqual(await page.evaluate(() => [spiel.world.players.length, spiel.world.level.id]), [4, 'duell-2']);
+  await page.evaluate(() => { spiel.input.read = () => ({}); for (let i = 0; i < 1500; i++) { spiel.me.hp = Math.max(spiel.me.hp, 60); spiel.tick(); } }); await page.waitForTimeout(100); await page.screenshot({ path: '/tmp/a2.png' }); assert.match(await page.locator('#hud').textContent(), /du: \d+ von 10/);
+  await page.evaluate(() => { spiel.me.frags = 10; for (let i = 0; i < 230 && spiel.mode === 'play'; i++) spiel.tick(); }); await page.getByText('Gewonnen!').first().waitFor(); await page.waitForTimeout(100); await page.screenshot({ path: '/tmp/a3.png' }); assert.equal(await page.evaluate(() => spiel.save.stats.duelWins), 1);
+});
+await check('iPhone: High Score Challenge zählt Punkte und merkt sich den Bestwert', PHONE, async (page) => {
+  await page.getByRole('button', { name: 'Spielarten' }).tap(); await page.getByRole('button', { name: 'High Score Challenge' }).tap(); await page.waitForTimeout(100); await page.screenshot({ path: '/tmp/j1.png' }); await page.getByRole('button', { name: 'Los geht’s' }).tap(); await page.waitForFunction(() => spiel.mode === 'play', null, { timeout: 40000 });
+  await page.evaluate(() => { spiel.input.read = () => ({}); for (let i = 0; i < 3000; i++) { spiel.me.hp = spiel.me.maxHp; if (i % 300 === 0) for (const f of spiel.world.foes) spiel.world.damage(f, 999, { by: spiel.me.id }); spiel.tick(); } }); await page.waitForTimeout(100); await page.screenshot({ path: '/tmp/j2.png' });
+  await page.evaluate(() => { spiel.world.tick = 180 * 60 - 5; for (let i = 0; i < 260 && spiel.mode === 'play'; i++) spiel.tick(); }); await page.getByText('Zeit ist um!').waitFor(); const best = await page.evaluate(() => spiel.save.best.jagd.score); assert.ok(best > 0); await page.getByRole('button', { name: 'Hauptmenü' }).tap(); await page.getByRole('button', { name: 'Bestwerte' }).tap(); await page.getByText(/High Score Challenge: [\d.]+ Punkte/).waitFor();
+});
+await check('iPhone: im Überleben bleibt die Figur im Bild, auch ganz am Rand', PHONE, async (page) => {
+  await page.evaluate(() => spiel.app.start('horde')); await page.waitForFunction(() => spiel.mode === 'play', null, { timeout: 40000 });
+  for (const way of [1, -1]) { const at = await page.evaluate((x) => { spiel.input.read = () => ({ x }); for (let i = 0; i < 700; i++) { spiel.me.hp = spiel.me.maxHp; spiel.tick(); } spiel.render.draw(spiel.world, spiel.me); return [spiel.me.x - spiel.render.cam.x, spiel.render.vw]; }, way); assert.ok(at[0] > 0 && at[0] < at[1], at.join()); }
+});
 await check('iPhone: Boss-Rennen startet, bringt den nächsten Boss und endet mit der Zeit', PHONE, async (page) => {
-  await page.screenshot({ path: '/tmp/r0.png' }); await page.getByRole('button', { name: 'Boss-Rennen' }).tap(); await page.screenshot({ path: '/tmp/r1.png' }); const go = page.getByRole('button', { name: 'Los geht’s' }); const box = await go.boundingBox(); if (box.y + box.height > 390) throw new Error('Knopf unter dem Rand'); await go.tap();
+  await page.screenshot({ path: '/tmp/r0.png' }); await page.getByRole('button', { name: 'Spielarten' }).tap(); await page.getByRole('button', { name: 'Boss-Rennen' }).tap(); await page.screenshot({ path: '/tmp/r1.png' }); const go = page.getByRole('button', { name: 'Los geht’s' }); const box = await go.boundingBox(); if (box.y + box.height > 390) throw new Error('Knopf unter dem Rand'); await go.tap();
   await page.waitForFunction(() => spiel.mode === 'play', null, { timeout: 30000 }); const seen = [];
   for (let n = 0; n < 8; n++) { await page.evaluate(() => { const g = spiel; for (let i = 0; i < 900 && !(g.world.boss.awake && g.world.boss.state === 'rest'); i++) { g.me.hp = g.me.maxHp; g.tick(); } }); await page.waitForTimeout(150); seen.push(await page.locator('.boss:not([hidden]) .big').first().textContent()); if (n === 3) await page.screenshot({ path: '/tmp/r2.png' }); await page.evaluate(() => { const g = spiel; g.world.boss.hp = 0; for (let i = 0; i < 230; i++) { g.me.hp = g.me.maxHp; g.tick(); } }); if (n === 0) { await page.waitForTimeout(100); await page.getByText('Runde 1 von 8 geschafft').waitFor(); await page.screenshot({ path: '/tmp/r3.png' }); } }
   assert.equal(new Set(seen).size, 8, seen.join()); await page.getByText('Alle Bosse in').waitFor({ timeout: 15000 }); await page.screenshot({ path: '/tmp/r4.png' }); for (const el of [page.getByText('Alle Bosse in'), page.getByRole('button', { name: 'Nochmal' })]) { const b = await el.boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= 390, 'Ergebnis ragt hinaus'); }

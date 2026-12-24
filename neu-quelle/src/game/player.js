@@ -4,6 +4,7 @@ import { tuned } from '../data/weapons.js';
 import { fireGun, explode, ring, shoot } from './shots.js';
 import { gustAt, BALL } from './world.js';
 import { shoulderOf, muzzle } from './hold.js';
+import { spawnPoint } from './modes.js';
 
 const GRAVITY = 0.62;
 export const FUEL = 600; // ten seconds of flight
@@ -13,18 +14,20 @@ export function newPlayer(world, heroId, loadout, slot) {
   const hero = { id: heroId, ...HEROES[heroId] };
   const guns = [...loadout.guns];
   if (hero.signature && !guns.includes(hero.signature)) guns.unshift(hero.signature);
-  const at = world.checkpoint;
+  const spot = world.level.spawns?.[slot % world.level.spawns.length]; const at = spot ? { x: (spot[0] + 0.5) * T - slot * 18, y: spot[1] * T } : world.checkpoint;
   return {
     isHero: true, id: world.nextId++, slot, hero, x: at.x + slot * 18, y: at.y, vx: 0, vy: 0, w: hero.w, h: hero.h, face: 1, ground: false, wall: 0,
     hp: hero.hp, maxHp: hero.hp, safe: 60, hurt: 0, dead: false, wait: 0, warp: 0, hits: 0, name: loadout.name ?? '',
     guns, gun: 0, melee: loadout.melee ?? 'faust', ups: loadout.ups ?? {}, ammo: {}, cool: 0, reload: 0, kick: 0, spin: 0,
     swing: 0, swingLen: 1, swingHit: null, aim: 0, jumps: 0, coyote: 0, buffer: 0, held: {}, fuel: FUEL, flying: false,
-    slide: 0, slideCool: 0, special: 0, specialCool: 0, oven: 0, dash: 0, stride: 0, home: { x: at.x, y: at.y },
+    slide: 0, slideCool: 0, special: 0, specialCool: 0, oven: 0, dash: 0, stride: 0, kit: [...guns], slow: 0, frags: 0, lost: 0, points: 0, home: { x: at.x, y: at.y },
   };
 }
 
 export function respawn(world, p) {
-  p.dead = false; p.hp = p.maxHp; p.x = world.checkpoint.x + p.slot * 18; p.y = world.checkpoint.y; p.vx = p.vy = 0; p.safe = 110; p.reload = 0; p.fuel = FUEL; p.special = p.dash = p.oven = p.slide = 0; p.shell = null; p.h = p.hero.h;
+  const at = spawnPoint(world, p); p.dead = false; p.hp = p.maxHp; p.x = at.x + (world.level.spawns ? 0 : p.slot * 18); p.y = at.y; p.slow = 0;
+  if (world.level.versus) { p.guns = [...p.kit]; p.gun = 0; p.ammo = {}; }
+  p.vx = p.vy = 0; p.safe = 110; p.reload = 0; p.fuel = FUEL; p.special = p.dash = p.oven = p.slide = 0; p.shell = null; p.h = p.hero.h;
   p.home = { x: p.x, y: p.y };
   for (const s of world.shots) if (s.side === 'foe') s.life = 0;
   world.emit('poof', p.x, p.y - 24);
@@ -46,7 +49,7 @@ function aimAngle(world, p, input) {
   // On touch screens the gun helps a little with finding the target.
   const [sx, sy] = shoulderOf(p);
   let best = null; let least = 1;
-  for (const f of world.targets('hero')) {
+  for (const f of world.targets('hero', p.id)) {
     const dx = f.x - sx; const dy = f.y - f.h / 2 - sy; const d = Math.hypot(dx, dy);
     const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - a), Math.cos(Math.atan2(dy, dx) - a)));
     if (d > 420 || turn > world.ease.aim || !world.grid.clear(sx, sy, f.x, f.y - f.h / 2)) continue;
@@ -76,7 +79,7 @@ export function updatePlayer(world, p, input) {
   const hero = p.hero;
   const pressed = (key) => input[key] && !p.held[key];
   const jump = pressed('jump'); const swap = pressed('swap'); const special = pressed('special'); const melee = pressed('melee');
-  for (const key of ['safe', 'hurt', 'cool', 'specialCool', 'slideCool', 'coyote', 'buffer', 'oven']) if (p[key] > 0) p[key]--;
+  for (const key of ['safe', 'hurt', 'cool', 'specialCool', 'slideCool', 'coyote', 'buffer', 'oven', 'slow']) if (p[key] > 0) p[key]--;
   p.kick *= 0.8;
   p.held = { jump: input.jump, swap: input.swap, special: input.special, melee: input.melee };
   const x = Math.abs(input.x ?? 0) > 0.25 ? Math.sign(input.x) * Math.min(1, Math.abs(input.x) * 1.2) : 0;
@@ -95,7 +98,7 @@ export function updatePlayer(world, p, input) {
     if (down && p.ground && Math.abs(p.vx) > 1.6 && !p.slideCool) {
       p.slide = 24; p.slideDir = Math.sign(p.vx); p.h = 26; p.safe = Math.max(p.safe, 18); world.emit('slide', p.x, p.y, { dir: p.slideDir });
     }
-    const top = hero.speed * (p.special > 0 && hero.id === 'sausage' ? 1.25 : 1);
+    const top = hero.speed * (p.special > 0 && hero.id === 'sausage' ? 1.25 : 1) * (p.slow > 0 ? 0.6 : 1);
     const want = p.hurt > 8 ? p.vx : x * top;
     const icy = p.ground && !p.on && world.grid.at(Math.floor(p.x / T), Math.floor((p.y + 4) / T)) === 'I';
     const change = icy ? 0.14 : p.ground ? 0.6 : 0.42;
@@ -152,7 +155,7 @@ export function updatePlayer(world, p, input) {
     p.safe = Math.max(p.safe, 2);
     const v = hero.id === 'bruce' ? 13 : 8.5;
     p.vx = p.face * v; if (hero.id === 'bruce') p.vy = 0;
-    for (const f of world.targets('hero')) {
+    for (const f of world.targets('hero', p.id)) {
       if (p.dashHit.has(f.id) || Math.abs(f.x - p.x) > f.w / 2 + 26 || f.y < p.y - 66 || f.y - f.h > p.y) continue;
       p.dashHit.add(f.id);
       world.damage(f, hero.id === 'bruce' ? 70 : 85, { x: p.x - p.face * 20, push: 9, up: 5, by: p.id, blast: true });
@@ -168,6 +171,7 @@ export function updatePlayer(world, p, input) {
   move(world.grid, p, world.movers, drop);
   if (p.ground && !was && fell > 5) world.emit('land', p.x, p.y, { hard: fell > 11 });
   for (const b of world.bounces) if (fell > 0.5 && Math.abs(p.x - b.x) < 24 && p.y > b.y - 24 && p.y <= b.y + 2) { p.y = b.y - 24; p.vy = -17.2; p.rising = false; p.ground = false; p.jumps = 0; b.t = 14; world.emit('bounce', b.x, b.y - 20); }
+  if (world.level.mode && p.y < 4 * T) { p.y = 4 * T; p.vy = Math.max(0, p.vy); } // the sky ends somewhere
   if (p.dash > 0 && p.wall) { p.dash = 0; world.shakeBy(6); world.emit('smash', p.x + p.wall * 14, p.y - 24); }
   if (p.ground && (!p.on || p.on.belt) && !p.plank && world.tick % 20 === 0 && world.grid.solidPx(p.x - 12, p.y + 4) && world.grid.solidPx(p.x + 12, p.y + 4)) p.home = { x: p.x, y: p.y };
   if (p.ground) { const before = p.stride; p.stride += Math.abs(p.vx) * 0.052; if (Math.floor(before / 4) !== Math.floor(p.stride / 4) && Math.abs(p.vx) > 1) world.emit('step', p.x, p.y); }
@@ -177,7 +181,7 @@ export function updatePlayer(world, p, input) {
   if (p.special > 0) runSpecial(world, p);
 
   // Spines sting everyone who comes too close.
-  if (hero.thorns && world.tick % 25 === 0) for (const f of world.targets('hero')) if (Math.abs(f.x - p.x) < f.w / 2 + 20 && Math.abs(f.y - p.y) < 40) { world.damage(f, hero.thorns, { x: p.x, push: 3, by: p.id, pierce: true }); world.emit('spark', f.x, f.y - f.h / 2, { a: 0 }); }
+  if (hero.thorns && world.tick % 25 === 0) for (const f of world.targets('hero', p.id)) if (Math.abs(f.x - p.x) < f.w / 2 + 20 && Math.abs(f.y - p.y) < 40) { world.damage(f, hero.thorns, { x: p.x, push: 3, by: p.id, pierce: true }); world.emit('spark', f.x, f.y - f.h / 2, { a: 0 }); }
 }
 
 function useWeapons(world, p, input, melee, swap) {
@@ -191,7 +195,7 @@ function useWeapons(world, p, input, melee, swap) {
 
   const blade = meleeOf(p);
   // One button is enough: whoever stands right in front gets the melee weapon.
-  const close = input.auto && input.fire && p.swing <= 0 && world.targets('hero').some((f) => !f.def?.fly && (f.x - p.x) * p.face > -8 && Math.abs(f.x - p.x) < f.w / 2 + blade.range * 0.62 && Math.abs(f.y - p.y) < 34);
+  const close = input.auto && input.fire && p.swing <= 0 && world.targets('hero', p.id).some((f) => !f.def?.fly && (f.x - p.x) * p.face > -8 && Math.abs(f.x - p.x) < f.w / 2 + blade.range * 0.62 && Math.abs(f.y - p.y) < 34);
   if ((melee || (blade.saw && input.melee) || close) && p.swing <= 0 && p.cool <= 4) {
     p.swing = p.swingLen = blade.rate; p.swingHit = new Set(); p.swingAim = p.aim;
     world.emit(blade.saw ? 'saw' : 'swing', p.x, p.y, { weapon: blade.id });
@@ -207,7 +211,7 @@ function useWeapons(world, p, input, melee, swap) {
     const [sx, sy] = shoulderOf(p);
     // A barrel stuck in a wall shoots from the shoulder instead.
     // The same goes for an enemy who stands closer than the barrel is long.
-    const close = world.targets('hero').some((f) => [0.15, 0.5, 0.85].some((k) => { const px = sx + (x - sx) * k; const py = sy + (y - sy) * k; return Math.abs(px - f.x) < f.w / 2 + 3 && py > f.y - f.h - 3 && py < f.y + 3; }));
+    const close = world.targets('hero', p.id).some((f) => [0.15, 0.5, 0.85].some((k) => { const px = sx + (x - sx) * k; const py = sy + (y - sy) * k; return Math.abs(px - f.x) < f.w / 2 + 3 && py > f.y - f.h - 3 && py < f.y + 3; }));
     const free = !close && world.grid.clear(sx, sy, x, y) && !world.grid.solidPx(x, y);
     fireGun(world, p, g, free ? x : sx - Math.cos(p.aim) * (close ? 8 : 0), free ? y : sy, p.aim);
     p.ammo[g.id] = ammo - 1;
@@ -223,7 +227,7 @@ function strike(world, p, blade) {
   const [sx, sy] = shoulderOf(p);
   const reach = blade.range + 6;
   const ax = Math.cos(p.swingAim); const ay = Math.sin(p.swingAim);
-  for (const f of world.targets('hero')) {
+  for (const f of world.targets('hero', p.id)) {
     if (p.swingHit.has(f.id)) continue;
     const cx = Math.max(f.x - f.w / 2, Math.min(f.x + f.w / 2, sx)); const cy = Math.max(f.y - f.h, Math.min(f.y, sy));
     const dx = cx - sx; const dy = cy - sy; const d = Math.hypot(dx, dy);
@@ -239,7 +243,7 @@ function strike(world, p, blade) {
     const tx = Math.floor((sx + ax * d) / T); const ty = Math.floor((sy + ay * d) / T);
     if (world.grid.at(tx, ty) === 'X') { world.hitWall(tx, ty, blade.dmg * p.hero.melee); p.swingHit.add('wall'); break; }
   }
-  if (blade.deflect) for (const s of world.shots) if (s.side === 'foe' && Math.hypot(s.x - sx, s.y - sy) < reach + 12) { s.side = 'hero'; s.by = p.id; const v = Math.hypot(s.vx, s.vy) * 1.5 + 2; s.vx = ax * v; s.vy = ay * v; s.g = 0; s.dmg *= 3; s.life = 90; world.emit('clang', s.x, s.y); }
+  if (blade.deflect) for (const s of world.shots) if ((s.side === 'foe' || (world.level.versus && s.by !== p.id)) && Math.hypot(s.x - sx, s.y - sy) < reach + 12) { s.side = 'hero'; s.by = p.id; const v = Math.hypot(s.vx, s.vy) * 1.5 + 2; s.vx = ax * v; s.vy = ay * v; s.g = 0; s.dmg *= 3; s.life = 90; world.emit('clang', s.x, s.y); }
 }
 
 function startSpecial(world, p) {
@@ -250,7 +254,7 @@ function startSpecial(world, p) {
   if (id === 'bruce') { p.dash = 15; p.dashHit = new Set(); }
   if (id === 'bob') { p.dash = 46; p.dashHit = new Set(); }
   if (id === 'manni') { p.vy = -8; p.special = 200; p.slam = true; }
-  if (id === 'nick') { world.slowmo = 180; }
+  if (id === 'nick') { if (world.level.versus) { for (const q of world.targets('hero', p.id)) q.slow = 180; } else world.slowmo = 180; }
   if (id === 'schraube') { world.turrets.push({ id: world.nextId++, x: p.x + p.face * 22, y: p.y - 10, vx: p.face * 2, vy: -4, w: 18, h: 22, life: 600, cool: 25, face: p.face, by: p.id }); }
   if (id === 'nebel') {
     explode(world, p.x, p.y - 26, 60, 40, 'hero', 'shadow', p.id);
@@ -275,7 +279,7 @@ function runSpecial(world, p) {
     if (p.ground && p.special < 192) {
       p.slam = false; p.special = 0;
       world.shakeBy(14); world.freeze = 5; world.emit('quake', p.x, p.y);
-      for (const f of world.targets('hero')) if (Math.abs(f.x - p.x) < 210 && Math.abs(f.y - p.y) < 70) world.damage(f, 75, { x: p.x, push: 4, up: 9, stun: 80, by: p.id, blast: true });
+      for (const f of world.targets('hero', p.id)) if (Math.abs(f.x - p.x) < 210 && Math.abs(f.y - p.y) < 70) world.damage(f, 75, { x: p.x, push: 4, up: 9, stun: 80, by: p.id, blast: true });
     }
   }
 }

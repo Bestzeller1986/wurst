@@ -67,3 +67,18 @@ test('in the boss rush a guest gets every new boss', () => {
     const [a, b] = [g.host.boss, g.guests[0].boss]; assert.equal(b.def.name, a.def.name); assert.equal(b.maxHp, a.maxHp); assert.ok(b.awake); names.add(b.def.name); a.hp = 0; for (let i = 0; i < 230; i++) g.step([]); }
   assert.equal(names.size, 8); for (let i = 0; i < 400; i++) g.step([]); assert.ok(g.host.done && g.guests[0].done);
 });
+
+test('a duel over the wire: same score, weapons and end on both sides', () => {
+  const g = game(['bruce', 'bob'], 5, 'duell-1');
+  for (let i = 0; i < 20; i++) g.step([]);
+  const [p, q] = g.host.players; const [gp, gq] = g.guests[0].players;
+  g.host.pads = []; q.x = p.x + 100; q.y = p.y; q.warp++; p.safe = q.safe = 0; for (let i = 0; i < 14; i++) g.step([]); p.safe = q.safe = 0;
+  for (let i = 0; i < 90; i++) g.step([null, () => ({ fire: true, aim: Math.PI })]); assert.ok(p.hp < p.maxHp && q.hp === q.maxHp); for (let i = 0; i < 12; i++) g.step([]); assert.equal(gp.hp, p.hp);
+  g.host.pickups.push({ id: 9001, kind: 'gun', x: q.x, y: q.y - 12, vx: 0, vy: 0, w: 16, h: 14, fixed: true, open: false, weapon: 'schrot' }); for (let i = 0; i < 14; i++) g.step([]); assert.deepEqual(gq.guns, ['pistole', 'schrot']); assert.equal(gq.gun, 1); assert.equal(q.gun, 1); assert.deepEqual(p.guns, ['pistole']);
+  g.host.damage(q, 9999, { by: p.id, x: p.x }); for (let i = 0; i < 14; i++) g.step([]); assert.equal(gp.frags, 1); assert.equal(gq.lost, 1); assert.ok(gq.dead); for (let i = 0; i < 130; i++) g.step([]); assert.ok(!gq.dead); assert.deepEqual(gq.guns, ['pistole']); assert.ok(Math.abs(gq.x - q.x) < 3);
+  p.frags = 10; for (let i = 0; i < 260; i++) g.step([]); assert.ok(g.host.done && g.guests[0].done);
+});
+test('the shared challenge shows the same points everywhere', () => {
+  const g = game(['bruce', 'bob'], 5, 'jagd'); let tick = 0; while (!g.guests[0].done && tick++ < 60 * 200) { if (tick % 150 === 0) for (const f of g.host.foes) g.host.damage(f, 9999, { by: g.host.players[tick % 4 ? 0 : 1].id, blast: true }); g.step([]); }
+  assert.ok(g.host.done && g.guests[0].done); assert.ok(g.host.score > 0); assert.equal(g.guests[0].score, g.host.score); g.host.players.forEach((p, i) => assert.equal(g.guests[0].players[i].points, p.points));
+});

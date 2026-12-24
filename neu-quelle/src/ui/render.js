@@ -11,11 +11,12 @@ import { makeBackdrop } from '../art/backdrop.js';
 import { paintChunk, crackedBlock, CHUNK } from '../art/terrain.js';
 import { prop } from '../art/props.js';
 import { heroFrame, shoulderAt, ANIMS } from '../art/heroes.js';
-import { armedSprite, ANGLES } from '../art/weapons.js';
+import { armedSprite, weaponSprite, ANGLES } from '../art/weapons.js';
 import { enemyFrame, bossPart, FRAMES } from '../art/enemies.js';
 import { Effects, glow } from '../art/fx.js';
 import { meleeOf } from '../game/player.js';
 import { noise } from '../art/noise.js';
+import { winners } from '../game/modes.js';
 
 const TAU = Math.PI * 2;
 const COLORS = ['#ffc61a', '#6ad8ff', '#ff8ac0', '#a8e84a'];
@@ -66,7 +67,7 @@ export class Renderer {
     this.water ??= makeWater();
     for (const id of heroes) for (const [anim, count] of Object.entries(ANIMS)) for (let i = 0; i < count; i++) heroFrame(id, anim, i);
     yield 0.85;
-    const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat())]);
+    const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat()), ...(world.level.kinds ?? [])]);
     for (const kind of kinds) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(kind, anim, i));
     yield 0.94;
     if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [...new Set(world.level.rush.map(lookOf))] : [lookOf(world.boss.def)]) white(bossPart(part, mood, 1, king));
@@ -77,13 +78,14 @@ export class Renderer {
   step(world, me) {
     this.time++; this.tick = world.tick;
     this.fx.step(world.grid);
-    for (const f of world.targets('hero')) if (f.pain) { const big = f.pain >= 40; this.fx.text(f.x + (Math.random() - 0.5) * 18, f.y - f.h - 4, Math.round(f.pain), big ? '#ff8a1e' : '#fff6e0', big ? 18 : 12, big ? 44 : 30); f.pain = 0; }
+    if (!this.duel) for (const f of world.targets('hero')) if (f.pain) { const big = f.pain >= 40; this.fx.text(f.x + (Math.random() - 0.5) * 18, f.y - f.h - 4, Math.round(f.pain), big ? '#ff8a1e' : '#fff6e0', big ? 18 : 12, big ? 44 : 30); f.pain = 0; }
     for (const s of world.shots) if (s.kind === 'rocket' && s.t % 2 === 0) this.fx.puffs('smoke', s.x - s.vx * 1.5, s.y - s.vy * 1.5, 1, 0.4, 6, 24);
     const arena = world.arenas.find((a) => a.state === 'fight');
     const lead = me.dead ? 0 : me.face * 46 + me.vx * 9;
     let x = me.x + lead - this.vw / 2; let y = me.y - this.vh * 0.66;
     if (me.ground === false && me.vy > 8) y += 40;
-    if (arena) x = (arena.from + arena.to) / 2 - this.vw / 2;
+    // A wide arena scrolls, a narrow one stands still.
+    if (arena) x = arena.to - arena.from < this.vw - 32 ? (arena.from + arena.to) / 2 - this.vw / 2 : Math.max(arena.from - 16, Math.min(arena.to + 16 - this.vw, x));
     const b = world.boss;
     if (b?.awake || b?.state === 'dying') { x = Math.max(b.from - 16, Math.min(b.to + 16 - this.vw, x)); if (b.to - b.from < this.vw - 32) x = (b.from + b.to) / 2 - this.vw / 2; y = b.floor - this.vh * 0.8; }
     x = Math.max(0, Math.min(world.grid.w * T - this.vw, x)); y = Math.max(0, Math.min(world.grid.h * T - this.vh, y));
@@ -97,6 +99,7 @@ export class Renderer {
 
   draw(world, me) {
     const { c, vw, vh } = this;
+    this.duel = world.level.versus; this.mine = me.id;
     const t = this.time;
     const s = this.shakeOn ? world.shake : 0;
     const cam = this.cam;
@@ -154,7 +157,7 @@ export class Renderer {
     if (p.safe > 20 && p.hurt <= 0 && !p.slide && !p.dash && !p.oven && t % 6 < 2) return;
     const id = p.hero.id;
     let anim = 'idle'; let i = Math.floor(t / 9) % ANIMS.idle; let arms = false;
-    if (world.outro) { anim = 'win'; i = Math.floor(t / 7) % ANIMS.win; arms = true; } else if (p.hurt > 6) { anim = 'hurt'; i = 0; } else if (p.slide > 0) { anim = 'slide'; i = 0; } else if (p.special > 0 || p.dash > 0) { anim = 'special'; i = Math.floor(t / 4) % ANIMS.special; arms = true; } else if (p.flying) { anim = 'fly'; i = Math.floor(t / 3) % ANIMS.fly; } else if (!p.ground) { anim = p.vy < 1 ? 'jump' : 'fall'; i = 0; } else if (Math.abs(p.vx) > 0.6) { anim = 'run'; i = Math.floor(p.stride) % ANIMS.run; if (p.vx * p.face < 0) i = ANIMS.run - 1 - i; }
+    if (world.outro && (!world.level.versus || winners(world).includes(p))) { anim = 'win'; i = Math.floor(t / 7) % ANIMS.win; arms = true; } else if (p.hurt > 6) { anim = 'hurt'; i = 0; } else if (p.slide > 0) { anim = 'slide'; i = 0; } else if (p.special > 0 || p.dash > 0) { anim = 'special'; i = Math.floor(t / 4) % ANIMS.special; arms = true; } else if (p.flying) { anim = 'fly'; i = Math.floor(t / 3) % ANIMS.fly; } else if (!p.ground) { anim = p.vy < 1 ? 'jump' : 'fall'; i = 0; } else if (Math.abs(p.vx) > 0.6) { anim = 'run'; i = Math.floor(p.stride) % ANIMS.run; if (p.vx * p.face < 0) i = ANIMS.run - 1 - i; }
     c.fillStyle = 'rgba(8,6,20,.32)';
     const floor = world.grid.floorBelow(p.x, p.y - 2);
     if (floor !== null && floor - p.y < 120) { const w = Math.round(p.w * (0.75 - (floor - p.y) / 260)); c.beginPath(); c.ellipse(Math.round(x), Math.round(floor - cam.y) + 1, w, 2.4, 0, 0, 7); c.fill(); }
@@ -404,6 +407,8 @@ export class Renderer {
     const x = q.x - cam.x; let y = q.y - cam.y;
     if (q.kind === 'chest') { stamp(c, prop('chest', q.open ? 1 : 0), x, y + 1); return; }
     if (q.fixed) y += Math.sin(t * 0.07 + q.x) * 3;
+    if (q.kind === 'gun') { const el = weaponSprite(q.weapon, 1); dot(c, 'rgba(255,214,90,.22)', x, y - 6, 22 + Math.sin(t * 0.1) * 2); dot(c, 'rgba(255,240,180,.25)', x, y - 6, 14); c.drawImage(el, Math.round(x - el.width / 2), Math.round(y - 6 - el.height / 2)); return; }
+    if (q.kind === 'gold') { if (t % 12 === 0) this.fx.sparks(q.x + (Math.random() - 0.5) * 24, q.y - 8, 1, 1, ['#fff', '#ffe27a']); stamp(c, prop('gold'), x, y); return; }
     stamp(c, q.kind === 'heart' ? prop('heart') : prop('scrap', Math.floor(t / 6 + q.id) % 4), x, y - (q.fixed ? 0 : 5));
   }
   shot(c, s, cam, t) {
@@ -411,7 +416,7 @@ export class Renderer {
     const turn = Math.atan2(s.vy, s.vx);
     const sprite = (name, a = turn, flip = false) => { const el = prop(name); c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(a); if (flip) c.scale(1, -1); c.drawImage(el, -el.ox, -el.oy); c.restore(); };
     const back = Math.abs(turn) > Math.PI / 2;
-    if (s.kind === 'bullet') { for (const [w, col, l] of [[4, s.side === 'hero' ? '#ff9a1e' : '#ff3b2e', 1.5], [2, '#fff8d0', 1.1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * l, y - s.vy * l); c.stroke(); } }
+    if (s.kind === 'bullet') { for (const [w, col, l] of [[4, s.side === 'hero' && !(this.duel && s.by !== this.mine) ? '#ff9a1e' : '#ff3b2e', 1.5], [2, '#fff8d0', 1.1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * l, y - s.vy * l); c.stroke(); } }
     else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
     else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
     else if (s.kind === 'salami') sprite('salami', s.t * 0.3);

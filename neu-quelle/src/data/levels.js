@@ -25,8 +25,9 @@ import { bastion } from './w5l4.js';
 import { kitchen } from './w5l5.js';
 import { horde } from './horde.js';
 import { rush } from './rush.js';
+import { duel, hunt } from './modes.js';
 
-export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, '2-1': factory, '2-2': cold, '2-3': bakery, '2-4': sewer, '2-5': grinder, '3-1': street, '3-2': market, '3-3': metro, '3-4': graveyard, '3-5': roofs, '4-1': dunes, '4-2': scrapyard, '4-3': mirage, '4-4': pyramid, '4-5': dome, '5-1': trenches, '5-2': fleet, '5-3': rolling, '5-4': bastion, '5-5': kitchen, horde, rush };
+export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, '2-1': factory, '2-2': cold, '2-3': bakery, '2-4': sewer, '2-5': grinder, '3-1': street, '3-2': market, '3-3': metro, '3-4': graveyard, '3-5': roofs, '4-1': dunes, '4-2': scrapyard, '4-3': mirage, '4-4': pyramid, '4-5': dome, '5-1': trenches, '5-2': fleet, '5-3': rolling, '5-4': bastion, '5-5': kitchen, horde, rush, jagd: hunt, ...duel };
 /** Order and names for the menus. after: the level that has to be finished first. */
 export const LEVEL_LIST = [
   { id: '1-1', name: 'Grün ist die Hölle', world: 'Welt 1: The Green Hell', after: null },

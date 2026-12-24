@@ -128,6 +128,9 @@ export class Effects {
       case 'rumble': break;
       case 'scrap': this.sparks(x, y, 5, 3, ['#ffe27a', '#fff']); break;
       case 'heal': this.sparks(x, y, 12, 3, ['#ff6a7a', '#ffe0e0'], { g: -0.08 }); this.text(x, y - 14, '+35', '#ff7a8a', 15); break;
+      case 'gun': this.sparks(x, y, 20, 5, ['#ffe27a', '#fff'], { life: 26 }); this.light(x, y, 90, '255,220,120', 16); break;
+      case 'gold': this.sparks(x, y, 34, 6, ['#ffe27a', '#fff', '#ffc61a'], { life: 40 }); this.text(x, y - 16, 'GOLDWURST!', '#ffe27a', 16, 60); break;
+      case 'frag': this.text(x, y, e.by === null ? 'UPS!' : 'AUFGESPIESST!', '#ffc61a', 16, 70); break;
       case 'chest': this.sparks(x, y - 20, 34, 6, ['#ffe27a', '#fff', '#ffc61a'], { life: 40 }); this.light(x, y - 20, 150, '255,220,120', 40); break;
       case 'check': this.sparks(x, y - 60, 24, 5, ['#ffe27a', '#fff', '#ffc61a']); this.light(x, y - 50, 140, '255,220,120', 30); break;
       case 'alert': this.text(x, y, '!', '#ff3b2e', 20, 26); break;

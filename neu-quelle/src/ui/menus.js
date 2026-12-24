@@ -8,6 +8,8 @@ import { isOpen, statOf, levelOf, levelStart, buyUpgrade, store, wipe } from '..
 import { heroFrame, ANIMS } from '../art/heroes.js';
 import { weaponSprite } from '../art/weapons.js';
 import { prop } from '../art/props.js';
+import { bossPart, enemyFrame } from '../art/enemies.js';
+import { DUELS } from '../data/modes.js';
 import { play, setVolume } from '../core/audio.js';
 
 export class Menus {
@@ -57,7 +59,7 @@ export class Menus {
     const go = (name, page, cls = '') => el('button', { class: `btn ${cls}`, 'data-first': cls === 'hot', onclick: () => this.show(page) }, name);
     return el('div', { class: 'page clear' }, el('div', { class: 'title' },
       el('h1', { class: 'logo' }, 'Bruce, Bob', el('em', {}, '& Sausage')),
-      el('div', { class: 'items' }, go('Kampagne', 'campaign', 'hot'), go('Überleben', 'horde', 'hot2'), go('Boss-Rennen', 'rush', 'hot2'), this.app.canShare ? go('Zu viert spielen', 'multi') : null, go('Charaktere', 'heroes'), go('Waffenarsenal', 'arsenal'), go('Bestwerte', 'records'), go('Erfolge', 'feats'), go('Einstellungen', 'settings')),
+      el('div', { class: 'items' }, go('Kampagne', 'campaign', 'hot'), go('Spielarten', 'modes', 'hot2'), this.app.canShare ? go('Zu viert spielen', 'multi', 'hot2') : null, go('Charaktere', 'heroes'), go('Waffenarsenal', 'arsenal'), go('Bestwerte', 'records'), go('Erfolge', 'feats'), go('Einstellungen', 'settings')),
       el('div', { class: 'me' }, el('span', { class: 'lv' }, lv), el('span', {}, s.name || 'Namenlose Legende'), el('div', { style: 'width:120px;display:flex' }, bar((s.xp - from) / (to - from))), this.coin())));
   }
 
@@ -75,7 +77,13 @@ export class Menus {
   /** One button per level. */
   levels(shared) {
     const s = this.app.save; const { app } = this; const extra = (shared && app.extra) || null;
-    return el('div', { class: shared ? 'row' : 'row levels', style: `gap:6px;${shared ? 'flex-wrap:wrap' : ''}` }, this.worlds(), LEVEL_LIST.filter((l) => l.id[0] === s.level[0]).map((l) => el('button', { class: `btn small num ${l.id === s.level && !extra ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !extra), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.extra = null; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))), shared ? [['horde', 'Überleben'], ['rush', 'Boss-Rennen']].map(([id, name]) => el('button', { class: `btn small ${extra === id ? 'hot' : ''}`, 'aria-pressed': String(extra === id), onclick: () => { app.extra = id; this.redraw(); } }, name)) : null);
+    return el('div', { class: shared ? 'row' : 'row levels', style: `gap:6px;${shared ? 'flex-wrap:wrap' : ''}` }, this.worlds(), LEVEL_LIST.filter((l) => l.id[0] === s.level[0]).map((l) => el('button', { class: `btn small num ${l.id === s.level && !extra ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !extra), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.extra = null; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))));
+  }
+  /** In a room: one button walks through the modes, and next to it is what there is to choose. */
+  games() {
+    const { app } = this; const now = app.extra; const list = [[null, 'Kampagne'], [app.place ?? DUELS[0].id, 'Battle Arena'], ['jagd', 'High Score Challenge'], ['horde', 'Überleben'], ['rush', 'Boss-Rennen']];
+    const at = Math.max(0, list.findIndex(([id]) => (id ?? null) === (now ?? null)));
+    return [el('button', { class: 'btn small', 'aria-label': `Spielart: ${list[at][1]}, zur nächsten wechseln`, onclick: () => { app.extra = list[(at + 1) % list.length][0]; this.redraw(); } }, `${list[at][1]} ›`), at === 0 ? this.levels(true) : at === 1 ? this.places() : null];
   }
   campaign() {
     const s = this.app.save; const id = levelOpen(s, s.level) ? s.level : '1-1'; const level = LEVEL_LIST.find((l) => l.id === id); const best = s.best[id];
@@ -91,6 +99,29 @@ export class Menus {
         el('button', { class: 'btn hot', style: 'min-height:58px;font-size:23px', 'data-first': true, onclick: () => this.app.start() }, 'Los geht’s')))));
   }
 
+  /** Everything besides the campaign, one card each. */
+  modes() {
+    const { best, stats } = this.app.save;
+    const card = (page, name, text, note, pic) => el('button', { class: 'mode', 'aria-label': name, onclick: () => this.show(page) }, picture(trim(pic)), el('span', {}, el('b', { class: 'big' }, name), el('span', {}, text), el('small', {}, note)));
+    return el('div', { class: 'page' }, this.head('Spielarten'), el('div', { class: 'body' }, el('div', { class: 'cards' },
+      card('duel', 'Battle Arena', 'Jeder gegen jeden: zu viert im Raum oder gegen den Computer.', stats.duels ? `${stats.duelWins} von ${stats.duels} Runden gewonnen` : 'Noch keine Runde gespielt', heroFrame('bruce', 'special', 1, true, 2)),
+      card('jagd', 'High Score Challenge', 'Drei Minuten, so viele Punkte wie möglich.', best.jagd ? `Bestwert: ${nr(best.jagd.score)} Punkte` : 'Noch kein Bestwert', prop('gold')),
+      card('horde', 'Überleben', 'Wellen ohne Ende, nur ein Leben.', best.horde ? `Bestwert: Welle ${best.horde.wave}` : 'Noch kein Bestwert', enemyFrame('griller', 'attack', 0)),
+      card('rush', 'Boss-Rennen', 'Acht Runden gegen die Uhr.', best.rush ? `Bestzeit: ${clock(best.rush.time)}` : 'Noch keine Bestzeit', bossPart('head', 1, 1, true)))));
+  }
+  /** Which arena: one button each. */
+  places() {
+    const { app } = this; const now = app.place ?? DUELS[0].id;
+    return el('div', { class: 'row levels', style: 'gap:6px' }, el('b', {}, 'Arena'), DUELS.map((d, i) => el('button', { class: `btn small num ${d.id === now ? 'hot' : ''}`, title: d.name, 'aria-label': `Arena ${d.name}`, 'aria-pressed': String(d.id === now), onclick: () => { app.place = d.id; if (app.extra) app.extra = d.id; this.redraw(); } }, i + 1)));
+  }
+  duel() {
+    const d = DUELS.find((x) => x.id === this.app.place) ?? DUELS[0];
+    return this.extra(d.id, 'Battle Arena', d.text, d.name, ['Du gegen drei Computergegner, jeder gegen jeden. Wer zuerst zehn umlegt oder nach drei Minuten vorn liegt, gewinnt. Alle starten mit den gleichen Waffen, der Rest liegt herum.'], 'duel');
+  }
+  jagd() {
+    const best = this.app.save.best.jagd;
+    return this.extra('jagd', 'High Score Challenge', 'Drei Minuten. Alles zählt.', 'Punkte bis zum Umfallen', [best ? `Bestwert: ${nr(best.score)} Punkte, höchste Kombo ${best.combo}` : 'Kombos, Goldwürste und die letzten 30 Sekunden bringen am meisten.', el('br'), 'Normal zählt anderthalbfach, Schwer doppelt.']);
+  }
   horde() {
     const best = this.app.save.best.horde;
     return this.extra('horde', 'Überleben', 'Wellen ohne Ende', 'Die Nacht der lebenden Beilagen', [best ? `Bestwert: Welle ${best.wave}, ${nr(best.score)} Punkte` : 'Halte durch, so lange du kannst. Du hast nur ein Leben.', el('br'), 'Nach jeder dritten Welle gibt es eine Waffe.']);
@@ -100,16 +131,16 @@ export class Menus {
     return this.extra('rush', 'Boss-Rennen', 'Acht Runden gegen die Uhr', 'Das Acht-Gänge-Menü', [best ? `Bestzeit: ${clock(best.time)}, ${nr(best.score)} Punkte` : 'Alle Bosse hintereinander. Wie schnell bist du?', el('br'), 'Zwischen den Runden gibt es Herzen und eine Waffe.']);
   }
   /** The page of a game mode outside the campaign. */
-  extra(id, name, small, big, text) {
+  extra(id, name, small, big, text, page = id) {
     const s = this.app.save;
     const shot = el('canvas', { class: 'pix', width: 640, height: 360, 'aria-hidden': 'true' }); this.app.preview(shot, id);
-    const kit = (pic, name, sub, page) => el('button', { class: 'kit', onclick: () => this.show(page, { back: id }) }, pic, el('span', {}, el('b', {}, name), el('small', {}, sub)), el('small', {}, 'ändern'));
-    return el('div', { class: 'page' }, this.head(name), el('div', { class: 'body', style: 'overflow:hidden' }, el('div', { class: 'level' },
+    const kit = (pic, name, sub, to) => el('button', { class: 'kit', onclick: () => this.show(to, { back: page }) }, pic, el('span', {}, el('b', {}, name), el('small', {}, sub)), el('small', {}, 'ändern'));
+    return el('div', { class: 'page' }, this.head(name, 'modes'), el('div', { class: 'body', style: 'overflow:hidden' }, el('div', { class: 'level' },
       el('div', { class: 'shot' }, shot, el('h3', {}, el('small', {}, small), big)),
       el('div', { class: 'col' },
-        el('div', {}, text), this.hardness(),
+        el('div', {}, text), page === 'duel' ? this.places() : null, this.hardness(),
         kit(picture(trim(heroFrame(s.hero, 'idle', 0, true, 2), 0.62)), HEROES[s.hero].name, HEROES[s.hero].special, 'heroes'),
-        kit(picture(trim(weaponSprite(s.guns[0], 2))), s.guns.map((id) => WEAPONS[id].name).join(' + '), `Nahkampf: ${WEAPONS[s.melee].name}`, 'arsenal'),
+        page === 'duel' ? null : kit(picture(trim(weaponSprite(s.guns[0], 2))), s.guns.map((id) => WEAPONS[id].name).join(' + '), `Nahkampf: ${WEAPONS[s.melee].name}`, 'arsenal'),
         el('button', { class: 'btn hot', style: 'min-height:58px;font-size:23px', 'data-first': true, onclick: () => this.app.start(id) }, 'Los geht’s')))));
   }
 
@@ -128,7 +159,7 @@ export class Menus {
     const share = el('button', { class: 'btn small', onclick: async () => { const url = `${location.origin}${location.pathname}?raum=${room.code}`; try { if (navigator.share) await navigator.share({ title: 'Bruce, Bob & Sausage', text: `Komm in meinen Raum: ${room.code}`, url }); else { await navigator.clipboard.writeText(url); share.textContent = 'Link kopiert'; } } catch (e) { if (e.name !== 'AbortError') share.textContent = `Code: ${room.code}`; } } }, 'Einladung teilen');
     return el('div', { class: 'page' }, el('div', { class: 'head' }, el('button', { class: 'btn small', 'data-back': true, onclick: () => this.app.leave() }, 'Raum verlassen'), el('h2', {}, 'Raum'), el('span', { class: 'big roomcode' }, room.code), share, el('div', { class: 'gap' })),
       el('div', { class: 'seats' }, seats),
-      el('div', { class: 'row', style: 'flex:none;flex-wrap:wrap' }, el('button', { class: 'btn small', onclick: () => this.show('heroes', { back: 'lobby' }) }, `Figur: ${HEROES[s.hero].name}`), el('button', { class: 'btn small', onclick: () => this.show('arsenal', { back: 'lobby' }) }, 'Waffen'), boss ? el('button', { class: 'btn small', 'aria-label': `Schwierigkeit: ${EASE[s.settings.ease].name}`, onclick: () => { const all = Object.keys(EASE); this.app.ease(all[(all.indexOf(s.settings.ease) + 1) % all.length]); this.redraw(); } }, EASE[s.settings.ease].name) : null, el('div', { style: 'flex:1' }), boss ? this.levels(true) : null,
+      el('div', { class: 'row', style: 'flex:none;flex-wrap:wrap' }, el('button', { class: 'btn small', onclick: () => this.show('heroes', { back: 'lobby' }) }, `Figur: ${HEROES[s.hero].name}`), el('button', { class: 'btn small', onclick: () => this.show('arsenal', { back: 'lobby' }) }, 'Waffen'), boss ? el('button', { class: 'btn small', 'aria-label': `Schwierigkeit: ${EASE[s.settings.ease].name}`, onclick: () => { const all = Object.keys(EASE); this.app.ease(all[(all.indexOf(s.settings.ease) + 1) % all.length]); this.redraw(); } }, EASE[s.settings.ease].name) : null, el('div', { style: 'flex:1' }), boss ? this.games() : null,
         boss ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.go() }, room.members.length > 1 ? `Los geht’s zu ${['', '', 'zweit', 'dritt', 'viert'][room.members.length]}` : 'Allein losgehen') : el('b', {}, 'Der Gastgeber startet die Runde.')));
   }
 
@@ -169,7 +200,9 @@ export class Menus {
       LEVEL_LIST.filter((l) => s.best[l.id]).map((l) => { const b = s.best[l.id]; return el('p', { style: 'margin-bottom:6px;font-size:19px' }, `${l.name}: ${nr(b.score)} Punkte, schnellste Zeit ${clock(b.time)}, höchste Kombo ${b.combo}, meiste Gegner ${b.kills}`); }),
       s.best.horde ? el('p', { style: 'margin-bottom:6px;font-size:19px' }, `Überleben: Welle ${s.best.horde.wave}, ${nr(s.best.horde.score)} Punkte, höchste Kombo ${s.best.horde.combo}, meiste Gegner ${s.best.horde.kills}`) : null,
       s.best.rush ? el('p', { style: 'margin-bottom:6px;font-size:19px' }, `Boss-Rennen: schnellste Zeit ${clock(s.best.rush.time)}, ${nr(s.best.rush.score)} Punkte`) : null,
-      s.runs.length ? el('table', {}, el('tr', {}, ['', 'Punkte', 'Level', 'Figur', 'Zeit', 'Gegner', 'Kombo'].map((x) => el('th', {}, x))), s.runs.map((r, i) => el('tr', {}, el('td', { class: 'big' }, `${i + 1}.`), el('td', { class: 'big' }, nr(r.score)), el('td', {}, r.level === 'horde' ? `Welle ${r.wave}` : r.level === 'rush' ? 'Bosse' : r.level), el('td', {}, HEROES[r.hero]?.name ?? '?'), el('td', {}, clock(r.time)), el('td', {}, r.kills), el('td', {}, r.combo)))) : el('p', { style: 'font-size:20px' }, 'Noch leer. Schaff ein Level, dann steht hier dein Name in Fett. Also im Bratfett.'),
+      s.best.jagd ? el('p', { style: 'margin-bottom:6px;font-size:19px' }, `High Score Challenge: ${nr(s.best.jagd.score)} Punkte, höchste Kombo ${s.best.jagd.combo}, meiste Gegner ${s.best.jagd.kills}`) : null,
+      s.stats.duels ? el('p', { style: 'margin-bottom:6px;font-size:19px' }, `Battle Arena: ${s.stats.duelWins} von ${s.stats.duels} Runden gewonnen, ${s.stats.frags} umgelegt`) : null,
+      s.runs.length ? el('table', {}, el('tr', {}, ['', 'Punkte', 'Level', 'Figur', 'Zeit', 'Gegner', 'Kombo'].map((x) => el('th', {}, x))), s.runs.map((r, i) => el('tr', {}, el('td', { class: 'big' }, `${i + 1}.`), el('td', { class: 'big' }, nr(r.score)), el('td', {}, r.level === 'horde' ? `Welle ${r.wave}` : r.level === 'rush' ? 'Bosse' : r.level === 'jagd' ? 'Challenge' : r.level), el('td', {}, HEROES[r.hero]?.name ?? '?'), el('td', {}, clock(r.time)), el('td', {}, r.kills), el('td', {}, r.combo)))) : el('p', { style: 'font-size:20px' }, 'Noch leer. Schaff ein Level, dann steht hier dein Name in Fett. Also im Bratfett.'),
       el('p', { style: 'margin-top:14px;color:#d8cdb8' }, 'Diese Werte werden nur auf diesem Gerät gespeichert.')));
   }
   feats() {
@@ -202,12 +235,19 @@ export class Menus {
   result(r) {
     const next = LEVEL_LIST.find((l) => l.after === r.level);
     const cell = (n, v) => el('div', {}, el('span', {}, n), el('b', {}, v));
+    const board = r.board && el('div', { class: 'sum' }, r.board.map((p, i) => el('div', { class: p.me ? 'mine' : '' }, el('span', {}, `${i + 1}. ${p.name}${p.robot ? ' (Computer)' : ''}`), el('b', {}, r.versus ? `${p.frags} umgelegt, ${p.lost}-mal erwischt` : nr(p.points)))));
+    if (r.versus) return this.ending(r, r.tie ? 'Unentschieden!' : r.won ? 'Gewonnen!' : `${r.board[0].name} gewinnt`, board, null);
     return el('div', { class: 'page' }, el('div', { class: 'result' }, el('div', { class: 'stage' }, this.live(r.hero, 'win')), el('div', { class: 'col' },
-      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === 'rush' ? `Alle Bosse in ${clock(r.time)}` : r.level === '5-5' ? 'Der Krieg ist gegessen!' : r.level.endsWith('-5') ? `Welt ${r.level[0]} geschafft!` : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
+      el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, r.wave ? `Welle ${r.wave} erreicht` : r.level === 'jagd' ? 'Zeit ist um!' : r.level === 'rush' ? `Alle Bosse in ${clock(r.time)}` : r.level === '5-5' ? 'Der Krieg ist gegessen!' : r.level.endsWith('-5') ? `Welt ${r.level[0]} geschafft!` : r.level === '1-1' ? 'Gemüse geputzt!' : 'Feierabend!'),
       el('div', { class: 'sum' }, r.parts.map(([n, v]) => cell(n, nr(v))), el('div', { class: 'big' }, el('span', {}, r.record ? 'Neuer Bestwert' : 'Gesamt'), el('span', {}, nr(r.score)))),
-      el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}${r.wave ? '' : `${r.level === 'rush' ? '' : `, Verstecke ${r.secrets} von ${r.allSecrets}`}, Tode ${r.deaths}`}`),
-      el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),
+      board, el('div', {}, `Zeit ${clock(r.time)}, ${r.kills} Gegner, beste Kombo ${r.combo}${r.wave ? '' : `${r.level === 'rush' || r.level === 'jagd' ? '' : `, Verstecke ${r.secrets} von ${r.allSecrets}`}, Tode ${r.deaths}`}`),
+      ...this.gains(r, next))));
+  }
+  ending(r, title, board) { return el('div', { class: 'page' }, el('div', { class: 'result' }, el('div', { class: 'stage' }, this.live(r.hero, r.won ? 'win' : 'hurt')), el('div', { class: 'col' }, el('h2', { style: 'color:var(--senf);font-size:clamp(24px,4.4vw,46px)' }, title), board, ...this.gains(r)))); }
+  /** What a round has brought, and where to go from here. */
+  gains(r, next) {
+    return [el('div', { class: 'row' }, el('span', { class: 'lv' }, r.levelNow), el('span', {}, r.levelNow > r.levelBefore ? `Aufgestiegen! +${nr(r.xp)} Erfahrung` : `+${nr(r.xp)} Erfahrung`), el('span', {}, `+${nr(r.scrap)} Schrott`)),
       r.news.length ? el('div', { class: 'newlist' }, r.news.map((n) => el('span', {}, `${{ hero: 'Neue Figur', weapon: 'Neue Waffe', feat: 'Erfolg' }[n.type]}: ${n.name}`))) : null,
-      el('div', { class: 'row go' }, this.app.shared ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.toRoom() }, 'Zurück zum Raum') : next ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => { this.app.save.level = next.id; this.app.start(); } }, 'Nächstes Level') : el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü')))));
+      el('div', { class: 'row go' }, this.app.shared ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.toRoom() }, 'Zurück zum Raum') : next ? el('button', { class: 'btn hot', 'data-first': true, onclick: () => { this.app.save.level = next.id; this.app.start(); } }, 'Nächstes Level') : el('button', { class: 'btn hot', 'data-first': true, onclick: () => this.app.restart() }, 'Nochmal'), el('button', { class: 'btn', onclick: () => this.app.quit() }, 'Hauptmenü'))];
   }
 }

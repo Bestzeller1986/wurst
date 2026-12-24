@@ -10,6 +10,9 @@ import { unlock, play, setMusic, setHeat, setVolume, setMuted, audioState } from
 import { shoulderOf } from './game/hold.js';
 import { LEVELS } from './data/levels.js';
 import { WEAPONS } from './data/weapons.js';
+import { HEROES } from './data/heroes.js';
+import { fairKit, winners } from './game/modes.js';
+import { addRivals } from './game/rival.js';
 import { Room, cleanCode, cleanMember } from './net/room.js';
 import { report, takeReport, snapshot, apply as applyPicture, guestStep } from './net/sync.js';
 import { TitleScene } from './ui/title.js';
@@ -42,11 +45,13 @@ const app = {
   start(id = save.level) {
     net = null;
     world = new World(id, (Date.now() % 100000) + 1, 1, save.settings.ease);
-    me = world.addPlayer(save.hero, { guns: save.guns, melee: save.melee, ups: save.ups });
+    const kit = { guns: save.guns, melee: save.melee, ups: save.ups, name: save.name || HEROES[save.hero].name };
+    me = world.addPlayer(save.hero, world.level.versus ? fairKit(kit) : kit);
+    if (world.level.versus) addRivals(world, save.settings.ease);
     app.load();
   },
   load() {
-    run = new Run(save, world, me.hero.id);
+    run = new Run(save, world, me.hero.id, me);
     setMode('loading'); menus.show('loading');
     job = render.prepare(world, [...new Set(world.players.map((p) => p.hero.id))]);
     // Let the bar appear before the painting starts.
@@ -93,7 +98,8 @@ const room = new Room({
 function shared(m, slot) {
   const crew = (Array.isArray(m.crew) ? m.crew : []).slice(0, 4).map(cleanMember);
   world = new World(LEVELS[m.level] ? m.level : '1-1', m.seed, crew.length, m.ease); world.seed0 = m.seed; world.guest = slot > 0;
-  crew.forEach((c, i) => world.addPlayer(c.hero, c, i));
+  crew.forEach((c, i) => world.addPlayer(c.hero, world.level.versus ? fairKit(c) : c, i));
+  if (world.level.versus && crew.length === 1) addRivals(world, m.ease);
   me = world.players[slot];
   net = { host: slot === 0, slot, inputs: crew.map(() => ({})), ready: [], bag: [], heard: [], pressed: {}, silent: 0 };
   app.load();
@@ -135,8 +141,12 @@ function react(e) {
   if (e.type === 'bossreset') setMusic(tune());
   if (e.type === 'goal') { setMusic('win'); play('win'); }
   if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card(e.tofu ? 'Tofu ist gar!' : e.worm ? 'Wurmfrei!' : e.meat ? 'Mit alles!' : e.steel ? 'Schrottreif!' : 'Gemüse geputzt!', world.boss.def.end); }
+  if (e.type === 'gun' && e.who === me.slot) toast(`${WEAPONS[e.weapon].name}: ${WEAPONS[e.weapon].cls}`);
+  if (e.type === 'frag') { const [by, who] = [world.players[e.by]?.name, world.players[e.who].name]; toast(by ? `${by} legt ${who} um` : `${who} war es selbst`, e.who === me.slot); }
+  if (e.type === 'double') hud.card('Letzte 30 Sekunden!', 'Alles zählt doppelt.');
+  if (e.type === 'timeup') { const best = winners(world); const mine = best.includes(me); setMusic('win'); play('win'); if (world.level.versus) hud.card(best.length > 1 ? 'Unentschieden!' : mine ? 'Gewonnen!' : `${best[0].name} gewinnt!`, mine ? 'Bitte einmal feucht durchwischen.' : 'Du warst heute die Beilage.'); else hud.card('Feierabend!', 'Der Zettel wird zusammengerechnet.'); }
   if (e.type === 'wave') { hud.card(`Welle ${e.n}`, WAVES[(e.n - 1) % WAVES.length]); play('gate'); }
-  if (e.type === 'death' && !net && !world.level.survival && world.deaths === 3 && save.settings.ease !== 'leicht') toast('Zu schwer? In der Pause kannst du es leichter stellen.');
+  if (e.type === 'death' && !net && !world.level.mode && !world.level.survival && world.deaths === 3 && save.settings.ease !== 'leicht') toast('Zu schwer? In der Pause kannst du es leichter stellen.');
   if (e.type === 'gate' && !world.level.survival && world.arenas.some((a) => a.state === 'fight' && a.wave === 0 && Math.abs(a.from - e.x) < 5)) hud.card('Hinterhalt!', 'Niemand geht, bevor aufgegessen ist.');
   if (e.type === 'kill' && world.combo > 0 && world.combo % 7 === 0) { const lines = SHOUT[me.hero.id]; render.fx.text(me.x, me.y - 76, lines[world.combo / 7 % lines.length], '#fff6e0', 13, 90); play('hello', { hero: me.hero.id }); }
 }
@@ -152,7 +162,7 @@ function tick() {
   render.events(world);
   render.step(world, me);
   if (world.tick % 30 === 0 && !world.bossDown && !world.outro) {
-    const fight = world.foes.some((f) => f.seen && Math.abs(f.x - me.x) < 420) || world.arenas.some((a) => a.state === 'fight') || world.level.id === 'rush';
+    const fight = world.foes.some((f) => f.seen && Math.abs(f.x - me.x) < 420) || world.arenas.some((a) => a.state === 'fight') || world.level.id === 'rush' || !!world.level.mode;
     setHeat(fight ? 1 : 0);
     if (world.level.survival) setMusic(world.arenas[0].wave % 5 === 0 && world.arenas[0].wave ? 'boss' : tune()); else if (!world.boss?.awake) setMusic(render.gloom > 0.4 && world.level.theme !== 'mine' ? 'cave' : tune());
   }

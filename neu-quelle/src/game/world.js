@@ -10,6 +10,7 @@ import { updateShots, explode } from './shots.js';
 import { newPlayer, updatePlayer, respawn } from './player.js';
 import { newFoe, updateFoe } from './foes.js';
 import { newBoss, updateBoss } from './boss.js';
+import { updateMode, duelHit, reward } from './modes.js';
 
 export const GRAVITY = 0.62;
 
@@ -196,11 +197,15 @@ export class World {
 
   addPlayer(hero, loadout, slot = 0) {
     const p = newPlayer(this, hero, loadout, slot);
+    // In the arena the thin ones get something and the big ones give something.
+    if (this.level.versus) p.hp = p.maxHp = Math.round((p.maxHp + 130) / 2);
     this.players.push(p);
     return p;
   }
 
-  targets(side) {
+  /** by: whoever attacks. In the arena everybody else is a target. */
+  targets(side, by) {
+    if (side === 'hero' && this.level.versus) return this.players.filter((p) => !p.dead && p.id !== by);
     const foes = side === 'foe' ? [] : this.foes.filter((f) => !f.dead && f.active && f.state !== 'dig');
     if (side !== 'foe' && this.boss?.awake && !this.boss.dead) foes.push(this.boss);
     if (side === 'hero') return foes;
@@ -218,6 +223,7 @@ export class World {
     if (f.dead) return null;
     if (this.guest) return f.kind === 'deckel' && !opt.pierce && !opt.blast && !opt.burn && f.stun <= 0 && f.state !== 'after' && (Math.sign(f.x - (opt.x ?? f.x)) || 1) === -f.face ? 'blocked' : null; // the host decides
     const dir = Math.sign(f.x - (opt.x ?? f.x)) || 1;
+    if (f.isHero && this.level.versus) return duelHit(this, f, dmg, opt, dir);
     if (f.isHero) {
       if (f.safe > 0 || f.oven > 0 || this.done || this.outro) return null;
       f.hp -= Math.max(1, Math.round(dmg * this.ease.hurt * (f.hero.armor ?? 1)));
@@ -262,7 +268,7 @@ export class World {
     this.combo++;
     this.comboTime = 200;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
-    this.score += Math.round(f.def.score * (1 + Math.min(20, this.combo - 1) * 0.1));
+    reward(this, opt.by, f.def.score * (1 + Math.min(20, this.combo - 1) * 0.1));
     this.xp += f.def.xp;
     this.freeze = Math.max(this.freeze, f.elite ? 9 : 3);
     this.shakeBy(f.elite ? 10 : 3);
@@ -293,6 +299,7 @@ export class World {
 
   step(inputs) {
     this.events = [];
+    if (this.level.versus) this.freeze = 0; // nobody else should have to wait for a good hit
     if (this.shake > 0) this.shake = Math.max(0, this.shake - 0.6);
     if (this.freeze > 0) { this.freeze--; return; }
     this.tick++;
@@ -308,7 +315,7 @@ export class World {
       if (p.dead && this.level.survival && !p.revive) return;
       if (p.dead) { if (--p.wait <= 0) { respawn(this, p); p.warp++; p.revive = false; } return; }
       const from = this.events.length;
-      updatePlayer(this, p, inputs[i] ?? {});
+      updatePlayer(this, p, (p.brain && !this.outro ? p.brain(this, p) : inputs[i]) ?? {});
       // In a shared game everybody sees and hears their own actions at once, not a second time from the host.
       for (let k = from; k < this.events.length; k++) this.events[k].own = p.slot;
       if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; p.warp++; p.shell = null; this.emit('poof', p.x, p.y - 20); } }
@@ -330,6 +337,7 @@ export class World {
     this.updateBarrels();
     this.updatePickups();
     this.updateArenas();
+    updateMode(this);
     this.foes = this.foes.filter((f) => !f.dead);
 
     for (const c of this.checks) {
@@ -430,7 +438,7 @@ export class World {
     move(this.grid, t, this.movers);
     if (t.cool > 0) t.cool--;
     let best = null; let least = 330;
-    for (const f of this.targets('hero')) { const d = Math.hypot(f.x - t.x, f.y - t.y); if (d < least && this.grid.clear(t.x, t.y - 20, f.x, f.y - f.h / 2)) { least = d; best = f; } }
+    for (const f of this.targets('hero', t.by)) { const d = Math.hypot(f.x - t.x, f.y - t.y); if (d < least && this.grid.clear(t.x, t.y - 20, f.x, f.y - f.h / 2)) { least = d; best = f; } }
     if (!best) return;
     t.face = Math.sign(best.x - t.x) || 1;
     if (t.cool > 0) return;
@@ -453,7 +461,9 @@ export class World {
         if (p.dead || q.gone || q.open) continue;
         const reach = q.kind === 'chest' ? 26 : 20;
         if (Math.abs(p.x - q.x) > reach + 4 || q.y < p.y - p.h - 12 || q.y > p.y + 12) continue;
-        if (q.kind === 'scrap') { this.scrap += q.fixed ? 5 : 1; this.score += 10; this.emit('scrap', q.x, q.y); q.gone = true; }
+        if (q.kind === 'gun') { const at = p.kit.length; p.guns = [...p.kit, q.weapon]; p.gun = at; p.reload = 0; delete p.ammo[q.weapon]; this.emit('gun', q.x, q.y, { weapon: q.weapon, who: p.slot }); q.gone = true; }
+        else if (q.kind === 'gold') { reward(this, p.id, 500); this.comboTime = 200; this.emit('gold', q.x, q.y); q.gone = true; }
+        else if (q.kind === 'scrap') { this.scrap += q.fixed ? 5 : 1; this.score += 10; p.points += 10; this.emit('scrap', q.x, q.y); q.gone = true; }
         else if (q.kind === 'heart') { if (p.hp >= p.maxHp) continue; p.hp = Math.min(p.maxHp, p.hp + 35); this.emit('heal', q.x, q.y); q.gone = true; }
         else if (q.kind === 'chest') {
           q.open = true;

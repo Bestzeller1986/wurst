@@ -23,5 +23,8 @@ export const FEATS = [
   { id: 'tofu', name: 'Endlich gewürzt', text: 'Besiege General Tofu', stat: 'tofus', goal: 1 },
   { id: 'rush', name: 'Vier-Gänge-Menü', text: 'Schaffe das Boss-Rennen', stat: 'rush', goal: 1 },
   { id: 'rush0', name: 'Ohne Nachwürzen', text: 'Schaffe das Boss-Rennen, ohne zu sterben', stat: 'rushClean', goal: 1 },
+  { id: 'duel', name: 'Hackordnung', text: 'Gewinne eine Runde Battle Arena', stat: 'duelWins', goal: 1 },
+  { id: 'duel10', name: 'Schlachtplatte', text: 'Lege in der Battle Arena 50 Gegner um', stat: 'frags', goal: 50 },
+  { id: 'hunt', name: 'Punktekonto überzogen', text: 'Hole 30.000 Punkte in der High Score Challenge', stat: 'hunt', goal: 30000 },
   { id: 'score', name: 'Punktegrill', text: 'Hole 40.000 Punkte in einem Level', stat: 'score', goal: 40000 },
 ];

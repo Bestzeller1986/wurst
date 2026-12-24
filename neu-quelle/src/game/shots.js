@@ -18,13 +18,13 @@ export function shoot(world, shot) {
 export function explode(world, x, y, radius, dmg, side, look = 'boom', by = null) {
   world.emit(look, x, y, { radius });
   world.shakeBy(Math.min(12, radius / 8));
-  for (const f of world.targets(side === 'both' ? null : side)) {
+  for (const f of world.targets(side === 'both' ? null : side, by)) {
     const cx = f.x;
     const cy = f.y - f.h / 2;
     const d = Math.max(0, Math.hypot(cx - x, cy - y) - Math.min(f.w, f.h) / 2);
     if (d > radius) continue;
     const k = 1 - (d / radius) * 0.55;
-    const share = f.isHero ? 0.4 : 1;
+    const share = !f.isHero ? 1 : world.level.versus ? 0.9 : 0.4;
     world.damage(f, dmg * k * share, { x, push: 7 * k, up: 5 * k, by, blast: true });
   }
   const g = world.grid;
@@ -35,11 +35,10 @@ export function explode(world, x, y, radius, dmg, side, look = 'boom', by = null
   for (const b of world.barrels) if (!b.dead && Math.hypot(b.x - x, b.y - 14 - y) < radius + 12) b.fuse ??= 8;
 }
 
-function nearestFoe(world, x, y, range, not = null) {
+function nearestFoe(world, x, y, range, by) {
   let best = null;
   let least = range;
-  for (const f of world.targets('hero')) {
-    if (not?.has(f.id)) continue;
+  for (const f of world.targets('hero', by)) {
     const d = Math.hypot(f.x - x, f.y - f.h / 2 - y);
     if (d < least && world.grid.clear(x, y, f.x, f.y - f.h / 2)) { least = d; best = f; }
   }
@@ -62,7 +61,7 @@ export function fireGun(world, p, w, x, y, a) {
     const dx = Math.cos(a); const dy = Math.sin(a);
     let d = 0;
     while (d < w.range && !world.grid.solidPx(x + dx * d, y + dy * d)) d += 6;
-    for (const f of world.targets('hero')) {
+    for (const f of world.targets('hero', p.id)) {
       const along = (f.x - x) * dx + (f.y - f.h / 2 - y) * dy;
       const off = Math.abs((f.x - x) * dy - (f.y - f.h / 2 - y) * dx);
       if (along > 0 && along < d + 10 && off < Math.min(f.w, f.h) / 2 + 5) world.damage(f, w.dmg, { x, push: w.push, by: p.id, pierce: true });
@@ -75,7 +74,7 @@ export function fireGun(world, p, w, x, y, a) {
     let from = [x, y];
     for (let i = 0; i < 4; i++) {
       let best = null; let least = i ? 130 : w.range;
-      for (const f of world.targets('hero')) {
+      for (const f of world.targets('hero', p.id)) {
         if (done.has(f.id)) continue;
         const tx = f.x - from[0]; const ty = f.y - f.h / 2 - from[1]; const dist = Math.hypot(tx, ty);
         const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(ty, tx) - a), Math.cos(Math.atan2(ty, tx) - a)));
@@ -100,7 +99,7 @@ export function updateShots(world) {
     s.t++;
     if (--s.life <= 0) { finish(world, s, false); continue; }
     if (s.homing) {
-      const f = nearestFoe(world, s.x, s.y, 380);
+      const f = nearestFoe(world, s.x, s.y, 380, s.by);
       if (f) {
         const want = Math.atan2(f.y - f.h / 2 - s.y, f.x - s.x);
         const now = Math.atan2(s.vy, s.vx);
@@ -145,13 +144,13 @@ function hitThings(world, s) {
   if (s.side === 'hero') {
     for (const b of world.barrels) if (!b.dead && overlap(s, { x: b.x, y: b.y, w: 22, h: 30 })) { b.fuse ??= s.kind === 'flame' ? 20 : 1; if (!s.pierce) { finish(world, s, true); return true; } }
   }
-  for (const f of world.targets(s.side)) {
+  for (const f of world.targets(s.side, s.by)) {
     if (!overlap(s, f)) continue;
     if (s.pierce) { if (s.hitBy?.has(f.id)) continue; s.hitBy?.add(f.id); }
     if (f.isHero) {
-      if (f.oven > 0) { s.side = 'hero'; s.vx *= -1.3; s.vy *= -1; s.dmg *= 3; s.life = Math.max(s.life, 60); world.emit('clang', s.x, s.y); return true; }
+      if (f.oven > 0) { s.side = 'hero'; s.by = f.id; s.vx *= -1.3; s.vy *= -1; s.dmg *= 3; s.life = Math.max(s.life, 60); world.emit('clang', s.x, s.y); return true; }
       if (f.safe > 0) continue;
-      world.damage(f, s.direct ?? s.dmg, { x: s.x - s.vx, push: 3 });
+      if (!world.level.versus) world.damage(f, s.direct ?? s.dmg, { x: s.x - s.vx, push: 3 }); else if (!s.radius) world.damage(f, s.dmg, { x: s.x - s.vx * 4, push: s.push ?? 2, by: s.by, slow: s.slow });
     } else if (!s.radius) {
       const blocked = world.damage(f, s.dmg, { x: s.x - s.vx * 4, push: s.push, by: s.by, slow: s.slow, burn: s.burn, shot: true });
       if (blocked === 'blocked') { s.life = 0; world.emit('clang', s.x, s.y); return true; }
