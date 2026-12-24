@@ -57,7 +57,12 @@ const ICE = ramp(['#ffffff', '#d4f6ff', '#9adcf4', '#62b4dc', '#3a86b8']);
 // Pavement, checked floor, platform edge and flat roof: a top layer, then stones or tiles.
 const DESERT = { grass: ramp(['#fff0b0', '#f0cc7c', '#d8a45a', '#b87c48', '#8c563a', '#663a30']), earth: ramp(['#c88a54', '#a86c46', '#86503a', '#663a32', '#4a2a2c', '#331c24', '#20121a']) };
 const REDROCK = { grass: ramp(['#ffdca0', '#ecaa6c', '#cc7c4e', '#a45640', '#783a36', '#54282e']), earth: ramp(['#b86848', '#96503e', '#743c36', '#562c30', '#3e2028', '#2a1620', '#1a0e18']) };
+const TRENCH = { grass: ramp(['#c8ac74', '#94784e', '#6c553e', '#4e3c34', '#382a2a', '#261c22']), earth: ramp(['#8a6850', '#694c40', '#4e3834', '#3a292c', '#2a1e24', '#1d151c', '#120d14']) };
 const TOWN = {
+  fleet: { body: ramp(['#b8c8cc', '#8ca0ac', '#687e90', '#4a5e74', '#344458', '#222e40', '#121a28']), w: 48, h: 12, top: ramp(['#f0d098', '#c89458', '#94643c', '#5e3e30']) },
+  tank: { body: ramp(['#a8a468', '#848252', '#646442', '#484a36', '#32362a', '#20241e', '#101410']), w: 48, h: T, top: ramp(['#ffd23a', '#d89a1c', '#23222a', '#15141b']) },
+  bastion: { body: ramp(['#b89aa0', '#927684', '#705a6c', '#524056', '#3a2c42', '#261c2e', '#140e1a']), w: 36, h: T, top: ramp(['#ecd0b8', '#b89a94', '#846a74', '#5c485a']) },
+  kitchen: { body: ramp(['#c07860', '#965048', '#70383c', '#502630', '#381a26', '#24101c', '#140810']), w: 24, h: T, top: ramp(['#fff0d8', '#d8b8a0', '#38202c', '#241420']) },
   yard: { body: ramp(['#c08a5c', '#9a6448', '#764a3e', '#583636', '#3e262c', '#281a22', '#160e16']), w: 48, h: T, top: ramp(['#e0b888', '#54464e', '#403640', '#2e2630']) },
   pyramid: { body: ramp(['#f0d088', '#cca45c', '#a47c48', '#7c583a', '#583c30', '#3a2628', '#20161c']), w: 48, h: T, top: ramp(['#fff0a8', '#e8bc4c', '#b88430', '#7c5228']) },
   dome: { body: ramp(['#b87860', '#945448', '#703c3e', '#502a34', '#381e2a', '#261420', '#160c16']), w: 24, h: 12, top: ramp(['#ffd890', '#e0a460', '#b87848', '#8a5040']) },
@@ -71,7 +76,8 @@ function slab(town, gx, y, u, depth, wob) {
   if (u <= 8) {
     if (u === 8) return OUT;
     if (town === 'street') return u <= 2 ? S.top[0] : (((gx % 64) + 64) % 64) < 34 && u > 3 && u < 7 ? S.top[3] : S.top[noise(gx * 0.3, u, 9) > 0.6 ? 2 : 1];
-    if (town === 'market') { const s = (Math.floor(gx / 12) % 2 + 2) % 2; return u <= 1 ? S.top[0] : S.top[(s ? 0 : 2) + (u > 5 ? 1 : 0)]; }
+    if (town === 'market' || town === 'kitchen') { const s = (Math.floor(gx / 12) % 2 + 2) % 2; return u <= 1 ? S.top[0] : S.top[(s ? 0 : 2) + (u > 5 ? 1 : 0)]; }
+    if (town === 'tank') return u <= 1 ? [232, 226, 176] : S.top[((((gx + u) % 20) + 20) % 20 < 10 ? 0 : 2) + (u > 5 ? 1 : 0)];
     if (town === 'metro') return u <= 1 ? S.top[0] : u < 5 ? S.top[(((gx % 8) + 8) % 8) < 5 ? 0 : 2] : S.top[3];
     return S.top[Math.min(3, Math.floor(u / 2.4) + (hash(gx, u, 6) > 0.72 ? 1 : 0))];
   }
@@ -100,7 +106,7 @@ export function paintChunk(grid, n, theme) {
   const face = WORKS[theme]; const works = !!face && !face.soil; const town = face?.town; const [tr, tg, tb] = WORKS[theme]?.tint ?? [1, 1, 1]; const PLANK = works ? FACTORY.grate : WOOD;
   const BRICK = theme === 'siege' || town === 'grave' ? SIEGE.brick : SAND;
   const ROCK = works ? FACTORY.rock : theme === 'mine' ? MINE.rock : STONE; const WALL = works ? FACTORY.wall : theme === 'mine' ? MINE.wall : DARK_WALL;
-  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : town === 'dunes' ? [DESERT.grass, DESERT.earth] : town === 'canyon' ? [REDROCK.grass, REDROCK.earth] : theme === 'night' || town === 'grave' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
+  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : town === 'dunes' ? [DESERT.grass, DESERT.earth] : town === 'canyon' ? [REDROCK.grass, REDROCK.earth] : town === 'front' ? [TRENCH.grass, TRENCH.earth] : theme === 'night' || town === 'grave' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
   const H = grid.h * T;

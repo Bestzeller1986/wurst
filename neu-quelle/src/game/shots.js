@@ -5,6 +5,7 @@ const TAU = Math.PI * 2;
 const overlap = (s, b, r = s.r ?? 3) => s.x + r > b.x - b.w / 2 && s.x - r < b.x + b.w / 2 && s.y + r > b.y - b.h && s.y - r < b.y;
 
 /** What rolls over the floor, and how far below its middle the floor is. */
+const HOPS = { cube: 8.8 };
 const ROLLS = { blade: 24, weed: 24, paper: 16 };
 export function shoot(world, shot) {
   if (world.shots.length > 260) return null;
@@ -120,6 +121,7 @@ export function updateShots(world) {
       if (s.kind === 'wave' || ROLLS[s.kind]) {
         const floor = world.grid.solidPx(s.x, s.y + (ROLLS[s.kind] ?? 4));
         if (!floor || world.grid.solidPx(s.x, s.y - 8)) { s.life = 0; break; }
+      } else if (HOPS[s.kind] && s.vy > 0 && world.grid.solidPx(s.x, s.y + s.r)) { s.y = Math.floor((s.y + s.r) / T) * T - s.r; s.vy = -HOPS[s.kind]; if (!world.guest) world.emit('dust', s.x, s.y + s.r); if (hitThings(world, s)) break; break;
       } else if (!s.ghost && world.grid.solidPx(s.x, s.y)) {
         const tx = Math.floor(s.x / T); const ty = Math.floor(s.y / T);
         if (s.bounce && s.t < 80) {

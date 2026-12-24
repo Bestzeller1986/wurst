@@ -36,6 +36,12 @@ const HINTS = {
   mirage: ['Fata Morgana: Diese Platten kommen und gehen. Spring, sobald eine auftaucht!', 'Fata Morgana: Diese Platten kommen und gehen. Spring, sobald eine auftaucht!'],
   mummy: ['Mumien rollen Klopapier. Spring drüber. Und schau nach oben, bevor du durchläufst!', 'Mumien rollen Klopapier. Spring drüber. Und schau nach oben, bevor du durchläufst!'],
   carpet: ['Die Teppiche fliegen nicht mehr so gut. Spring zügig weiter!', 'Die Teppiche fliegen nicht mehr so gut. Spring zügig weiter!'],
+  tank: ['Wenn die Lampen blinken, kommt ein Panzer. Rauf auf die Bretter!', 'Wenn die Lampen blinken, kommt ein Panzer. Rauf auf die Bretter!'],
+  airship: ['Ganz schön hoch hier. Wer runterfällt, verliert Leben und fängt am Rand neu an.', 'Ganz schön hoch hier. Wer runterfällt, verliert Leben und fängt am Rand neu an.'],
+  strike: ['Wo das rote Kreuz blinkt, schlägt gleich eine Granate ein. Lauf durch oder warte kurz!', 'Wo das rote Kreuz blinkt, schlägt gleich eine Granate ein. Lauf durch oder warte kurz!'],
+  cannon: ['Stell dich in die Kanone. Den Rest macht sie. Unterwegs darfst du schießen!', 'Stell dich in die Kanone. Den Rest macht sie. Unterwegs darfst du schießen!'],
+  sniper: ['Rote Linie heißt: Spargel zielt. Wird sie weiß, spring oder rutsch!', 'Rote Linie heißt: Spargel zielt. Wird sie weiß, spring oder rutsch!'],
+  medic: ['Der Sellerie flickt die anderen wieder zusammen. Schalte ihn zuerst aus!', 'Der Sellerie flickt die anderen wieder zusammen. Schalte ihn zuerst aus!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };
 
@@ -85,7 +91,7 @@ export class Hud {
     this.set('boss', b && b.awake && !b.dead ? Math.round((b.hp / b.maxHp) * 200) : -1, (v) => { this.boss.hidden = v < 0; this.bossBar.style.width = `${v / 2}%`; });
     this.set('bossname', b ? b.def.name : '', (v) => { this.boss.firstChild.textContent = v; });
     const n = w.level.survival && w.arenas[0].wave > 0 ? w.arenas[0].wave : 0;
-    const race = w.level.rush && (!b.awake || b.dead) ? `Runde ${w.round + 1} von ${w.level.rush.length}${b.dead ? ' geschafft' : ''}, ${clock(w.tick / 60)}` : '';
+    const race = w.level.rush && (w.level.id === 'rush' || b.dead) && (!b.awake || b.dead) ? `Runde ${w.round + 1} von ${w.level.rush.length}${b.dead ? ' geschafft' : ''}, ${clock(w.tick / 60)}` : '';
     this.set('wave', n ? `Welle ${n}: ${w.foes.length ? `noch ${w.foes.length}` : 'geschafft'}` : race, (v) => { this.wave.hidden = !v; this.wave.firstChild.textContent = v; });
     const sign = w.signs.find((s) => Math.abs(s.x - p.x) < 70 && Math.abs(s.y - p.y) < 60);
     this.set('tip', sign ? sign.text + touch : '', (v) => { this.tip.hidden = !v; if (v) this.tip.textContent = HINTS[sign.text][touch ? 1 : 0]; });

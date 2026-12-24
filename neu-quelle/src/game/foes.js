@@ -355,6 +355,60 @@ const AI = {
     f.face = Math.sign(dx) || 1; touch(world, f, 6); walk(f, f.seen && far > 230 && !(f.ground && edge(world, f, f.face)) ? f.face * 1.8 : 0, 0.3);
     if (f.seen && f.t <= 0 && f.ground && far < 280 && Math.abs(dy) < 50) { set(f, 'ready', 38); world.emit('charge', f.x, f.y); }
   },
+  /** Three peas, then under the helmet. Nothing gets through that helmet. */
+  rosen(world, f, p, dx, dy, far) {
+    f.t--; f.invulnerable = f.state === 'after' && f.t > 0; if (f.state !== 'after') f.face = Math.sign(dx) || 1;
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t <= 0) set(f, 'strike', 25); return; }
+    if (f.state === 'strike') { walk(f, 0, 0.4); if (f.t % 8 === 0) { shoot(world, { kind: 'pea', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 18, y: f.y - 15, vx: f.face * 5, vy: Math.max(-1.6, Math.min(1.6, dy / 60)), r: 4, life: 80 }); world.emit('sting', f.x + f.face * 18, f.y - 15); } if (f.t <= 0) set(f, 'after', 48); return; }
+    if (f.state === 'after') { walk(f, 0, 0.4); if (f.t <= 0) set(f, 'walk', 50 + (f.id % 5) * 9); return; }
+    touch(world, f, 6); if (!f.seen) { walk(f, 0); return; }
+    if (f.t <= 0 && f.ground && far < 240 && Math.abs(dy) < 80) { set(f, 'ready', 26); return; }
+    if (f.ground && f.wall) f.vy = -9; const dir = far < 90 ? -f.face : f.face;
+    walk(f, (far > 170 || far < 90) && !(f.ground && edge(world, f, dir)) ? dir * f.def.speed * (0.85 + (f.id % 4) * 0.1) : 0);
+  },
+  /** The red line shows where he aims. A blink before the shot he stops following. */
+  spargel(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 7);
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t > 17) f.aim = Math.atan2(dy + 20, dx - f.face * 34); if (f.t <= 0) { const a = f.aim ?? 0; set(f, 'strike', 14); shoot(world, { kind: 'bullet', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 34, y: f.y - 43, vx: Math.cos(a) * 14, vy: Math.sin(a) * 14, r: 4, life: 60 }); f.vx = -f.face * 1.6; world.emit('rifle', f.x + f.face * 40, f.y - 43); } return; }
+    if (f.state === 'strike') { f.vx *= 0.8; if (f.t <= 0) set(f, 'idle', 104 + (f.id % 5) * 11); return; }
+    if (f.seen && f.t <= 0 && f.ground && far < 390 && far > 40 && Math.abs(dy) < 170 && world.grid.clear(f.x, f.y - 43, p.x, p.y - 26)) { set(f, 'ready', 58); return; }
+    const dir = far < 150 ? -f.face : far > 330 ? f.face : 0; walk(f, f.seen && dir && !(f.ground && edge(world, f, dir)) ? dir * f.def.speed : 0, 0.12);
+  },
+  /** Flies over and drops seeds all the way. */
+  paprika(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { f.face = Math.sign(dx) || 1; f.vx = -f.face * 0.5; f.vy *= 0.85; if (f.t <= 0) { set(f, 'strike', 74); f.dive = f.face; world.emit('buzz', f.x, f.y); } return; }
+    if (f.state === 'strike') { f.face = f.dive; f.vx += (f.dive * f.def.speed - f.vx) * 0.2; f.vy *= 0.9; if (f.t % 12 === 0) { shoot(world, { kind: 'seed', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 16, y: f.y, vx: f.dive * 1.6, vy: 2.6, g: 0.1, r: 4, life: 90 }); world.emit('sting', f.x, f.y); } touch(world, f, 7); if (f.t <= 0) set(f, 'idle', 80 + (f.id % 5) * 9); return; }
+    f.face = Math.sign(dx) || 1; const tx = f.seen ? p.x - f.face * 150 : f.homeX + Math.sin(f.clock * 0.02) * 60; const ty = f.seen ? p.y - 135 + Math.sin(f.clock * 0.05 + f.id) * 10 : f.homeY + Math.sin(f.clock * 0.05) * 10;
+    f.vx += Math.max(-0.12, Math.min(0.12, (tx - f.x) * 0.01 - f.vx * 0.08)); f.vy += Math.max(-0.13, Math.min(0.13, (ty - f.y) * 0.012 - f.vy * 0.08));
+    if (f.seen && f.t <= 0 && dy > 60 && far < 240) set(f, 'ready', 26);
+  },
+  /** Slow, thick, and in no hurry. The shell can be seen coming. */
+  panzer(world, f, p, dx, dy, far) {
+    f.t--; touch(world, f, 10);
+    if (f.state === 'ready') { walk(f, 0, 0.2); if (f.t % 8 === 0) world.emit('charge', f.x + f.face * 46, f.y - 45); if (f.t <= 0) { set(f, 'strike', 16); const lob = dy < -50 ? 1 : 0; const time = Math.max(40, Math.min(76, far / 5)); shoot(world, { kind: 'shell', side: 'foe', dmg: f.def.dmg / 0.4, direct: f.def.dmg, radius: 42, x: f.x + f.face * 48, y: f.y - (lob ? 45 : 24), vx: lob ? (dx - f.face * 48) / time : f.face * 4.4, vy: lob ? (dy + 20) / time - 0.13 * time : 0, g: lob ? 0.26 : 0, r: 7, life: 130 }); f.vx = -f.face * 2.4; world.emit('cannon', f.x + f.face * 52, f.y - 45); world.shakeBy(4); } return; }
+    if (f.state === 'strike') { f.vx *= 0.85; if (f.t <= 0) set(f, 'idle', 108 + (f.id % 4) * 12); return; }
+    const want = Math.sign(dx) || 1; if (want !== f.face) { f.turn = (f.turn ?? 0) + 1; walk(f, 0); if (f.turn > 50) { f.face = want; f.turn = 0; } return; } f.turn = 0;
+    if (f.seen && f.t <= 0 && f.ground && far < 380 && Math.abs(dy) < 150) { set(f, 'ready', 46); return; }
+    walk(f, f.seen && far > 170 && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0, 0.1);
+  },
+  /** Patches up the others and keeps out of the way. First on everybody's list. */
+  sani(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; const sick = world.foes.filter((q) => q !== f && !q.dead && q.hp < q.maxHp && Math.hypot(q.x - f.x, q.y - f.y) < 210);
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t <= 0) { set(f, 'strike', 20); if (sick.length) for (const q of sick) { q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.22); world.emit('patch', q.x, q.y - q.h); } else { const a = Math.atan2(dy + 4, dx); shoot(world, { kind: 'syringe', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 18, y: f.y - 24, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, r: 4, life: 85 }); world.emit('toss', f.x, f.y - 24); } } return; }
+    if (f.state === 'strike') { walk(f, 0, 0.4); if (f.t <= 0) set(f, 'idle', 90 + (f.id % 4) * 10); return; }
+    if (f.seen && f.t <= 0 && f.ground && (sick.length || far < 260 && Math.abs(dy) < 110)) { set(f, 'ready', 34); return; }
+    const dir = far < 170 ? -f.face : far > 300 ? f.face : 0; walk(f, f.seen && dir && !(f.ground && edge(world, f, dir)) ? dir * f.def.speed : 0);
+  },
+  /** As big as a house, and about as quick. Both fists on the floor send a wave each way. */
+  koloss(world, f, p, dx, dy, far) {
+    f.t--; if (f.state !== 'strike') touch(world, f, 11);
+    if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) { set(f, 'strike', 24); if (f.long) { const time = Math.max(44, Math.min(76, far / 5)); for (const k of [0, 70]) shoot(world, { kind: 'cabbage', side: 'foe', dmg: 40, direct: 15, radius: 44, x: f.x + f.face * 30, y: f.y - 110, vx: (dx + f.face * k - f.face * 30) / time, vy: (dy + 90) / time - 0.14 * time, g: 0.28, r: 9, life: 150 }); world.emit('toss', f.x, f.y - 110); } else { for (const dir of [-1, 1]) shoot(world, { kind: 'wave', side: 'foe', dmg: 15, x: f.x + dir * 50, y: f.y - 3, vx: dir * 4.4, vy: 0, r: 9, life: 90, pierce: true, hitBy: new Set() }); for (const q of world.targets('foe')) if (Math.abs(q.x - f.x - f.face * 44) < 52 && q.y > f.y - 60 && q.y - q.h < f.y) world.damage(q, f.def.dmg, { x: f.x, push: 9, up: 7 }); world.emit('quake', f.x + f.face * 40, f.y); world.shakeBy(10); } } return; }
+    if (f.state === 'strike') { f.vx *= 0.7; if (f.t <= 0) set(f, 'after', 62); return; }
+    if (f.state === 'after') { walk(f, 0); if (f.t <= 0) set(f, 'idle', 34); return; }
+    f.face = Math.sign(dx) || 1; if (f.seen && f.t <= 0 && f.ground && far < 360) { f.long = far > 170 || dy < -70; set(f, 'ready', 46); world.emit('grunt', f.x, f.y - 90); return; }
+    walk(f, f.seen && far > 90 && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0, 0.12);
+  },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
     if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }

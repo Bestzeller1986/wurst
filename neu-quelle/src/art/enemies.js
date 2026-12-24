@@ -1,20 +1,10 @@
 import { bake, cel, oval, box, poly, flat, dot, line, limb, joint, dark, light } from './bake.js';
-
-const INK = '#1c1020';
-const WHITE = '#fff6e0';
-const eye = (c, x, y, r, px = 1, py = 0, iris = INK, pr = r * 0.5) => { dot(c, INK, x, y, r + 0.9); dot(c, WHITE, x, y, r); dot(c, iris, x + px, y + py, pr); };
-const legPair = (c, p, moving, { hip, w, len, stride, color, shoe }) => {
-  for (const [q, shade] of [[p + Math.PI, 0.3], [p, 0]]) {
-    const foot = moving ? [Math.cos(q) * stride, -Math.max(0, Math.sin(q)) * 6] : [shade ? -5 : 5, 0];
-    const from = [shade ? -3 : 3, -hip];
-    const to = [foot[0], foot[1] - 3];
-    limb(c, dark(color, shade), w, [from, joint(from, to, Math.max(len, Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + 0.2), 1), to]);
-    oval(c, dark(shoe, shade), foot[0] + 2, foot[1] - 2.4, w * 0.9 + 1.5, 2.8, 0, 1);
-  }
-};
+import { INK, WHITE, eye, legPair } from './parts.js';
+import { ARMY, ARMY_SIZE, general } from './army.js';
 
 // anims: walk, attack (0 = getting ready, 1 = striking, 2 = after)
 const PAINT = {
+  ...ARMY,
   gob(c, anim, i, p) {
     const at = anim === 'attack' ? i : -1;
     legPair(c, p, anim === 'walk', { hip: 13, w: 4.4, len: 7, stride: 10, color: '#7d9a35', shoe: '#6b3d28' });
@@ -392,7 +382,7 @@ const PAINT = {
     c.restore();
   },
 };
-const SIZE = { skorpion: [108, 72, 46, 62], kaktus: [84, 96, 42, 84], geier: [96, 88, 48, 58], mumie: [100, 84, 46, 72], raser: [112, 78, 56, 66], zombie: [100, 84, 44, 72], geist: [76, 80, 38, 60], pizza: [96, 84, 46, 72], burger: [96, 96, 48, 80],  eis: [84, 84, 38, 74], toast: [96, 80, 44, 68], ratte: [92, 56, 46, 44],  kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
+const SIZE = { ...ARMY_SIZE, skorpion: [108, 72, 46, 62], kaktus: [84, 96, 42, 84], geier: [96, 88, 48, 58], mumie: [100, 84, 46, 72], raser: [112, 78, 56, 66], zombie: [100, 84, 44, 72], geist: [76, 80, 38, 60], pizza: [96, 84, 46, 72], burger: [96, 96, 48, 80],  eis: [84, 84, 38, 74], toast: [96, 80, 44, 68], ratte: [92, 56, 46, 44],  kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
 export const FRAMES = { walk: 8, attack: 3 };
 
 const cache = new Map();
@@ -525,9 +515,10 @@ const WORMY = {
   fist(c) { limb(c, '#d88a6c', 22, [[0, 30], [0, 6], [2, -8]]); for (const y of [22, 10]) line(c, '#a85a4a', 2, [[-10, y], [11, y - 2]]); oval(c, '#e09a78', 2, -14, 17, 16, 0, 4, 1.4); oval(c, '#5a1424', 6, -10, 10, 8, 0, 0, 1.2); for (let k = 0; k < 4; k++) poly(c, '#fff0c8', [[-1 + k * 4, -17], [3 + k * 4, -17], [1 + k * 4, -10]], 0, 0.6); dot(c, WHITE, -3, -23, 4); dot(c, INK, -2, -22.6, 1.8); dot(c, WHITE, 9, -24, 3.6); dot(c, INK, 10, -23.6, 1.6); },
   foot(c) { cel(c, '#dca45c', () => { c.moveTo(-34, 5); c.quadraticCurveTo(-24, -20, -4, -22); c.quadraticCurveTo(20, -22, 34, 5); c.closePath(); }, 6, 1.4); for (const [x, y] of [[-14, -8], [4, -14], [16, -4]]) dot(c, '#f8dc98', x, y, 2.6); },
 };
+const TOFU = general(false); const TITAN = general(true);
 export function bossPart(part, mood = 0, res = 1, king = false) {
-  const BOSS = king === 'worm' ? WORMY : king === 'spit' ? SPITTY : king === 'wolf' ? STEEL : king ? ROYALTY : GREEN;
+  const BOSS = king === 'titan' ? TITAN : king === 'tofu' ? TOFU : king === 'worm' ? WORMY : king === 'spit' ? SPITTY : king === 'wolf' ? STEEL : king ? ROYALTY : GREEN;
   const key = `boss|${king}|${part}|${mood}|${res}`;
-  if (!cache.has(key)) cache.set(key, bake(part === 'head' ? 160 : 124, part === 'head' ? 148 : 112, part === 'head' ? 78 : 62, part === 'head' ? 92 : 60, (c) => BOSS[part](c, mood), { res, shade: 0.18 }));
+  if (!cache.has(key)) cache.set(key, bake(part === 'head' ? 180 : 124, part === 'head' ? 148 : 112, part === 'head' ? 88 : 62, part === 'head' ? 92 : 60, (c) => BOSS[part](c, mood), { res, shade: 0.18 }));
   return cache.get(key);
 }

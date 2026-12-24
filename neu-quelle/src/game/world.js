@@ -53,6 +53,11 @@ export const TRAIN = 320;
 export const trainAt = (q, tick) => { const t = (tick + q.at) % 520; if (t < 110) return { x: null, warn: t + 1 }; const x = q.x - TRAIN + (t - 110) * 12; return { x: x < q.x + q.w ? x : null, warn: 0 }; };
 /** A mirage: is it there right now, and how soon does that change (1 far off, 0 now)? */
 export const mirageAt = (m, tick) => { const t = (tick + m.at) % 300; return t < 200 ? [true, Math.min(1, (200 - t) / 50)] : [false, Math.min(1, (300 - t) / 40)]; };
+/** Artillery: where the next shell of a zone comes down, and how far along it is (it lands at 110 of 150). */
+export const LANDS = 110;
+export const strikeAt = (q, tick) => { const n = Math.floor((tick + q.at) / 150); return { x: q.x + (((n * 7919 + q.at * 31 + 13) % 997) / 997) * q.w, t: (tick + q.at) % 150 }; };
+/** Nobody asked the hero whether they want to be a cannonball. */
+export const BALL = 0.34;
 /** A sandstorm that comes and goes: how hard it pushes right now. */
 export const gustAt = (q, tick) => { const t = (tick + q.at) % 420; return t < 200 ? 0 : t < 250 ? (t - 200) / 50 : t < 380 ? 1 : (420 - t) / 40; };
 /** How far a press is down (0 to 1), and whether it can crush right now. */
@@ -82,7 +87,7 @@ export class World {
     this.signs = [];
     this.slime = [];
     this.bounces = [];
-    this.winds = []; this.gusts = [];
+    this.winds = []; this.gusts = []; this.strikes = []; this.cannons = []; this.hulls = [];
     this.gems = [];
     this.saws = [];
     this.jets = [];
@@ -171,6 +176,9 @@ export class World {
     else if (t.kind === 'gem') this.gems.push({ x, y, look: t.look });
     else if (t.kind === 'mirage') this.movers.push({ id, x: t.x * T, y, y0: y, w: t.w * T, vx: 0, vy: 0, mirage: true, at: t.at });
     else if (t.kind === 'gust') this.gusts.push({ x: t.x * T, y, w: t.w * T, way: t.way, at: t.at ?? 0 });
+    else if (t.kind === 'strike') this.strikes.push({ x: t.x * T, y, w: t.w * T, at: t.at ?? 0 });
+    else if (t.kind === 'cannon') { const n = t.time ?? 70; const dx = (t.to[0] + 0.5) * T - x; const dy = t.to[1] * T - y; this.cannons.push({ x, y, vx: dx / n, vy: (dy - (BALL * n * (n + 1)) / 2) / n, t: 0 }); }
+    else if (t.kind === 'hull') this.hulls.push({ x: t.x * T, y, w: t.w * T, look: t.look ?? 0 });
     else if (t.kind === 'wind') this.winds.push({ x: t.x * T, y, w: t.w * T });
     else if (t.kind === 'slime') this.slime.push({ x: t.x * T, y: y + 10, w: t.w * T, h: t.h * T - 10 });
     else if (t.kind === 'bounce') this.bounces.push({ x, y, t: 0 });
@@ -303,7 +311,7 @@ export class World {
       updatePlayer(this, p, inputs[i] ?? {});
       // In a shared game everybody sees and hears their own actions at once, not a second time from the host.
       for (let k = from; k < this.events.length; k++) this.events[k].own = p.slot;
-      if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; p.warp++; this.emit('poof', p.x, p.y - 20); } }
+      if (p.y > this.grid.h * T + 40) { p.safe = 0; this.damage(p, 20 / (p.hero.armor ?? 1)); if (!p.dead) { p.x = p.home.x; p.y = p.home.y; p.vx = p.vy = 0; p.safe = 90; p.warp++; p.shell = null; this.emit('poof', p.x, p.y - 20); } }
     });
     if (foesRun) {
       if (awake) for (const f of this.foes) if (!f.dead) updateFoe(this, f);
@@ -312,6 +320,7 @@ export class World {
       this.updateTraps();
       this.updateSlime();
       this.updateBlades();
+      this.updateStrikes();
       if (this.level.lightning) this.updateBolt();
       this.updateClouds();
     }
@@ -334,6 +343,7 @@ export class World {
     }
     const g = this.goal;
     if (g && !this.outro && this.arenas.every((a) => a.state === 'done') && this.players.some((p) => !p.dead && Math.abs(p.x - g.x) < 40 && Math.abs(p.y - g.y) < 60)) { this.outro = 200; this.score += 4000; this.xp += 200; for (const s of this.shots) if (s.side === 'foe') s.life = 0; this.emit('goal', g.x, g.y - 40); }
+    if (this.outro && this.level.finale && this.tick % 13 === 0) { const p = this.players[0]; this.emit('firework', p.x + (this.random() - 0.5) * 560, p.y - 90 - this.random() * 170, { look: Math.floor(this.random() * 5) }); }
     if (this.outro && --this.outro === 1) { this.done = true; this.emit('done', 0, 0); }
   }
 
@@ -372,6 +382,13 @@ export class World {
       const k = jetAt(q, this.tick);
       if (k === 2 && this.tick % 6 === 0) this.emit('burn', q.x, q.y - 12);
       if (k === 2) for (const f of this.targets(null)) if (Math.abs(f.x - q.x) < 13 + f.w / 2 && f.y > q.y - 84 && f.y - f.h < q.y && (f.isHero || this.tick % 20 === 0)) this.damage(f, f.isHero ? 15 : 12, { x: f.x - (Math.sign(f.vx) || 1), push: 3, up: 4 });
+    }
+  }
+  updateStrikes() {
+    for (const q of this.strikes) {
+      const { x, t } = strikeAt(q, this.tick); if (t !== LANDS && t !== 62) continue;
+      const p = this.nearestPlayer(x, q.y); const y = this.grid.floorBelow(x, q.y); if (!p || y === null || Math.abs(p.x - x) > 620) continue;
+      if (t === 62) this.emit('whistle', x, y - 200); else explode(this, x, y - 6, 46, 42, 'both');
     }
   }
   updateSlime() {

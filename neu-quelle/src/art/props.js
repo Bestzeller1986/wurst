@@ -2,6 +2,7 @@
 import { T } from '../game/grid.js';
 import { bake, cel, oval, box, poly, flat, dot, line, limb, dark, light } from './bake.js';
 import { WORKS } from './works.js';
+import { ARMS } from './arms.js';
 import { hash } from './noise.js';
 
 const INK = '#140b16'; const WHITE = '#fffaf0';
@@ -15,6 +16,7 @@ const blade = (c, color, x, h, bend, w = 2.6) => { c.fillStyle = color; c.beginP
 const leaf = (c, color, x, y, len, a, fat = 0.32) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = color; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * 0.5, -len * fat, len, 0); c.quadraticCurveTo(len * 0.5, len * fat, 0, 0); c.fill(); c.strokeStyle = dark(color, 0.3); c.lineWidth = 0.9; c.beginPath(); c.moveTo(0, 0); c.lineTo(len * 0.9, 0); c.stroke(); c.restore(); };
 
 const P = {
+  ...ARMS,
   tuft: [30, 22, 15, 20, (c, k) => { for (let i = 0; i < 9; i++) blade(c, ['#3f8c31', '#6cb934', '#a6da3e'][i % 3], -9 + i * 2.2, 7 + hash(i, k) * 9, (hash(i, k, 3) - 0.5) * 11); }],
   fern: [64, 44, 32, 41, (c, k) => { for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.12 + (i / 6) * 0.76); const col = i % 2 ? '#2c7a3a' : '#46a042'; for (let j = 1; j < 9; j++) { const d = j * 3.4; const x = Math.cos(a) * d; const y = Math.sin(a) * d + (j * j) * 0.17; leaf(c, col, x, y, 9 - j * 0.6, a + 1.1); leaf(c, light(col, 0.12), x, y, 9 - j * 0.6, a - 1.1); } } if (k > 1) for (const x of [-6, 7]) oval(c, '#ff5a8a', x, -22 - k, 4, 4, 0, 1.4); }],
   flower: [26, 34, 13, 32, (c, k) => { const col = ['#ff4f7a', '#ffd23a', '#b36bff', '#ff8a2e'][k % 4]; line(c, '#2f7a34', 2, [[0, 1], [1, -10], [0, -19]]); leaf(c, '#4fa83e', 0, -6, 9, -0.6); leaf(c, '#4fa83e', 0, -4, 9, Math.PI + 0.5); for (let i = 0; i < 6; i++) oval(c, col, Math.cos(i) * 5, -21 + Math.sin(i) * 5, 3.6, 3, i, 1.2, 0); dot(c, '#fff0a8', 0, -21, 2.6); }],
@@ -122,6 +124,11 @@ const P = {
 
 // What stands around in the town, with its share of the floor, and what hangs from ceilings.
 const TOWN = {
+  front: { tuft: 0.05, floor: [['sandbags', 0.11], ['wire', 0.07], ['hedgehog', 0.06], ['ammo', 0.05], ['tent', 0.03]], hang: [['cable', 0.1]] },
+  fleet: { floor: [['ammo', 0.07], ['shells', 0.05], ['crate', 0.05]], hang: [] },
+  tank: { floor: [['lever', 0.08], ['boiler', 0.06], ['shells', 0.07], ['drum', 0.05]], hang: [['cable', 0.2], ['hook', 0.14]] },
+  bastion: { floor: [['armor', 0.09], ['fryer', 0.06], ['torch', 0.07], ['ammo', 0.04]], hang: [['banner', 0.1], ['hook', 0.1]] },
+  kitchen: { floor: [['stockpot', 0.1], ['fryer', 0.06], ['knives', 0.05], ['pan', 0.05]], hang: [['ladle', 0.2], ['ham', 0.1]] },
   dunes: { tuft: 0.12, floor: [['cactus', 0.1], ['bones', 0.05], ['oxskull', 0.05], ['stone', 0.07]], hang: [['vine', 0.06]] },
   yard: { floor: [['tyres', 0.1], ['drum', 0.07], ['wreck', 0.05], ['flagpole', 0.05], ['cog', 0.05]], hang: [['cable', 0.18], ['hook', 0.12]] },
   canyon: { tuft: 0.16, floor: [['stone', 0.1], ['cactus', 0.07], ['oxskull', 0.05], ['bones', 0.04]], hang: [['vine', 0.1]] },

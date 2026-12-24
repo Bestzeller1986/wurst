@@ -2,7 +2,7 @@ import { T, move, blocked } from './grid.js';
 import { HEROES } from '../data/heroes.js';
 import { tuned } from '../data/weapons.js';
 import { fireGun, explode, ring, shoot } from './shots.js';
-import { gustAt } from './world.js';
+import { gustAt, BALL } from './world.js';
 import { shoulderOf, muzzle } from './hold.js';
 
 const GRAVITY = 0.62;
@@ -24,7 +24,7 @@ export function newPlayer(world, heroId, loadout, slot) {
 }
 
 export function respawn(world, p) {
-  p.dead = false; p.hp = p.maxHp; p.x = world.checkpoint.x + p.slot * 18; p.y = world.checkpoint.y; p.vx = p.vy = 0; p.safe = 110; p.reload = 0; p.fuel = FUEL; p.special = p.dash = p.oven = p.slide = 0; p.h = p.hero.h;
+  p.dead = false; p.hp = p.maxHp; p.x = world.checkpoint.x + p.slot * 18; p.y = world.checkpoint.y; p.vx = p.vy = 0; p.safe = 110; p.reload = 0; p.fuel = FUEL; p.special = p.dash = p.oven = p.slide = 0; p.shell = null; p.h = p.hero.h;
   p.home = { x: p.x, y: p.y };
   for (const s of world.shots) if (s.side === 'foe') s.life = 0;
   world.emit('poof', p.x, p.y - 24);
@@ -56,6 +56,22 @@ function aimAngle(world, p, input) {
   return best ?? a;
 }
 
+/** Whoever climbs into a cannon is a passenger until the next floor. Returns true while that lasts. */
+function ride(world, p) {
+  if (!p.shell) {
+    if (p.reloadShell > 0) { p.reloadShell--; return false; }
+    const c = world.cannons.find((q) => Math.abs(p.x - q.x) < 17 && p.y > q.y - 26 && p.y <= q.y + 3 && p.vy >= 0); if (!c) return false;
+    p.shell = { c, t: -30 }; p.slide = p.dash = 0; p.h = p.hero.h; p.flying = false; world.emit('loaded', p.x, p.y);
+  }
+  const { shell } = p; const { c } = shell; p.safe = Math.max(p.safe, 3); shell.t++;
+  if (shell.t < 0) { p.x = c.x; p.y = c.y; p.vx = p.vy = 0; p.ground = true; return true; }
+  if (shell.t === 0) { p.vy = c.vy; c.t = 16; world.shakeBy(8); world.emit('cannon', c.x, c.y - 40); p.face = Math.sign(c.vx) || 1; }
+  p.vx = c.vx; p.vy += BALL; p.rising = false; if (world.tick % 3 === 0) world.emit('trail', p.x, p.y - 26);
+  move(world.grid, p, world.movers);
+  if ((shell.t > 1 && p.ground) || p.wall || shell.t > 260) { p.shell = null; p.reloadShell = 50; p.jumps = 0; p.vx *= 0.3; if (p.ground) world.emit('land', p.x, p.y, { hard: true }); }
+  return true;
+}
+
 export function updatePlayer(world, p, input) {
   const hero = p.hero;
   const pressed = (key) => input[key] && !p.held[key];
@@ -68,6 +84,8 @@ export function updatePlayer(world, p, input) {
 
   if (x && !p.slide && !p.dash && p.hurt < 8) p.face = Math.sign(x);
   p.aim = aimAngle(world, p, input);
+
+  if (world.cannons.length && ride(world, p)) { useWeapons(world, p, input, melee, swap); return; }
 
   // Running and sliding.
   if (p.slide > 0) {

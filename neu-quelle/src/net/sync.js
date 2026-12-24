@@ -66,7 +66,7 @@ export function apply(world, slot, m) {
       p.hp = v.hp; p.away = v.away; p.safe = Math.max(p.safe, v.safe); p.oven = v.oven; p.wait = v.wait;
       if (more) { p.gun = guns.length - 1; p.reload = 0; }
       if (v.hits !== p.hits) { p.hits = v.hits; p.hurt = v.hurt; p.vx = v.vx; p.vy = v.vy; }
-      if (v.warp !== p.warp) { p.warp = v.warp; p.x = v.x; p.y = v.y; p.vx = p.vy = 0; p.reload = 0; p.fuel = 600; p.slide = p.dash = p.special = 0; p.h = p.hero.h; }
+      if (v.warp !== p.warp) { p.warp = v.warp; p.x = v.x; p.y = v.y; p.vx = p.vy = 0; p.reload = 0; p.fuel = 600; p.slide = p.dash = p.special = 0; p.shell = null; p.h = p.hero.h; }
       p.dead = v.dead;
       return;
     }

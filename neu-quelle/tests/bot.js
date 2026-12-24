@@ -2,6 +2,11 @@
 import { T } from '../src/game/grid.js';
 
 const ROUTES = {
+  '5-1': [[14, 34], [22, 34], [35, 37], [45, 37], [47, 34], [56, 34], [62, 35, 'log'], [68, 33], [73, 35, 'log'], [79, 34], [82, 33], [110, 33], [115, 30], [121, 27], [126, 25], [138, 25], [140, 25, 'cannon'], [168, 24], [179, 24, 'arena', 0], [191, 24], [195, 27], [201, 28], [207, 26], [213, 28], [219, 28], [227, 28], [232, 25], [245, 25, 'arena', 1], [259, 25]],
+  '5-2': [[14, 32], [22, 32], [27, 31], [32, 30], [49, 30], [57, 20, 'wind'], [76, 20], [78, 20, 'cannon'], [106, 26], [121, 26], ['mover', 0], [136, 26], [139, 25, 'log'], [142, 24, 'log'], [147, 25], [160, 25, 'arena', 0], [174, 25], [178, 25, 'log'], [183, 24], [188, 24, 'log'], [193, 23], [213, 23], [215, 23, 'cannon'], [237, 25], [247, 25, 'arena', 1], [259, 25]],
+  '5-3': [[14, 34], [22, 34], [28, 33], [33, 33], [37, 33], [43, 33], [72, 33], [77, 30], [83, 27], [89, 24], [108, 24], [111, 25], ['mover', 2], [122, 24], [127, 26, 'log'], [131, 25], [134, 24], [147, 24, 'arena', 0], [160, 24], [165, 27], [170, 30], [198, 30], [203, 27], [208, 24], [213, 24], [215, 24, 'cannon'], [235, 25], [247, 25, 'arena', 1], [261, 25]],
+  '5-4': [[14, 38], [20, 38], [25, 35], [31, 32], [56, 32], [64, 19, 'wind'], [86, 19], [91, 22], [96, 25], [124, 25], [127, 25], [131, 27, 'log'], [136, 25], [139, 24, 'mirage'], [143, 25], [147, 25], [158, 25, 'arena', 0], [170, 25], [174, 28], [186, 28], [213, 28, 'boss']],
+  '5-5': [[14, 34], [22, 34], [28, 35, 'log'], [32, 33], [36, 32, 'mirage'], [41, 32], [47, 34], [49, 33], [73, 33], [79, 30], [85, 27], [90, 24], [108, 24], [110, 24, 'cannon'], [134, 26], [146, 26, 'arena', 0], [157, 26], [161, 29], [173, 29], [199, 29, 'boss']],
   '4-1': [[14, 34], [24, 34], [29, 32], [35, 30], [43, 32], [54, 34], [60, 33], [66, 33], [72, 33], [79, 34], [106, 34], [111, 31], [117, 28], [122, 26], [134, 26, 'arena', 0], [148, 26], [152, 28, 'log'], [157, 28, 'log'], [162, 26], [166, 28, 'log'], [170, 26], [174, 26], [204, 26], [209, 24], [215, 23], [231, 23, 'arena', 1], [248, 23]],
   '4-2': [[14, 32], [24, 32], [29, 31], [35, 29], [41, 31], [47, 29], [53, 31], [59, 31], [64, 31], [90, 31], [95, 28], [101, 25], [110, 25], ['mover', 0], [126, 25], ['mover', 1], [137, 25], [140, 25], [152, 25, 'arena', 0], [166, 25], [171, 28], [177, 29], [183, 27], [189, 29], [194, 29], [200, 30], [224, 30], [229, 27], [234, 24], [247, 24, 'arena', 1], [260, 24]],
   '4-3': [[14, 40], [24, 40], [29, 38, 'mirage'], [34, 37, 'mirage'], [40, 38, 'mirage'], [45, 38], [53, 39], [75, 39], [83, 27, 'wind'], [104, 27], [110, 26, 'mirage'], [116, 25, 'mirage'], [122, 26], [128, 26, 'mirage'], [135, 27], [148, 27, 'arena', 0], [160, 27], [165, 30], [170, 33], [192, 33], [197, 30], [202, 27], [208, 27], [212, 29, 'log'], [217, 27], [222, 26, 'mirage'], [228, 27], [234, 27], [247, 27, 'arena', 1], [260, 27]],
@@ -37,6 +42,7 @@ export function makeBot(level = '1-1') {
       if (last && Math.hypot(p.x - last[0], p.y - last[1]) > 100) find(p);
       last = [p.x, p.y];
       const out = { x: 0, y: 0, jump: false, fire: false, melee: false, special: p.specialCool <= 0, swap: false, aim: null };
+      if (p.shell) return out;
       const foes = w.targets('hero').filter((f) => Math.hypot(f.x - p.x, f.y - p.y) < 330 && w.grid.clear(p.x, p.y - 28, f.x, f.y - f.h / 2)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
       const foe = foes[0];
       if (foe) { out.aim = Math.atan2(foe.y - foe.h / 2 - p.y + 28, foe.x - p.x); out.fire = true; out.melee = Math.abs(foe.x - p.x) < 50 && w.tick % 24 === 0; }
@@ -53,23 +59,16 @@ export function makeBot(level = '1-1') {
         out.x = Math.abs(d) < 150 && !wall ? Math.sign(d) : Math.abs(d) > 300 ? -Math.sign(d) : 0;
         if (wall && Math.abs(d) < 120) { out.x = -Math.sign(d); out.jump = true; }
         if (boss.roots.some((r) => r.t < 24 && Math.abs(r.x - p.x) < 40)) out.x = 1;
-        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade' || s.kind === 'weed') && Math.abs(s.x - p.x) < (s.kind === 'wave' ? 70 : 84));
-        if (near || w.clouds.length) hold = 18;
-        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
-        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
-        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
+        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade' || s.kind === 'weed' || s.kind === 'cube') && Math.abs(s.x - p.x) < (s.kind === 'wave' ? 70 : 84));
+        if (near || w.clouds.length || boss.state === 'beam' && boss.t < 52 && boss.t > 30) hold = 18;
+        if (boss.marks?.some((x) => boss.state === 'salvo' && boss.t < 60 && Math.abs(x - p.x) < 56)) out.x = -Math.sign(boss.marks.find((x) => Math.abs(x - p.x) < 56) - p.x) || 1;
         if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
         if (boss.state === 'suck' && Math.abs(d) < 400) out.x = Math.sign(d) || 1;
         if (hold-- > 0) out.jump = true; return out;
       }
       // Wait on firm ground until the mirage is there and stays for a while.
       if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
-      // Wait on firm ground until the mirage is there and stays for a while.
-      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
-      // Wait on firm ground until the mirage is there and stays for a while.
-      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
-      // Wait on firm ground until the mirage is there and stays for a while.
-      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
+      if (how === 'cannon' && p.reloadShell > 0) { k++; stuck = 0; best = 1e9; return out; }
       if (how === 'wind') { const z = w.winds.find((q) => p.x < q.x + q.w + 8 && q.x - p.x < 90); if (z && p.y > y * T - 14) { const m = z.x + z.w / 2 - p.x; out.x = Math.abs(m) > 8 ? Math.sign(m) : 0; out.jump = p.ground; return out; } }
       const goal = (x + 0.5) * T; const dx = goal - p.x; const near = Math.abs(dx);
       const done = near < 16 && p.ground && Math.abs(p.y - y * T) < (how === 'log' ? 66 : 30) || (how === 'throw' && p.y < y * T);

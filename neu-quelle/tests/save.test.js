@@ -40,5 +40,10 @@ test('survival counts waves, not wins, and keeps five results per mode', () => {
 test('old saves start on easy, nonsense falls back to easy, a choice stays', () => { for (const settings of [{}, { ease: 'x' }, { ease: '__proto__' }]) assert.equal(repair({ settings }).settings.ease, 'leicht'); assert.equal(repair({ settings: { ease: 'schwer' } }).settings.ease, 'schwer'); });
 test('a boss rush counts its bosses, keeps the best time and is no level', () => {
   const s = repair({}); for (const t of [300, 200, 250]) { const w = new World('rush'); w.tick = t * 60; w.bossDown = true; new Run(s, w, 'bob').finish(); }
-  assert.equal(s.stats.wins, 0); assert.equal(s.stats.bosses, 21); assert.equal(s.stats.kings, 6); assert.equal(s.best.rush.time, 200); assert.ok(s.feats.includes('rush') && !s.feats.includes('clean')); assert.equal(s.stats.wolves, 3); assert.equal(s.stats.spits, 3); assert.equal(s.stats.worms, 3);
+  assert.equal(s.stats.wins, 0); assert.equal(s.stats.bosses, 24); assert.equal(s.stats.kings, 6); assert.equal(s.best.rush.time, 200); assert.ok(s.feats.includes('rush') && !s.feats.includes('clean')); assert.equal(s.stats.wolves, 3); assert.equal(s.stats.spits, 3); assert.equal(s.stats.worms, 3); assert.equal(s.stats.tofus, 3);
+});
+
+test('levels with several bosses are levels like any other, and every boss counts', () => {
+  const s = repair({}); const w = new World('5-4'); w.bossDown = true; w.tick = 6000; for (const n of [1, 2, 3]) w.secrets.add(n); const r = new Run(s, w, 'bob').finish(); assert.equal(s.stats.wins, 1); assert.equal(s.stats.bosses, 3); assert.equal(s.stats.rush, 0); assert.ok(s.best['5-4']); assert.ok(r.parts.some(([n]) => n === 'Alle Verstecke'));
+  const e = new World('5-5'); e.bossDown = true; e.summon(1); new Run(s, e, 'bob').finish(); assert.equal(s.stats.tofus, 1); assert.ok(s.feats.includes('tofu'));
 });

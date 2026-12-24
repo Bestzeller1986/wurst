@@ -2,6 +2,7 @@
 import { makeCanvas } from './bake.js';
 import { hash, noise, rgb } from './noise.js';
 import { DESERT } from './desert.js';
+import { WAR } from './war.js';
 import { WORKS } from './works.js';
 import { CITY } from './city.js';
 import { STRIPS, SMOG, FILL, DUSTY } from './factory.js';
@@ -49,10 +50,10 @@ const EMBER = ['#0e0a14', '#2a1420', '#54202a', '#8a3428', '#cc6a34', '#ffc878']
 const graded = (EVENING, keep = 0.16) => (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * (1 - keep) + q * keep); };
 
 export function makeBackdrop(theme) {
-  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING, face?.keep); const set = CITY[face?.town] ?? DESERT[face?.town] ?? STRIPS;
+  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING, face?.keep); const set = CITY[face?.town] ?? DESERT[face?.town] ?? WAR[face?.town] ?? STRIPS;
   const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night || storm || siege || face?.grade) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
   const tone = (hex) => (dusk || night || storm || siege || face?.grade ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
-  const works = !!face;
+  const works = !!face; const open = face?.town === 'front' || face?.town === 'fleet'; // nothing but sky up there
   const [low, middle, close] = (works ? face.fill ?? FILL : ['#2f7a6c', '#17494a', '#0f2e33']).map(tone);
   const sky = makeCanvas(8, 480);
   const s = sky.getContext('2d');
@@ -139,9 +140,9 @@ export function makeBackdrop(theme) {
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 4; i++) { const x = ((i * 260 - cam.x * 0.25) % 1040 + 1040) % 1040 - 160; c.globalAlpha = 0.42 + Math.sin(t * 0.011 + i * 2) * 0.24; c.drawImage(ray, x, 0, 150, vh); }
       c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-      end = lay(mid, 0.36, 0.3, -34); c.fillStyle = middle; if (end > 520) c.fillRect(0, 0, vw, end - 518); if (end < vh) c.fillRect(0, end - 2, vw, vh);
+      end = lay(mid, 0.36, 0.3, -34); c.fillStyle = middle; if (end > 520 && !open) c.fillRect(0, 0, vw, end - 518); if (end < vh) c.fillRect(0, end - 2, vw, vh);
       mist(vh * 0.72 - (cam.y - 430) * 0.3, 0.3);
-      end = lay(near, 0.6, 0.52, -60); c.fillStyle = close; if (end > 620) c.fillRect(0, 0, vw, end - 618); if (end < vh) c.fillRect(0, end - 2, vw, vh);
+      end = lay(near, 0.6, 0.52, -60); c.fillStyle = close; if (end > 620 && !open) c.fillRect(0, 0, vw, end - 618); if (end < vh) c.fillRect(0, end - 2, vw, vh);
     },
     front(c, cam, vw) { let x = -(((cam.x * 1.35) % W) + W) % W; const y = Math.round(-46 - (cam.y - 380) * 0.5); if (y > -150) for (x = Math.round(x); x < vw; x += W) c.drawImage(front, x, Math.min(-30, y)); },
   };

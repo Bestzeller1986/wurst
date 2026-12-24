@@ -1,8 +1,10 @@
 // Draws a World into a small canvas and blows it up to the screen.
 import { lookOf } from '../data/foes.js';
 import { DESERT } from '../art/desert.js';
+import { WAR } from '../art/war.js';
 import { WORKS } from '../art/works.js';
-import { sawAt, jetAt, trainAt, mirageAt, gustAt, pressAt, PRESS } from '../game/world.js';
+import { hullSize, paintHull } from '../art/arms.js';
+import { sawAt, jetAt, trainAt, mirageAt, gustAt, pressAt, PRESS, strikeAt, LANDS } from '../game/world.js';
 import { T } from '../game/grid.js';
 import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
 import { makeBackdrop } from '../art/backdrop.js';
@@ -54,7 +56,7 @@ export class Renderer {
   /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
   *prepare(world, heroes) {
     this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
-    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; const town = WORKS[world.level.theme]?.town; this.skin = { twig: town ? 'board' : ['furnace', 'core', 'factory'].includes(world.level.theme) ? 'cookie' : 'twig', fall: { street: 'neonfall', market: 'tube', metro: 'tube', roofs: 'neonfall', pyramid: 'idolfall', dunes: 'idolfall', canyon: 'idolfall', frost: 'spike', core: 'spike' }[world.level.theme] ?? 'stalak', bounce: town ? 'sofa' : 'bounce', log: town ? 'coffin' : 'log', cart: town ? 'trolley' : 'cart', train: 'train', root: world.boss?.def.worm || world.level.rush ? 'wormlet' : 'root' }; if (DESERT[town]) Object.assign(this.skin, { twig: 'ruin', bounce: 'tyre', log: 'carpet', train: 'truck' });
+    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; const town = WORKS[world.level.theme]?.town; this.skin = { twig: town ? 'board' : ['furnace', 'core', 'factory'].includes(world.level.theme) ? 'cookie' : 'twig', fall: { street: 'neonfall', market: 'tube', metro: 'tube', roofs: 'neonfall', pyramid: 'idolfall', dunes: 'idolfall', canyon: 'idolfall', frost: 'spike', core: 'spike' }[world.level.theme] ?? 'stalak', bounce: town ? 'sofa' : 'bounce', log: town ? 'coffin' : 'log', cart: town ? 'trolley' : 'cart', train: 'train', root: world.boss?.def.worm || world.level.rush ? 'wormlet' : 'root' }; if (DESERT[town]) Object.assign(this.skin, { twig: 'ruin', bounce: 'tyre', log: 'carpet', train: 'truck' }); if (WAR[town]) Object.assign(this.skin, { twig: 'plate', bounce: 'spring', log: 'pallet', train: 'bigtank', fall: 'bombfall' });
     const theme = world.level.theme ?? 'jungle'; const sky = theme === 'mine' ? 'night' : theme;
     this.backdrop = ((this.backdrops ??= {})[sky] ??= makeBackdrop(sky));
     yield 0.08;
@@ -104,6 +106,8 @@ export class Renderer {
     for (let n = Math.floor(cam.x / CHUNK); n * CHUNK < cam.x + vw; n++) { const el = this.chunks.get(n); if (el) c.drawImage(el, n * CHUNK - cam.x, -cam.y); }
     for (let ty = Math.max(0, Math.floor(cam.y / T)); ty <= (cam.y + vh) / T; ty++) for (let tx = Math.floor(cam.x / T); tx <= (cam.x + vw) / T; tx++) if (world.grid.at(tx, ty) === 'X') c.drawImage(this.block, tx * T - cam.x, ty * T - cam.y);
 
+    for (const q of world.hulls) this.hull(c, q, cam, t);
+    for (const q of world.cannons) if (seen(q.x, q.y)) this.cannon(c, q, cam, world);
     if (world.goal && seen(world.goal.x, world.goal.y, 120)) stamp(c, prop('van', Math.floor(t / 20) % 2), world.goal.x - cam.x, world.goal.y - cam.y + 1);
     for (const q of world.bounces) { if (q.t > 0) q.t--; if (seen(q.x, q.y)) stamp(c, prop(this.skin.bounce, q.t > 7 ? 1 : 0), q.x - cam.x, q.y - cam.y + 1); }
     for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
@@ -128,6 +132,9 @@ export class Renderer {
     for (const q of world.thorns) for (let x = q.x; x < q.x + q.w - 1; x += T) if (seen(x, q.y)) stamp(c, prop('thorn', (x / T) % 3), x - cam.x, q.y - cam.y + 2);
     this.wormy = !!world.boss?.def.worm; if (world.boss) for (const q of world.boss.roots) this.root(c, q, world.boss.floor, cam, t);
     for (const q of world.shots) if (seen(q.x, q.y)) this.shot(c, q, cam, t);
+    for (const q of world.strikes) this.strike(c, q, cam, world, seen);
+    for (const f of world.foes) if (f.kind === 'spargel' && f.state === 'ready' && seen(f.x, f.y, 300)) this.sight(c, f, cam, world, t);
+    if (world.boss?.state === 'beam') this.beam(c, world.boss, cam, t);
     for (const a of world.arenas) if (a.state === 'fight') for (const x of [a.from, a.to]) this.gate(c, x, a.y, cam);
     if (world.boss?.awake) for (const x of [world.boss.from, world.boss.to]) this.gate(c, x, world.boss.floor, cam);
     this.fx.draw(c, cam, vw, vh, { corpse: (k, p, x, y) => { const el = enemyFrame(p.foe, 'walk', 0); k.save(); k.translate(Math.round(x), Math.round(y - 18)); k.rotate(p.turn); k.drawImage(p.t < 5 ? white(el) : el, -el.ox, -el.oy + 18); k.restore(); }, ghost: (k, p, x, y, a) => { const el = heroFrame(p.hero, 'run', 2, true); k.globalAlpha = 0.6 * (1 - a); stamp(k, white(el, '#ffd84a'), x, y, p.face < 0); k.globalAlpha = 1; } });
@@ -136,13 +143,14 @@ export class Renderer {
     for (const q of world.clouds) this.cloud(c, q, cam, t);
     this.light(c, world, cam, t, me);
     if (world.level.lightning) this.rain(c, cam, t);
-    if (world.level.theme === 'frost') this.flakes(c, cam, t, ['#ffffff', '#cfeefa'], 1.1); if (world.level.theme === 'furnace') this.flakes(c, cam, t, ['#ffc040', '#ff6a1e'], -1.2);
+    if (world.level.theme === 'frost') this.flakes(c, cam, t, ['#ffffff', '#cfeefa'], 1.1); if (world.level.theme === 'furnace' || world.level.theme === 'kitchen' || world.level.theme === 'bastion') this.flakes(c, cam, t, ['#ffc040', '#ff6a1e'], -1.2);
     this.backdrop.front(c, cam, vw);
     this.blit(world, cam, me);
   }
 
   hero(c, p, cam, t, world) {
     const x = p.x - cam.x; const y = p.y - cam.y;
+    if (p.shell && p.shell.t < 0) return;
     if (p.safe > 20 && p.hurt <= 0 && !p.slide && !p.dash && !p.oven && t % 6 < 2) return;
     const id = p.hero.id;
     let anim = 'idle'; let i = Math.floor(t / 9) % ANIMS.idle; let arms = false;
@@ -184,6 +192,7 @@ export class Renderer {
 
   foe(c, f, cam, t) {
     const x = f.x - cam.x; const y = f.y - cam.y;
+    if (f.kind === 'koloss' && f.ground && f.seen && Math.abs(f.vx) > 0.3 && t % 34 === 0) this.fx.puffs('dust', f.x, f.y, 5, 1.6, 9, 26);
     let anim = 'walk'; let i = Math.floor(f.def.fly ? t / 2 : Math.abs(f.vx) > 0.2 ? f.stride * 1.6 : f.kind === 'gob' || f.kind === 'deckel' ? 0 : (t + f.id * 9) / 11) % 8;
     if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : f.kind === 'mixer' ? 1 + (Math.floor(t / 3) % 2) : 1; } else if (f.state === 'after' || f.state === 'down') { anim = 'attack'; i = 2; }
     if (f.kind === 'moehre' && f.state === 'ready') i = 0;
@@ -212,7 +221,7 @@ export class Renderer {
     const k = b.t;
     if (b.state === 'slam') { const up = Math.min(1, (46 - k) / 26); near = [50 + up * 12, -40 - up * 112]; away = [-40 + up * 62, -30 - up * 118]; head[1] += up * 8; }
     if (b.state === 'slammed' && b.last === 'slam') { near = [70, -10]; away = [38, -12]; head = [18, -98]; body = [6, -46]; }
-    if (b.state === 'toss' || b.state === 'rain') { near = [-20, -150 + bob]; head[0] -= 6; }
+    if (b.state === 'toss' || b.state === 'rain' || b.state === 'cubes') { near = [-20, -150 + bob]; head[0] -= 6; }
     if (b.state === 'slammed' && b.last === 'toss') near = [92, -84];
     if (b.state === 'leap') { head[1] += 22; body[1] += 12; near[1] += 16; away[1] += 14; }
     if (b.state === 'flying') { near = [64, -120]; away = [-68, -118]; head[1] -= 6; }
@@ -227,6 +236,8 @@ export class Renderer {
         if (t % 3 === 0) this.fx.puffs('dust', b.x - f * 46, b.floor, 1, 1, 7, 22); return;
       }
     }
+    if (b.state === 'salvo') { near = [62, -150 + bob]; away = [-70, -34 - bob]; head[1] -= 6; }
+    if (b.state === 'beam') { near = [50, -30 + bob]; away = [-56, -28 - bob]; head[1] += k > 44 ? Math.min(40, (104 - k) * 1.2) : 40; head[0] += 8 + (k <= 44 && k > 26 ? (t % 4 < 2 ? 3 : -3) : 0); body[1] += 12; }
     if (b.state === 'blades') { near = [58, -30 - bob]; away = [-60, -28 + bob]; body[1] += 6; head[1] += 10; }
     let sunk = 0; if (b.state === 'dive') { const inv = b.h < 100; sunk = inv ? 230 : 0; if (!inv) sunk = (this.sunk = Math.min(230, (this.sunk ?? 0) + 6)); } else this.sunk = Math.max(0, (this.sunk ?? 0) - 34); if (b.def.worm && !sunk) sunk = this.sunk; if (sunk >= 226) { if (t % 4 === 0) this.fx.puffs('dust', b.x, b.floor, 1, 1, 9, 26); return; }
     if (b.state === 'weeds') { near = [74, -104 + bob]; away = [-78, -98 - bob]; head[1] -= 8; }
@@ -236,7 +247,7 @@ export class Renderer {
     const shine = b.flash > 0 || (b.state === 'dying' && t % 8 < 3);
     const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, lookOf(b.def)); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
     c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, Math.max(30, 74 - (b.floor - b.y) * 0.2), 5, 0, 0, 7); c.fill();
-    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.worm ? '#d88a6c' : b.def.spit ? '#c8d2d8' : b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
+    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.titan ? '#5a6070' : b.def.tofu ? '#7c1620' : b.def.worm ? '#d88a6c' : b.def.spit ? '#c8d2d8' : b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
     if (sunk) { c.save(); c.beginPath(); c.rect(x - 200, y - 400, 400, 400 + (b.floor - b.y) + 3); c.clip(); for (const q of [near, away, head, body]) q[1] += sunk; if (t % 3 === 0) this.fx.puffs('dust', b.x + ((t * 37) % 90) - 45, b.floor, 1, 2, 10, 26); }
     link([-36, -80 + bob + sunk], away); part('fist', away[0], away[1]);
     if (!b.def.worm) { part('foot', -24, -Math.max(0, Math.sin(walk)) * 9); part('foot', 24, -Math.max(0, -Math.sin(walk)) * 9); }
@@ -304,6 +315,40 @@ export class Renderer {
     c.fillStyle = '#2e1c18'; for (let x = Math.ceil((x0 + cam.x) / 14) * 14 - cam.x; x < x1; x += 14) c.fillRect(Math.round(x), y + 2, 7, 5);
     c.fillStyle = '#1c1020'; c.fillRect(x0, y - 2, x1 - x0, 5); c.fillStyle = '#a8a4bc'; c.fillRect(x0, y - 1, x1 - x0, 2);
   }
+  /** An airship carries this deck. It only looks as if it moved. */
+  hull(c, q, cam, t) {
+    if (q.x > cam.x + this.vw + 80 || q.x + q.w < cam.x - 90) return;
+    const key = `${q.w}|${q.look}`; const el = ((this.ships ??= {})[key] ??= bake(...hullSize(q.w), (k) => paintHull(k, q.w, q.look), { res: 1 }));
+    const y = q.y + 10 + Math.sin(t * 0.02 + q.x) * 1.4; const px = q.x - 62 - cam.x; const py = y + 95 - cam.y; const h = Math.abs(Math.cos(t * 0.5)) * 34 + 6;
+    c.fillStyle = '#140b16'; c.fillRect(Math.round(px) - 3, Math.round(py - h) - 1, 7, Math.round(h * 2) + 2); c.fillStyle = '#c8d2de'; c.fillRect(Math.round(px) - 1, Math.round(py - h), 3, Math.round(h * 2)); dot(c, '#140b16', px, py, 6); dot(c, '#ffc61a', px, py, 4); stamp(c, el, q.x - cam.x, y - cam.y);
+  }
+  /** Points where it will send you, and swallows whoever steps in. */
+  cannon(c, q, cam, world) {
+    const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y); if (q.t > 0) q.t--; const kick = q.t > 0 ? q.t * 0.6 : 0; const a = Math.atan2(q.vy, q.vx);
+    const el = prop('cannon'); c.save(); c.translate(x - Math.cos(a) * kick, y - 19 - Math.sin(a) * kick); if (Math.cos(a) < 0) { c.scale(-1, 1); c.rotate(Math.PI - a); } else c.rotate(a); c.drawImage(el, -el.ox, -el.oy); c.restore(); stamp(c, prop('carriage'), x, y + 1);
+    if (!world.players.some((p) => p.shell)) { const up = Math.sin(this.time * 0.12) * 3; c.fillStyle = '#140b16'; c.fillRect(x - 5, y - 74 + up, 10, 13); c.fillStyle = '#ffd23a'; c.fillRect(x - 3, y - 72 + up, 6, 8); for (let i = 0; i < 4; i++) c.fillRect(x - 7 + i * 2, y - 65 + i * 2 + up, 14 - i * 4, 2); }
+  }
+  /** Where the next shell comes down: a cross on the floor, its shadow, and then the shell. */
+  strike(c, q, cam, world, seen) {
+    const { x, t } = strikeAt(q, world.tick); if (t < 36 || t > LANDS || !seen(x, q.y, 80)) return; const floor = world.grid.floorBelow(x, q.y); if (floor === null) return;
+    const px = Math.round(x - cam.x); const py = Math.round(floor - cam.y); const k = (t - 36) / (LANDS - 36); const w = Math.round(44 - k * 14); const on = t % 12 < 7 || k > 0.8;
+    c.fillStyle = on ? '#ff3b2e' : '#ffc61a'; c.fillRect(px - w, py - 3, w * 2, 2); for (const s of [-1, 1]) { c.fillRect(px + s * w - 1, py - 11, 3, 9); c.fillRect(px + s * (w - 12) - 1, py - 7, 3, 5); } c.fillRect(px - 1, py - 14, 3, 11);
+    c.globalAlpha = 0.16 + k * 0.2; c.fillRect(px - 1, 0, 3, py - 14); c.globalAlpha = 1;
+    const y = q.y - 24 - (LANDS - t) * 13; if (t > 76) { const el = prop('shell'); c.save(); c.translate(px, Math.round(Math.min(y, floor - 12) - cam.y)); c.rotate(1.57); c.scale(1.5, 1.5); c.drawImage(el, -el.ox, -el.oy); c.restore(); this.fx.puffs('smoke', x, Math.min(y, floor) - 14, 1, 0.4, 6, 20); }
+  }
+  sight(c, f, cam, world, t) {
+    const p = world.nearestPlayer(f.x, f.y); if (!p) return; const x = f.x + f.face * 40; const y = f.y - 43; const a = f.aim ?? Math.atan2(p.y - f.y + 20, p.x - x); let d = 0; while (d < 460 && !world.grid.solidPx(x + Math.cos(a) * d, y + Math.sin(a) * d)) d += 6;
+    c.strokeStyle = f.t < 18 ? (t % 4 < 2 ? '#ffffff' : '#ff3b2e') : '#ff3b2e'; c.lineWidth = f.t < 18 ? 2 : 1; c.globalAlpha = f.t < 18 ? 1 : 0.6; c.beginPath(); c.moveTo(x - cam.x, y - cam.y); c.lineTo(x + Math.cos(a) * d - cam.x, y + Math.sin(a) * d - cam.y); c.stroke(); dot(c, '#ff3b2e', x + Math.cos(a) * d - cam.x, y + Math.sin(a) * d - cam.y, 3); c.globalAlpha = 1;
+  }
+  /** A thin warning line first, then the real thing. */
+  beam(c, b, cam, t) {
+    if (b.t > 90) return; const y = Math.round(b.floor - 18 - cam.y); const live = b.t <= 44 && b.t > 26;
+    for (const s of b.def.titan ? [-1, 1] : [b.face]) {
+      const x = b.x + s * 44 - cam.x; const end = (s > 0 ? b.to : b.from) - cam.x; const l = Math.min(x, end); const w = Math.abs(end - x); if (w < 4) continue;
+      if (live) { const h = 11 + (t % 4); c.fillStyle = '#ff6a2e'; c.fillRect(l, y - h - 3, w, h * 2 + 6); c.fillStyle = '#ffc61a'; c.fillRect(l, y - h, w, h * 2); c.fillStyle = '#fffbe0'; c.fillRect(l, y - h * 0.5, w, h); if (t % 2 === 0) this.fx.sparks(s > 0 ? b.to : b.from, b.floor - 18, 3, 6, ['#fff', '#ffc61a', '#ff6a2e']); } else if (b.t > 44) { c.fillStyle = t % 8 < 4 ? '#ff3b2e' : '#ffd23a'; for (let i = (t * 3) % 16; i < w; i += 16) c.fillRect(Math.round(x + s * i), y - 1, 9, 3); c.fillRect(l, y + 16, w, 1); }
+      c.fillStyle = live ? '#fffbe0' : '#ffd23a'; const g = live ? 22 : 6 + (90 - b.t) * 0.28; dot(c, '#ff6a2e', x, y, g + 3); dot(c, '#ffe9a0', x, y, g);
+    }
+  }
   wind(c, q, cam, t) {
     if (q.x > cam.x + this.vw || q.x + q.w < cam.x) return;
     const top = q.y - cam.y; const tall = this.vh + 60;
@@ -370,6 +415,8 @@ export class Renderer {
     else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
     else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
     else if (s.kind === 'salami') sprite('salami', s.t * 0.3);
+    else if (s.kind === 'shell' || s.kind === 'syringe' || s.kind === 'seed') { sprite(s.kind); if (s.kind === 'shell' && t % 2 === 0) this.fx.puffs('smoke', s.x - s.vx, s.y - s.vy, 1, 0.3, 5, 18); }
+    else if (s.kind === 'pea') sprite('pea', 0); else if (s.kind === 'tofu') sprite('tofu', s.t * 0.14); else if (s.kind === 'cube') sprite('cube', s.t * 0.09 * Math.sign(s.vx || 1));
     else if (s.kind === 'spine') sprite('spine', Math.atan2(s.vy, s.vx));
     else if (s.kind === 'tooth') sprite('tooth', Math.atan2(s.vy, s.vx));
     else if (s.kind === 'egg') sprite('egg', s.t * 0.14);
@@ -411,6 +458,7 @@ export class Renderer {
     for (const q of world.lamps) lights.push([q.x, q.y + 6, 132 + Math.sin(t * 0.2 + q.x) * 5, '255,196,96', 0.62]);
     for (const q of world.jets) if (jetAt(q, world.tick) === 2) lights.push([q.x, q.y - 44, 120, '255,160,60', 0.7]);
     for (const q of world.gems) lights.push([q.x, q.y - 14, 84 + Math.sin(t * 0.05 + q.x) * 6, q.look ? '90,220,255' : '190,120,255', 0.6]);
+    if (world.boss?.state === 'beam' && world.boss.t <= 44 && world.boss.t > 26) for (let k = 0; k < 6; k++) lights.push([world.boss.x + world.boss.face * (50 + k * 90), world.boss.floor - 18, 130, '255,180,60', 0.5]);
     for (const p of world.players) if (!p.dead) lights.push([p.x + p.face * 26, p.y - 28, 150, '255,236,200', 0]);
     for (const s of world.shots) if (s.kind === 'flame' || s.kind === 'rocket') lights.push([s.x, s.y, 64, '255,150,50', 0.24]); else if (s.kind === 'acid') lights.push([s.x, s.y, 40, '160,255,60', 0.4]); else if (s.kind === 'bullet' && s.id % 2) lights.push([s.x, s.y, 34, '255,200,90', 0.3]);
     for (const q of world.checks) if (q.on) lights.push([q.x, q.y - 50, 110, '255,220,120', 0.3]);

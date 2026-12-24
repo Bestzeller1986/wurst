@@ -20,6 +20,7 @@ export const FEATS = [
   { id: 'wolf', name: 'Garantiefall', text: 'Besiege den Fleischwolf 3000', stat: 'wolves', goal: 1 },
   { id: 'spit', name: 'Mit alles, ohne Boss', text: 'Besiege den Dönerminator', stat: 'spits', goal: 1 },
   { id: 'worm', name: 'Blinddarm-OP', text: 'Besiege den Wurmfortsatz', stat: 'worms', goal: 1 },
+  { id: 'tofu', name: 'Endlich gewürzt', text: 'Besiege General Tofu', stat: 'tofus', goal: 1 },
   { id: 'rush', name: 'Vier-Gänge-Menü', text: 'Schaffe das Boss-Rennen', stat: 'rush', goal: 1 },
   { id: 'rush0', name: 'Ohne Nachwürzen', text: 'Schaffe das Boss-Rennen, ohne zu sterben', stat: 'rushClean', goal: 1 },
   { id: 'score', name: 'Punktegrill', text: 'Hole 40.000 Punkte in einem Level', stat: 'score', goal: 40000 },
