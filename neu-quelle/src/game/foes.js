@@ -310,6 +310,51 @@ const AI = {
     if (f.seen && f.t <= 0 && f.ground && far < 230 && Math.abs(dy) < 130) { set(f, 'ready', 34); return; }
     walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
   },
+  /** Scuttles up and stings over its own back. */
+  skorpion(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t <= 0) { set(f, 'strike', 18); f.vx = f.face * 3; world.emit('sting', f.x + f.face * 20, f.y - 20); } return; }
+    if (f.state === 'strike') { f.vx *= 0.88; touch(world, { ...f, h: 44, x: f.x + f.face * 18 }, f.def.dmg, 6); if (f.t <= 0) set(f, 'after', 46); return; }
+    if (f.state === 'after') { walk(f, 0, 0.3); touch(world, f, 6); if (f.t <= 0) set(f, 'walk', 0); return; }
+    f.face = Math.sign(dx) || 1; touch(world, f, 6); if (!f.seen) { walk(f, 0); return; }
+    if (far < 70 && Math.abs(dy) < 56 && f.t <= 0 && f.ground) { set(f, 'ready', 26); return; }
+    if (f.ground && f.wall) f.vy = -9;
+    walk(f, f.ground && edge(world, f, f.face) && dy < 40 ? 0 : f.face * f.def.speed * (0.85 + (f.id % 4) * 0.1));
+  },
+  /** Looks like any other cactus. Until it doesn't. */
+  kaktus(world, f, p, dx, dy, far) {
+    f.t--; f.vx = 0; f.face = Math.sign(dx) || 1; touch(world, f, 7);
+    if (f.state === 'ready') { if (f.t <= 0) { set(f, 'strike', 16); for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.02 + i * 0.16); shoot(world, { kind: 'spine', side: 'foe', dmg: f.def.dmg, x: f.x + Math.cos(a) * 12, y: f.y - 28 + Math.sin(a) * 10, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, r: 4, life: 80 }); } world.emit('sting', f.x, f.y - 30); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 104 + (f.id % 4) * 10); return; }
+    if (f.seen && far < 190 && Math.abs(dy) < 130 && f.t <= 0) set(f, 'ready', 34);
+  },
+  /** Circles, dives, and sticks in the sand with its beak. */
+  geier(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { f.face = Math.sign(dx) || 1; f.vx *= 0.8; f.vy = -0.5; if (f.t <= 0) { const d = Math.hypot(dx, dy - 10) || 1; f.vx = (dx / d) * f.def.speed; f.vy = Math.max(2.4, ((dy - 10) / d) * f.def.speed); set(f, 'strike', 64); world.emit('buzz', f.x, f.y); } return; }
+    if (f.state === 'strike') { touch(world, f); if (world.grid.solidPx(f.x + f.vx, f.y + f.vy + 6)) { f.vx = f.vy = 0; f.stun = 60; set(f, 'after', 26); world.emit('smash', f.x, f.y); } else if (f.t <= 0) set(f, 'idle', 60); return; }
+    if (f.state === 'after') { f.vx *= 0.8; f.vy = -1.6; if (f.t <= 0) set(f, 'idle', 80 + (f.id % 5) * 10); return; }
+    f.face = Math.sign(dx) || 1; const tx = f.seen ? p.x + Math.cos(f.clock * 0.026 + f.id) * 120 : f.homeX + Math.sin(f.clock * 0.02) * 60; const ty = f.seen ? p.y - 150 + Math.sin(f.clock * 0.05) * 14 : f.homeY;
+    f.vx += Math.max(-0.14, Math.min(0.14, (tx - f.x) * 0.01 - f.vx * 0.08)); f.vy += Math.max(-0.14, Math.min(0.14, (ty - f.y) * 0.012 - f.vy * 0.09));
+    if (f.seen && f.t <= 0 && dy > 70 && far < 180 && world.grid.clear(f.x, f.y, p.x, p.y - 20)) set(f, 'ready', 30);
+  },
+  /** Sends a roll of toilet paper over the floor. Three-ply. */
+  mumie(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 8);
+    if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) { set(f, 'strike', 18); shoot(world, { kind: 'paper', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 18, y: f.y - 13, vx: f.face * 3.7, vy: 0, r: 9, life: 110 }); world.emit('toss', f.x, f.y - 20); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 110 + (f.id % 4) * 12); return; }
+    if (f.seen && f.t <= 0 && far < 270 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 34); if (f.id % 2) world.emit('groan', f.x, f.y - 30); return; }
+    walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed * (Math.sin(f.clock * 0.1) > -0.5 ? 1 : 0.3) : 0, 0.15);
+  },
+  /** Full throttle in one direction. Never heard of brakes. */
+  raser(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t % 9 === 0) world.emit('dust', f.x - f.face * 24, f.y); if (f.t <= 0) { set(f, 'strike', 80); world.emit('charge', f.x, f.y); } return; }
+    if (f.state === 'strike') { walk(f, f.face * f.def.speed, 0.4); touch(world, f, f.def.dmg, 2); if (f.t % 8 === 0) world.emit('dust', f.x - f.face * 26, f.y); if (f.wall) { f.vx = -f.face * 2; f.vy = -4; set(f, 'after', 30); f.stun = 60; world.emit('smash', f.x + f.face * 24, f.y - 16); } else if (f.t <= 0 || (f.ground && edge(world, f, f.face))) { f.vx = 0; set(f, 'after', 60); } return; }
+    if (f.state === 'after') { walk(f, 0, 0.3); touch(world, f, 6); if (f.t <= 0) set(f, 'idle', 30); return; }
+    f.face = Math.sign(dx) || 1; touch(world, f, 6); walk(f, f.seen && far > 230 && !(f.ground && edge(world, f, f.face)) ? f.face * 1.8 : 0, 0.3);
+    if (f.seen && f.t <= 0 && f.ground && far < 280 && Math.abs(dy) < 50) { set(f, 'ready', 38); world.emit('charge', f.x, f.y); }
+  },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
     if (f.state === 'ready') { walk(f, 0, 0.3); if (f.t <= 0) set(f, 'strike', 95); return; }

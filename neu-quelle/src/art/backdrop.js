@@ -1,6 +1,7 @@
 // The jungle behind the action: sky, mountains, waterfalls and four depths of trees, each moving at its own speed.
 import { makeCanvas } from './bake.js';
 import { hash, noise, rgb } from './noise.js';
+import { DESERT } from './desert.js';
 import { WORKS } from './works.js';
 import { CITY } from './city.js';
 import { STRIPS, SMOG, FILL, DUSTY } from './factory.js';
@@ -48,7 +49,7 @@ const EMBER = ['#0e0a14', '#2a1420', '#54202a', '#8a3428', '#cc6a34', '#ffc878']
 const graded = (EVENING, keep = 0.16) => (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * (1 - keep) + q * keep); };
 
 export function makeBackdrop(theme) {
-  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING, face?.keep); const set = CITY[face?.town] ?? STRIPS;
+  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING, face?.keep); const set = CITY[face?.town] ?? DESERT[face?.town] ?? STRIPS;
   const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night || storm || siege || face?.grade) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
   const tone = (hex) => (dusk || night || storm || siege || face?.grade ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
   const works = !!face;

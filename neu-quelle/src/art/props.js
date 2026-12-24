@@ -1,10 +1,10 @@
 // Plants, bones and useful junk.
 import { T } from '../game/grid.js';
-import { bake, cel, oval, box, poly, flat, dot, line, dark, light } from './bake.js';
+import { bake, cel, oval, box, poly, flat, dot, line, limb, dark, light } from './bake.js';
 import { WORKS } from './works.js';
 import { hash } from './noise.js';
 
-const INK = '#140b16';
+const INK = '#140b16'; const WHITE = '#fffaf0';
 const cache = new Map();
 export function prop(name, k = 0) {
   const key = `${name}|${k}`;
@@ -92,6 +92,25 @@ const P = {
   meat: [32, 18, 16, 9, (c) => { poly(c, '#a8562e', [[-13, 0], [-6, -5], [3, -4], [13, -1], [7, 4], [-3, 3], [-8, 5]], 2.4); line(c, '#e8a060', 1.6, [[-9, -1], [8, -1]]); }],
   cookie: [58, 26, 5, 6, (c) => { box(c, '#c98a3e', 0, 0, 48, 11, 5, 4); for (const [x, y] of [[8, 4], [17, 7], [26, 3], [35, 7], [42, 4]]) dot(c, '#5a2f1c', x, y, 2.4, 2); line(c, '#f0c078', 1.4, [[5, 1.6], [42, 1.6]]); }],
   slice: [22, 22, 11, 11, (c) => { box(c, '#b8742e', -7, -7, 14, 14, 3, 2); box(c, '#ffdc98', -5, -5, 10, 10, 2, 1); dot(c, '#d8311f', 0, 0, 2.6); }],
+  cactus: [70, 92, 35, 88, (c, k) => { const g = '#5f9a44'; const h = 48 + k * 6; limb(c, g, 11, [[0, -h * 0.42], [-17, -h * 0.42], [-17, -h * 0.74]]); if (k % 2) limb(c, g, 10, [[0, -h * 0.55], [16, -h * 0.55], [16, -h * 0.86]]); limb(c, g, 16, [[0, 0], [0, -h]]); for (let y = 6; y < h; y += 8) { line(c, '#e8f4b8', 1.3, [[-9, -y], [-12, -y - 3]]); line(c, '#e8f4b8', 1.3, [[8, -y - 3], [11, -y - 6]]); line(c, '#3f7436', 1.4, [[1, -y], [1, -y - 4]]); } if (k > 1) oval(c, '#ff5a8a', 0, -h - 9, 6, 4, 0, 1.4); }],
+  bones: [92, 52, 46, 48, (c, k) => { const b = '#f4e4c0'; for (let i = 0; i < 4 + (k % 2); i++) { c.lineCap = 'round'; for (const [w, col] of [[6.4, INK], [4, b]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(-14 + i * 14, 0, 24 - Math.abs(i - 1.5) * 4, Math.PI * 1.02, Math.PI * 1.62); c.stroke(); } } oval(c, b, 32, -9, 10, 8, 0, 2); dot(c, INK, 35, -10, 2.6); }],
+  oxskull: [66, 50, 33, 46, (c) => { for (const s of [-1, 1]) limb(c, '#e8d4a8', 4, [[s * 8, -22], [s * 20, -25], [s * 25, -36]]); poly(c, '#f4e4c0', [[-11, -28], [11, -28], [9, -14], [5, 0], [-5, 0], [-9, -14]], 3); for (const s of [-1, 1]) { dot(c, INK, s * 5, -20, 3); dot(c, INK, s * 2, -5, 1.4); } }],
+  tyres: [58, 58, 29, 54, (c, k) => { for (let i = 0; i <= k % 3 + 1; i++) { box(c, '#3a3440', -20 + (i % 2) * 3, -13 - i * 13, 38, 12, 6, 4); for (let j = 0; j < 5; j++) line(c, '#1c1822', 1.6, [[-14 + j * 7, -11 - i * 13], [-12 + j * 7, -4 - i * 13]]); } }],
+  flagpole: [54, 104, 14, 100, (c, k) => { line(c, '#7a5a48', 4, [[0, 1], [0, -90]]); poly(c, ['#d8311f', '#ffb02e', '#3a8a9a'][k % 3], [[2, -88], [32, -82], [24, -74], [33, -64], [2, -62]], 3); dot(c, '#fff0c0', 12, -75, 5); dot(c, INK, 10, -76, 1.4); dot(c, INK, 14, -76, 1.4); }],
+  jar: [44, 54, 22, 50, (c, k) => { const col = ['#c87a44', '#3a8a94', '#d8a83a'][k % 3]; cel(c, col, () => { c.moveTo(-8, 1); c.quadraticCurveTo(-19, -18, -8, -32); c.lineTo(8, -32); c.quadraticCurveTo(19, -18, 8, 1); c.closePath(); }, 5, 1.4); box(c, col, -10, -38, 20, 7, 2, 2); line(c, '#fff0c0', 2, [[-12, -18], [-6, -13], [0, -18], [6, -13], [12, -18]]); }],
+  sarcophagus: [58, 92, 29, 88, (c) => { cel(c, '#d8a83a', () => { c.moveTo(-15, 1); c.lineTo(-20, -52); c.quadraticCurveTo(-18, -80, 0, -80); c.quadraticCurveTo(18, -80, 20, -52); c.lineTo(15, 1); c.closePath(); }, 7, 1.5); for (let i = 0; i < 6; i++) flat(c, i % 2 ? '#3a8a94' : '#8a5a20', -16 + i * 0.6, -44 + i * 7, 32 - i * 1.2, 3); oval(c, '#a8562e', 0, -62, 11, 12, 0, 2); for (const s of [-1, 1]) dot(c, WHITE, s * 4.4, -64, 3); dot(c, INK, -4, -64, 1.4); dot(c, INK, 4.8, -64, 1.4); box(c, '#3a8a94', -2, -52, 4, 10, 1, 0.8); }],
+  torch: [30, 62, 15, 58, (c) => { line(c, '#6a4a30', 5, [[0, 0], [0, -30]]); box(c, '#8a9ca4', -7, -34, 14, 6, 1, 2); oval(c, '#ff7a1e', 0, -42, 6.6, 10, 0, 0, 0); oval(c, '#ffe08a', 0, -40, 3.6, 6, 0, 0, 0); }],
+  carpet: [92, 32, 10, 7, (c) => { poly(c, '#a83a5a', [[0, 2], [18, 0], [36, 3], [54, 0], [72, 3], [72, 11], [54, 8], [36, 11], [18, 8], [0, 10]], 3, 1.4); line(c, '#ffd23a', 2, [[3, 6], [18, 4], [36, 7], [54, 4], [69, 7]]); for (const x of [0, 72]) for (const y of [4, 8]) line(c, '#ffd23a', 1.8, [[x, y], [x + (x ? 6 : -6), y + 2]]); }],
+  ruin: [58, 22, 5, 5, (c) => { box(c, '#c8a060', 0, 0, 48, 9, 1, 3); for (const x of [13, 29]) line(c, '#7c583a', 1.6, [[x, 0], [x + 2, 8]]); for (const x of [6, 21, 38]) dot(c, '#7a3a28', x, 4, 1.5); }],
+  tyre: [64, 40, 32, 36, (c, k) => { const s = k ? 6 : 0; oval(c, '#3a3440', 0, -8 + s * 0.4, 26, 10 - s * 0.6, 0, 4, 1.4); oval(c, '#1c1822', 0, -11 + s, 15, 4.6 - s * 0.3, 0, 0, 1); oval(c, '#d8311f', 0, -12 + s, 13, 3.4, 0, 1.4, 0); poly(c, '#ffd23a', [[-5, -18 + s], [5, -18 + s], [0, -27 + s]], 1); }],
+  idolfall: [44, 60, 22, 6, (c) => { line(c, '#7c583a', 2.6, [[0, -5], [0, 5]]); cel(c, '#c8a060', () => { c.moveTo(-14, 4); c.lineTo(14, 4); c.lineTo(16, 26); c.lineTo(0, 46); c.lineTo(-16, 26); c.closePath(); }, 5, 1.4); for (const s of [-1, 1]) dot(c, '#7a2a1c', s * 6, 16, 3); line(c, '#7a2a1c', 2, [[-6, 26], [6, 26]]); }],
+  truck: [340, 100, 8, 92, (c, k) => { for (const x of [40, 92, 236, 288]) { oval(c, '#22202e', x, -16, 17, 17, 0, 4); for (let i = 0; i < 3; i++) { const a = i * 1.05 + k * 0.5; line(c, '#8a7a88', 3, [[x - Math.cos(a) * 9, -16 - Math.sin(a) * 9], [x + Math.cos(a) * 9, -16 + Math.sin(a) * 9]]); } } box(c, '#8a4a34', 0, -70, 214, 46, 4, 6, 1.5); for (let i = 0; i < 6; i++) { poly(c, '#dfe8ea', [[6 + i * 36, -70], [22 + i * 36, -70], [14 + i * 36, -86]], 2, 1); flat(c, '#5a2c26', 14 + i * 34, -62, 4, 32); } poly(c, '#ffd23a', [[60, -58], [150, -58], [150, -36], [60, -36]], 0, 1); oval(c, '#c4532b', 105, -47, 32, 7, -0.1, 2, 1); cel(c, '#c8502e', () => { c.moveTo(218, -24); c.lineTo(218, -76); c.lineTo(272, -76); c.lineTo(292, -48); c.lineTo(320, -44); c.lineTo(320, -24); c.closePath(); }, 7, 1.5); poly(c, '#aee6ff', [[254, -70], [268, -70], [284, -48], [254, -48]], 2); dot(c, '#fff6c8', 312, -36, 5); for (let i = 0; i < 5; i++) poly(c, '#fff0c8', [[322, -40 + i * 4], [322, -34 + i * 4], [331, -37 + i * 4]], 0, 0.8); for (const x of [226, 236]) { line(c, '#9aa4b8', 5, [[x, -76], [x, -90]]); if (k) dot(c, '#ff8a2e', x, -92, 3); } }],
+  spine: [22, 8, 11, 4, (c) => { line(c, INK, 4, [[-8, 0], [8, 0]]); line(c, '#f4f0b8', 2, [[-7, 0], [7, 0]]); }, { shade: 0 }],
+  tooth: [28, 18, 14, 9, (c) => { poly(c, '#f4e4c0', [[-10, -5], [2, -4], [12, 0], [2, 4], [-10, 5], [-7, 0]], 2.4); }],
+  weed: [48, 48, 24, 24, (c, k) => { c.rotate(k * 0.52); dot(c, INK, 0, 0, 18); dot(c, '#8a5a34', 0, 0, 16.6); for (let i = 0; i < 9; i++) { const a = i * 0.7; c.strokeStyle = i % 2 ? '#e0b070' : '#b88048'; c.lineWidth = 2; c.beginPath(); c.arc(Math.cos(a) * 6, Math.sin(a) * 6, 10, a, a + 3.6); c.stroke(); } }],
+  egg: [26, 30, 13, 15, (c) => { oval(c, '#f0e0b8', 0, 0, 8.4, 11, 0, 3); for (const [x, y] of [[-3, -4], [3, 2], [-1, 6]]) dot(c, '#c4532b', x, y, 1.6); }],
+  paper: [38, 38, 19, 19, (c, k) => { dot(c, INK, 0, 0, 13); dot(c, '#fff8ec', 0, 0, 11.8); dot(c, '#e0d0c0', 0, 0, 7); dot(c, '#8a5a3a', 0, 0, 3.6); const a = k * 0.52; line(c, '#c8b8a8', 1.6, [[Math.cos(a) * 5, Math.sin(a) * 5], [Math.cos(a) * 11, Math.sin(a) * 11]]); }],
+  wormlet: [48, 104, 24, 98, (c, k) => { const h = [26, 58, 84][k]; limb(c, '#d88a6a', 17, [[0, 4], [3, -h * 0.5], [0, -h + 8]]); for (let y = 10; y < h - 10; y += 10) line(c, '#a05a4a', 1.6, [[-7, -y], [8, -y - 2]]); oval(c, '#5a1420', 0, -h + 6, 9, 7, 0, 0, 1.4); for (let i = 0; i < 5; i++) poly(c, '#fff0c8', [[-8 + i * 3.4, -h + 1], [-5 + i * 3.4, -h + 1], [-6.4 + i * 3.4, -h + 7]], 0, 0.6); }],
   shard: [28, 14, 14, 7, (c) => { poly(c, '#9adcf4', [[-10, -3], [4, -4], [12, 0], [4, 4], [-10, 3]], 1.6); line(c, '#ffffff', 1.2, [[-7, -1], [6, -1]]); }],
   blade: [54, 54, 27, 27, (c, k) => { c.rotate(k * 0.2); const pts = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const l = i % 2 ? 17 : 24; pts.push([Math.cos(a + (i % 2 ? 0 : 0.14)) * l, Math.sin(a + (i % 2 ? 0 : 0.14)) * l]); } poly(c, '#dfe8ea', pts, 4); dot(c, '#8a2f2a', 0, 0, 9); dot(c, '#ffd23a', 0, 0, 4); }],
   can: [18, 20, 9, 10, (c) => { box(c, '#c8d2d8', -5, -7, 10, 14, 1, 2); box(c, '#d8311f', -5, -3, 10, 6, 0, 1, 0); dot(c, '#ffe27a', 0, 0, 2); }],
@@ -103,6 +122,11 @@ const P = {
 
 // What stands around in the town, with its share of the floor, and what hangs from ceilings.
 const TOWN = {
+  dunes: { tuft: 0.12, floor: [['cactus', 0.1], ['bones', 0.05], ['oxskull', 0.05], ['stone', 0.07]], hang: [['vine', 0.06]] },
+  yard: { floor: [['tyres', 0.1], ['drum', 0.07], ['wreck', 0.05], ['flagpole', 0.05], ['cog', 0.05]], hang: [['cable', 0.18], ['hook', 0.12]] },
+  canyon: { tuft: 0.16, floor: [['stone', 0.1], ['cactus', 0.07], ['oxskull', 0.05], ['bones', 0.04]], hang: [['vine', 0.1]] },
+  pyramid: { floor: [['jar', 0.12], ['sarcophagus', 0.05], ['torch', 0.08], ['skull', 0.05]], hang: [['vine', 0.08]] },
+  dome: { floor: [['torch', 0.06], ['flagpole', 0.07], ['tyres', 0.06], ['oxskull', 0.05]], hang: [['hook', 0.14], ['cable', 0.12]] },
   street: { floor: [['trash', 0.1], ['hydrant', 0.05], ['cone', 0.07], ['wreck', 0.05], ['crate', 0.05]], hang: [['cable', 0.2], ['poster', 0.12]] },
   market: { floor: [['rack', 0.1], ['tins', 0.08], ['crate', 0.06], ['trash', 0.05]], hang: [['ham', 0.18], ['cable', 0.1], ['poster', 0.1]] },
   metro: { floor: [['bench', 0.09], ['ticket', 0.06], ['trash', 0.08], ['cone', 0.04]], hang: [['cable', 0.24], ['poster', 0.12]] },
@@ -123,7 +147,7 @@ export function growProps(c, grid, x0, w, nearCave, theme) {
     const flatHere = grid.at(tx - 1, ty) === t && grid.at(tx + 1, ty) === t && open(grid.at(tx - 1, ty - 1)) && open(grid.at(tx + 1, ty - 1));
     const town = TOWN[WORKS[theme]?.town];
     if (town) {
-      if ((t === '#' || t === 'R') && open(grid.at(tx, ty - 1))) { const name = flatHere && pick(town.floor, r); if (name) put(name, k, x, y + 1); if (WORKS[theme].soil) { put('tuft', k, x + 7, y + 3); if (r > 0.6) put('fern', k % 2, x, y + 3); } }
+      if ((t === '#' || t === 'R') && open(grid.at(tx, ty - 1))) { const name = flatHere && pick(town.floor, r); if (name) put(name, k, x, y + 1); if (WORKS[theme].sand) { if (r > 1 - town.tuft) put('tuft', k, x + 7, y + 3); } else if (WORKS[theme].soil) { put('tuft', k, x + 7, y + 3); if (r > 0.6) put('fern', k % 2, x, y + 3); } }
       if ((t === '#' || t === 'R' || t === '=') && open(grid.at(tx, ty + 1)) && ty > 0) { const name = pick(town.hang, r); if (name && (name !== 'bulbs' || grid.at(tx + 3, ty) === t)) put(name, k % 3, x, y + (t === '=' ? 8 : T)); }
       continue;
     }

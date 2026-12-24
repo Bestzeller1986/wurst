@@ -13,10 +13,15 @@ import { market } from './w3l2.js';
 import { metro } from './w3l3.js';
 import { graveyard } from './w3l4.js';
 import { roofs } from './w3l5.js';
+import { dunes } from './w4l1.js';
+import { scrapyard } from './w4l2.js';
+import { mirage } from './w4l3.js';
+import { pyramid } from './w4l4.js';
+import { dome } from './w4l5.js';
 import { horde } from './horde.js';
 import { rush } from './rush.js';
 
-export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, '2-1': factory, '2-2': cold, '2-3': bakery, '2-4': sewer, '2-5': grinder, '3-1': street, '3-2': market, '3-3': metro, '3-4': graveyard, '3-5': roofs, horde, rush };
+export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, '2-1': factory, '2-2': cold, '2-3': bakery, '2-4': sewer, '2-5': grinder, '3-1': street, '3-2': market, '3-3': metro, '3-4': graveyard, '3-5': roofs, '4-1': dunes, '4-2': scrapyard, '4-3': mirage, '4-4': pyramid, '4-5': dome, horde, rush };
 /** Order and names for the menus. after: the level that has to be finished first. */
 export const LEVEL_LIST = [
   { id: '1-1', name: 'Grün ist die Hölle', world: 'Welt 1: The Green Hell', after: null },
@@ -34,5 +39,10 @@ export const LEVEL_LIST = [
   { id: '3-3', name: 'Nächster Halt: Ende', world: 'Welt 3: Zombie District', after: '3-2' },
   { id: '3-4', name: 'Ruhe in Fritten', world: 'Welt 3: Zombie District', after: '3-3' },
   { id: '3-5', name: 'Einmal mit alles', world: 'Welt 3: Zombie District', after: '3-4' },
+  { id: '4-1', name: 'Sand im Getriebe', world: 'Welt 4: Desert of Chaos', after: '3-5' },
+  { id: '4-2', name: 'Mad Wurst: Fettstraße', world: 'Welt 4: Desert of Chaos', after: '4-1' },
+  { id: '4-3', name: 'Fata Morgana', world: 'Welt 4: Desert of Chaos', after: '4-2' },
+  { id: '4-4', name: 'Fluch des Tutenchsenf', world: 'Welt 4: Desert of Chaos', after: '4-3' },
+  { id: '4-5', name: 'Zwei Würste, ein Brötchen', world: 'Welt 4: Desert of Chaos', after: '4-4' },
 ];
 export const levelOpen = (save, id) => { const l = LEVEL_LIST.find((x) => x.id === id); return !!l && (!l.after || !!save.best[l.after]); };

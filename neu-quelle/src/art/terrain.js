@@ -55,7 +55,12 @@ const MINE = { rock: ramp(['#a8d8c8', '#64a098', '#417478', '#2b505e', '#1d3648'
 const FACTORY = { earth: ramp(['#8a8478', '#68665f', '#4c4d4e', '#36393f', '#25282f', '#181a21', '#0d0f15']), rock: ramp(['#9aa8ac', '#74848a', '#546268', '#3c484f', '#29323a', '#1a2028', '#0d1016']), plate: ramp(['#b8c4c0', '#8a9c9c', '#677c80', '#4c6067', '#36464f', '#232f38', '#111820']), wall: ramp(['#2f4148', '#26353d', '#1d2a32', '#151f27', '#0e151c']), grate: ramp(['#d8dcc8', '#98a4a0', '#6a7878', '#47545a', '#29333a']), warn: ramp(['#ffd23a', '#d89a1c', '#23222a', '#15141b']) };
 const ICE = ramp(['#ffffff', '#d4f6ff', '#9adcf4', '#62b4dc', '#3a86b8']);
 // Pavement, checked floor, platform edge and flat roof: a top layer, then stones or tiles.
+const DESERT = { grass: ramp(['#fff0b0', '#f0cc7c', '#d8a45a', '#b87c48', '#8c563a', '#663a30']), earth: ramp(['#c88a54', '#a86c46', '#86503a', '#663a32', '#4a2a2c', '#331c24', '#20121a']) };
+const REDROCK = { grass: ramp(['#ffdca0', '#ecaa6c', '#cc7c4e', '#a45640', '#783a36', '#54282e']), earth: ramp(['#b86848', '#96503e', '#743c36', '#562c30', '#3e2028', '#2a1620', '#1a0e18']) };
 const TOWN = {
+  yard: { body: ramp(['#c08a5c', '#9a6448', '#764a3e', '#583636', '#3e262c', '#281a22', '#160e16']), w: 48, h: T, top: ramp(['#e0b888', '#54464e', '#403640', '#2e2630']) },
+  pyramid: { body: ramp(['#f0d088', '#cca45c', '#a47c48', '#7c583a', '#583c30', '#3a2628', '#20161c']), w: 48, h: T, top: ramp(['#fff0a8', '#e8bc4c', '#b88430', '#7c5228']) },
+  dome: { body: ramp(['#b87860', '#945448', '#703c3e', '#502a34', '#381e2a', '#261420', '#160c16']), w: 24, h: 12, top: ramp(['#ffd890', '#e0a460', '#b87848', '#8a5040']) },
   street: { body: ramp(['#8a86a6', '#6a668a', '#504c6e', '#3a3654', '#28253e', '#1a182c', '#0e0c1a']), w: 48, h: T, top: ramp(['#c8c4dc', '#3a384c', '#2a283a', '#f0e8c8']) },
   market: { body: ramp(['#b0c0b0', '#8ea49c', '#6c8684', '#4e6668', '#364a50', '#223036', '#10181e']), w: 36, h: T, top: ramp(['#f4f4e4', '#c8d4c8', '#b03a34', '#7a2428']) },
   metro: { body: ramp(['#b4c4d0', '#8aa0b4', '#667e98', '#48607a', '#30445c', '#1e2c40', '#0e1524']), w: 16, h: 12, top: ramp(['#ffe27a', '#e0b030', '#a87a20', '#8a96a8']) },
@@ -95,7 +100,7 @@ export function paintChunk(grid, n, theme) {
   const face = WORKS[theme]; const works = !!face && !face.soil; const town = face?.town; const [tr, tg, tb] = WORKS[theme]?.tint ?? [1, 1, 1]; const PLANK = works ? FACTORY.grate : WOOD;
   const BRICK = theme === 'siege' || town === 'grave' ? SIEGE.brick : SAND;
   const ROCK = works ? FACTORY.rock : theme === 'mine' ? MINE.rock : STONE; const WALL = works ? FACTORY.wall : theme === 'mine' ? MINE.wall : DARK_WALL;
-  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' || town === 'grave' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
+  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : town === 'dunes' ? [DESERT.grass, DESERT.earth] : town === 'canyon' ? [REDROCK.grass, REDROCK.earth] : theme === 'night' || town === 'grave' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
   const H = grid.h * T;

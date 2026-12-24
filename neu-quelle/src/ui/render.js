@@ -1,7 +1,8 @@
 // Draws a World into a small canvas and blows it up to the screen.
 import { lookOf } from '../data/foes.js';
+import { DESERT } from '../art/desert.js';
 import { WORKS } from '../art/works.js';
-import { sawAt, jetAt, trainAt, pressAt, PRESS } from '../game/world.js';
+import { sawAt, jetAt, trainAt, mirageAt, gustAt, pressAt, PRESS } from '../game/world.js';
 import { T } from '../game/grid.js';
 import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
 import { makeBackdrop } from '../art/backdrop.js';
@@ -53,7 +54,7 @@ export class Renderer {
   /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
   *prepare(world, heroes) {
     this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
-    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; const town = WORKS[world.level.theme]?.town; this.skin = { twig: town ? 'board' : ['furnace', 'core', 'factory'].includes(world.level.theme) ? 'cookie' : 'twig', fall: { street: 'neonfall', market: 'tube', metro: 'tube', roofs: 'neonfall', frost: 'spike', core: 'spike' }[world.level.theme] ?? 'stalak', bounce: town ? 'sofa' : 'bounce', log: town ? 'coffin' : 'log', cart: town ? 'trolley' : 'cart' };
+    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; const town = WORKS[world.level.theme]?.town; this.skin = { twig: town ? 'board' : ['furnace', 'core', 'factory'].includes(world.level.theme) ? 'cookie' : 'twig', fall: { street: 'neonfall', market: 'tube', metro: 'tube', roofs: 'neonfall', pyramid: 'idolfall', dunes: 'idolfall', canyon: 'idolfall', frost: 'spike', core: 'spike' }[world.level.theme] ?? 'stalak', bounce: town ? 'sofa' : 'bounce', log: town ? 'coffin' : 'log', cart: town ? 'trolley' : 'cart', train: 'train', root: world.boss?.def.worm || world.level.rush ? 'wormlet' : 'root' }; if (DESERT[town]) Object.assign(this.skin, { twig: 'ruin', bounce: 'tyre', log: 'carpet', train: 'truck' });
     const theme = world.level.theme ?? 'jungle'; const sky = theme === 'mine' ? 'night' : theme;
     this.backdrop = ((this.backdrops ??= {})[sky] ??= makeBackdrop(sky));
     yield 0.08;
@@ -72,7 +73,7 @@ export class Renderer {
 
   events(world) { for (const e of world.events) this.fx.event(e, world); }
   step(world, me) {
-    this.time++;
+    this.time++; this.tick = world.tick;
     this.fx.step(world.grid);
     for (const f of world.targets('hero')) if (f.pain) { const big = f.pain >= 40; this.fx.text(f.x + (Math.random() - 0.5) * 18, f.y - f.h - 4, Math.round(f.pain), big ? '#ff8a1e' : '#fff6e0', big ? 18 : 12, big ? 44 : 30); f.pain = 0; }
     for (const s of world.shots) if (s.kind === 'rocket' && s.t % 2 === 0) this.fx.puffs('smoke', s.x - s.vx * 1.5, s.y - s.vy * 1.5, 1, 0.4, 6, 24);
@@ -114,6 +115,7 @@ export class Renderer {
     for (const q of world.saws) { const [x, y] = sawAt(q, world.tick); c.fillStyle = '#1c1020'; for (let i = 0; i <= 12; i++) { const px = q.x + (q.dx * i) / 12; const py = q.y + (q.dy * i) / 12; if (seen(px, py)) c.fillRect(Math.round(px - cam.x) - 1, Math.round(py - cam.y) - 1, 3, 3); } if (seen(x, y)) stamp(c, prop('saw', Math.floor(t / 2) % 3), x - cam.x, y - cam.y); }
     for (const q of world.gems) if (seen(q.x, q.y)) stamp(c, prop('crystal', q.look), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.movers) if (q.cart) this.track(c, q, cam);
+    for (const q of world.gusts) this.gust(c, q, cam, world, t);
     for (const q of world.winds) this.wind(c, q, cam, t);
     for (const q of world.movers) this.raft(c, q, cam);
     for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop(this.skin.fall), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
@@ -124,7 +126,7 @@ export class Renderer {
     for (const f of world.foes) if (seen(f.x, f.y)) this.foe(c, f, cam, t);
     for (const p of world.players) if (!p.dead) this.hero(c, p, cam, t, world);
     for (const q of world.thorns) for (let x = q.x; x < q.x + q.w - 1; x += T) if (seen(x, q.y)) stamp(c, prop('thorn', (x / T) % 3), x - cam.x, q.y - cam.y + 2);
-    if (world.boss) for (const q of world.boss.roots) this.root(c, q, world.boss.floor, cam, t);
+    this.wormy = !!world.boss?.def.worm; if (world.boss) for (const q of world.boss.roots) this.root(c, q, world.boss.floor, cam, t);
     for (const q of world.shots) if (seen(q.x, q.y)) this.shot(c, q, cam, t);
     for (const a of world.arenas) if (a.state === 'fight') for (const x of [a.from, a.to]) this.gate(c, x, a.y, cam);
     if (world.boss?.awake) for (const x of [world.boss.from, world.boss.to]) this.gate(c, x, world.boss.floor, cam);
@@ -226,17 +228,20 @@ export class Renderer {
       }
     }
     if (b.state === 'blades') { near = [58, -30 - bob]; away = [-60, -28 + bob]; body[1] += 6; head[1] += 10; }
+    let sunk = 0; if (b.state === 'dive') { const inv = b.h < 100; sunk = inv ? 230 : 0; if (!inv) sunk = (this.sunk = Math.min(230, (this.sunk ?? 0) + 6)); } else this.sunk = Math.max(0, (this.sunk ?? 0) - 34); if (b.def.worm && !sunk) sunk = this.sunk; if (sunk >= 226) { if (t % 4 === 0) this.fx.puffs('dust', b.x, b.floor, 1, 1, 9, 26); return; }
+    if (b.state === 'weeds') { near = [74, -104 + bob]; away = [-78, -98 - bob]; head[1] -= 8; }
     if (b.state === 'gas') { head[1] += 14; body[1] += 6; near = [40, -52]; away = [-46, -46]; }
     if (b.state === 'dying') { head[0] += (t % 4 < 2 ? 3 : -3); near[1] += 24; away[1] += 20; head[1] += 12; }
     if (calm) { head[1] += 26; near = [46, -14]; away = [-50, -12]; body[1] += 8; }
     const shine = b.flash > 0 || (b.state === 'dying' && t % 8 < 3);
     const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, lookOf(b.def)); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
     c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, Math.max(30, 74 - (b.floor - b.y) * 0.2), 5, 0, 0, 7); c.fill();
-    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.spit ? '#c8d2d8' : b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
-    link([-36, -80 + bob], away); part('fist', away[0], away[1]);
-    part('foot', -24, -Math.max(0, Math.sin(walk)) * 9); part('foot', 24, -Math.max(0, -Math.sin(walk)) * 9);
+    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.worm ? '#d88a6c' : b.def.spit ? '#c8d2d8' : b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
+    if (sunk) { c.save(); c.beginPath(); c.rect(x - 200, y - 400, 400, 400 + (b.floor - b.y) + 3); c.clip(); for (const q of [near, away, head, body]) q[1] += sunk; if (t % 3 === 0) this.fx.puffs('dust', b.x + ((t * 37) % 90) - 45, b.floor, 1, 2, 10, 26); }
+    link([-36, -80 + bob + sunk], away); part('fist', away[0], away[1]);
+    if (!b.def.worm) { part('foot', -24, -Math.max(0, Math.sin(walk)) * 9); part('foot', 24, -Math.max(0, -Math.sin(walk)) * 9); }
     part('body', body[0], body[1]); part('head', head[0], head[1], m);
-    link([40, -80 + bob], near); part('fist', near[0], near[1]);
+    link([40, -80 + bob + sunk], near); part('fist', near[0], near[1]); if (sunk) c.restore(); if (b.def.worm) { part('foot', -34, 0); part('foot', 34, 0); }
     if (calm) { const z = (t * 0.02) % 3; this.fx.texts.length < 40 && t % 70 === 0 && this.fx.text(b.x + 20 * f, b.y - 130 - z, 'Z', '#d0f07a', 16, 60); }
   }
 
@@ -244,7 +249,7 @@ export class Renderer {
     const x = q.x - cam.x; const y = floor - cam.y;
     if (q.t > 0) { c.fillStyle = t % 8 < 4 ? '#ff5a3a' : '#ffc61a'; for (let i = -1; i <= 1; i++) c.fillRect(Math.round(x + i * 9) - 2, Math.round(y - 5 - (t % 8 < 4 ? 2 : 0)), 4, 5); return; }
     const k = q.t > -3 ? 0 : q.t > -6 || q.t < -34 ? 1 : 2;
-    stamp(c, prop('root', q.t < -37 ? 0 : k), x, y + 2);
+    stamp(c, prop(this.skin.root === 'wormlet' && this.wormy ? 'wormlet' : 'root', q.t < -37 ? 0 : k), x, y + 2);
   }
   gate(c, x, y, cam) {
     const px = Math.round(x - cam.x);
@@ -273,7 +278,7 @@ export class Renderer {
     c.fillStyle = '#4a3a3a'; for (let x = x0; x < x1; x += 14) c.fillRect(x, y - 2, 8, 4); c.fillStyle = '#c8d2de'; c.fillRect(x0, y - 5, x1 - x0, 2); c.fillStyle = '#5a6478'; c.fillRect(x0, y - 3, x1 - x0, 1);
     const { x, warn } = trainAt(q, world.tick); for (const lx of [x0, x1]) stamp(c, prop('lampred', (warn && warn % 20 < 10) || x !== null ? 1 : 0), lx, y + 1);
     if (x === null) return;
-    c.save(); c.beginPath(); c.rect(x0, y - 100, x1 - x0, 110); c.clip(); stamp(c, prop('train', Math.floor(world.tick / 5) % 2), x - cam.x, y); c.fillStyle = 'rgba(255,240,180,.16)'; c.beginPath(); c.moveTo(x - cam.x + 316, y - 26); c.lineTo(x - cam.x + 470, y - 50); c.lineTo(x - cam.x + 470, y); c.fill(); c.restore();
+    c.save(); c.beginPath(); c.rect(x0, y - 112, x1 - x0, 122); c.clip(); stamp(c, prop(this.skin.train, Math.floor(world.tick / 5) % 2), x - cam.x, y); c.fillStyle = 'rgba(255,240,180,.16)'; c.beginPath(); c.moveTo(x - cam.x + 316, y - 26); c.lineTo(x - cam.x + 470, y - 50); c.lineTo(x - cam.x + 470, y); c.fill(); c.restore();
   }
   press(c, q, cam, world) {
     const k = pressAt(q, world.tick); const x = Math.round(q.x - cam.x) + (k === 0.06 && this.time % 4 < 2 ? 1 : 0); const floor = Math.round(q.y - cam.y); const y = Math.round(floor - PRESS * (1 - k));
@@ -327,7 +332,14 @@ export class Renderer {
     c.globalAlpha = 1;
     if (this.fx.flash > 0) { this.fx.flash--; c.globalAlpha = this.fx.flash * 0.025; c.fillStyle = '#e8f8ff'; c.fillRect(0, 0, vw, vh); c.globalAlpha = 1; }
   }
+  /** Sand that flies sideways. A light haze says where the storm lives, even when it rests. */
+  gust(c, q, cam, world, t) {
+    const x0 = Math.max(0, q.x - cam.x); const x1 = Math.min(this.vw, q.x + q.w - cam.x); if (x1 <= x0) return; const k = gustAt(q, world.tick); const bottom = Math.min(this.vh, q.y - cam.y); const len = x1 - x0;
+    c.fillStyle = `rgba(240,190,110,${0.05 + k * 0.13})`; c.fillRect(Math.round(x0), 0, Math.round(len), Math.max(0, Math.round(bottom)));
+    for (let i = 0; i < 34; i++) { const y = Math.round((i * 47.3) % Math.max(1, bottom)); const v = (1.2 + (i % 5) * 0.5) * (1 + k * 4); const x = (((i * 131.7 + t * v * q.way - cam.x * 0.2) % len) + len) % len; c.globalAlpha = 0.2 + k * 0.5; c.fillStyle = i % 3 ? '#ffe0a0' : '#fff6d8'; c.fillRect(Math.round(x0 + x), y, Math.round(3 + k * (14 + (i % 4) * 8)), i % 4 ? 1 : 2); } c.globalAlpha = 1;
+  }
   raft(c, q, cam) {
+    if (q.mirage) { const [on, soon] = mirageAt(q, this.tick); const x = q.x - cam.x; const y = q.y0 - cam.y; c.globalAlpha = on ? (soon < 1 && this.time % 8 < 4 ? 0.45 : 1) : 0.12 + (1 - soon) * 0.4; if (on || soon < 1 || this.time % 60 < 50) stamp(c, prop('ruin'), x + (on ? 0 : Math.sin(this.time * 0.1 + q.at) * 2), y); if (on) stamp(c, prop('ruin'), x + q.w - 48, y); c.globalAlpha = 1; return; }
     if (q.cart) { stamp(c, prop(this.skin.cart), q.x - cam.x, q.y - cam.y + (q.vx && Math.floor(q.x / 9) % 3 === 0 ? 1 : 0)); return; }
     if (q.belt) { this.belt(c, q, cam); return; }
     if (q.brittle) { if (q.t < 42) stamp(c, prop(this.skin.twig), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
@@ -358,6 +370,10 @@ export class Renderer {
     else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
     else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
     else if (s.kind === 'salami') sprite('salami', s.t * 0.3);
+    else if (s.kind === 'spine') sprite('spine', Math.atan2(s.vy, s.vx));
+    else if (s.kind === 'tooth') sprite('tooth', Math.atan2(s.vy, s.vx));
+    else if (s.kind === 'egg') sprite('egg', s.t * 0.14);
+    else if (s.kind === 'weed' || s.kind === 'paper') { const el = prop(s.kind, (Math.floor(t / 3) * (s.vx < 0 ? -1 : 1) % 4 + 4) % 4); c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy - (s.kind === 'weed' ? Math.abs(Math.sin(s.t * 0.12)) * 5 : 0))); if (s.kind === 'paper') { c.fillStyle = '#fff8ec'; c.fillRect(Math.round(x - (s.vx > 0 ? Math.min(60, s.t * 3) : 0)), Math.round(y + 11), Math.min(60, s.t * 3), 2); } }
     else if (s.kind === 'meat') sprite('meat', s.t * 0.12);
     else if (s.kind === 'shard') sprite('shard');
     else if (s.kind === 'slice') sprite('slice', s.t * 0.16);

@@ -2,6 +2,11 @@
 import { T } from '../src/game/grid.js';
 
 const ROUTES = {
+  '4-1': [[14, 34], [24, 34], [29, 32], [35, 30], [43, 32], [54, 34], [60, 33], [66, 33], [72, 33], [79, 34], [106, 34], [111, 31], [117, 28], [122, 26], [134, 26, 'arena', 0], [148, 26], [152, 28, 'log'], [157, 28, 'log'], [162, 26], [166, 28, 'log'], [170, 26], [174, 26], [204, 26], [209, 24], [215, 23], [231, 23, 'arena', 1], [248, 23]],
+  '4-2': [[14, 32], [24, 32], [29, 31], [35, 29], [41, 31], [47, 29], [53, 31], [59, 31], [64, 31], [90, 31], [95, 28], [101, 25], [110, 25], ['mover', 0], [126, 25], ['mover', 1], [137, 25], [140, 25], [152, 25, 'arena', 0], [166, 25], [171, 28], [177, 29], [183, 27], [189, 29], [194, 29], [200, 30], [224, 30], [229, 27], [234, 24], [247, 24, 'arena', 1], [260, 24]],
+  '4-3': [[14, 40], [24, 40], [29, 38, 'mirage'], [34, 37, 'mirage'], [40, 38, 'mirage'], [45, 38], [53, 39], [75, 39], [83, 27, 'wind'], [104, 27], [110, 26, 'mirage'], [116, 25, 'mirage'], [122, 26], [128, 26, 'mirage'], [135, 27], [148, 27, 'arena', 0], [160, 27], [165, 30], [170, 33], [192, 33], [197, 30], [202, 27], [208, 27], [212, 29, 'log'], [217, 27], [222, 26, 'mirage'], [228, 27], [234, 27], [247, 27, 'arena', 1], [260, 27]],
+  '4-4': [[14, 34], [22, 34], [58, 34], [62, 33], [90, 33], [95, 30], [100, 27], [116, 27], [120, 29, 'log'], [125, 29, 'log'], [130, 27], [135, 29, 'log'], [140, 27], [144, 27], [156, 27, 'arena', 0], [168, 27], [173, 30], [198, 30], [203, 27], [208, 24], [226, 24], [232, 23, 'mirage'], [237, 24], [242, 24], [254, 24, 'arena', 1], [267, 24]],
+  '4-5': [[14, 34], [24, 34], [29, 35, 'log'], [34, 33], [39, 32, 'mirage'], [43, 33], [49, 33], [70, 33], [78, 30], [84, 27], [90, 24], [108, 24], [113, 27], [119, 27], [125, 25], [131, 27], [136, 27], [142, 27], [154, 27, 'arena', 0], [166, 27], [170, 30], [182, 30], [186, 30], [212, 30, 'boss']],
   '3-1': [[14, 34], [28, 34], [31, 33, 'log'], [34, 32, 'log'], [37, 32, 'log'], [40, 33, 'log'], [46, 33], [69, 33], [74, 30], [80, 27], [86, 24], [102, 24], [106, 24], [112, 23], [115, 22, 'log'], [118, 22, 'log'], [122, 24], [128, 24], [140, 24, 'arena', 0], [154, 24], [158, 27], [163, 30], [168, 33], [192, 33], [196, 30], [202, 27], [208, 24], [218, 24], [233, 24, 'arena', 1], [250, 24]],
   '3-2': [[14, 34], [24, 34], [29, 33], [36, 33], [44, 33], [66, 33], [70, 30], [76, 27], [82, 25], [97, 25], ['mover', 2], [164, 25], [176, 25, 'arena', 0], [188, 25], [193, 28], [198, 31], [220, 31], [224, 28], [230, 25], [244, 25, 'arena', 1], [260, 25]],
   '3-3': [[11, 28], [18, 28], [23, 31], [29, 31], [35, 30], [41, 31], [47, 30], [53, 31], [60, 31], [78, 31], [82, 28], [88, 25], [99, 25], [102, 25], [107, 24], [112, 25], [116, 26], [120, 25], [132, 25, 'arena', 0], [144, 25], [148, 28], [155, 29], [161, 28], [167, 29], [173, 30], [179, 30], [187, 29], [193, 28], [199, 29], [205, 28], [212, 26], [236, 26, 'arena', 1], [255, 26]],
@@ -48,11 +53,23 @@ export function makeBot(level = '1-1') {
         out.x = Math.abs(d) < 150 && !wall ? Math.sign(d) : Math.abs(d) > 300 ? -Math.sign(d) : 0;
         if (wall && Math.abs(d) < 120) { out.x = -Math.sign(d); out.jump = true; }
         if (boss.roots.some((r) => r.t < 24 && Math.abs(r.x - p.x) < 40)) out.x = 1;
-        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade') && Math.abs(s.x - p.x) < (s.kind === 'blade' ? 84 : 70));
+        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade' || s.kind === 'weed') && Math.abs(s.x - p.x) < (s.kind === 'wave' ? 70 : 84));
         if (near || w.clouds.length) hold = 18;
+        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
+        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
+        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
+        if (boss.state === 'dive' && Math.abs(d) < 130) out.x = p.x < boss.from + 90 ? 1 : p.x > boss.to - 90 ? -1 : Math.sign(d) || 1;
         if (boss.state === 'suck' && Math.abs(d) < 400) out.x = Math.sign(d) || 1;
         if (hold-- > 0) out.jump = true; return out;
       }
+      // Wait on firm ground until the mirage is there and stays for a while.
+      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
+      // Wait on firm ground until the mirage is there and stays for a while.
+      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
+      // Wait on firm ground until the mirage is there and stays for a while.
+      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
+      // Wait on firm ground until the mirage is there and stays for a while.
+      if (how === 'mirage') { const m = w.movers.find((q) => q.mirage && Math.abs(q.x / T + q.w / T / 2 - x - 0.5) < 2.1); const age = (w.tick + m.at) % 300; if (p.ground && p.on !== m && age > 110) { out.x = p.on?.mirage || p.plank ? 0 : p.x > m.x - 60 ? -1 : 0; return out; } }
       if (how === 'wind') { const z = w.winds.find((q) => p.x < q.x + q.w + 8 && q.x - p.x < 90); if (z && p.y > y * T - 14) { const m = z.x + z.w / 2 - p.x; out.x = Math.abs(m) > 8 ? Math.sign(m) : 0; out.jump = p.ground; return out; } }
       const goal = (x + 0.5) * T; const dx = goal - p.x; const near = Math.abs(dx);
       const done = near < 16 && p.ground && Math.abs(p.y - y * T) < (how === 'log' ? 66 : 30) || (how === 'throw' && p.y < y * T);

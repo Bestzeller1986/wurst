@@ -2,6 +2,7 @@ import { T, move, blocked } from './grid.js';
 import { HEROES } from '../data/heroes.js';
 import { tuned } from '../data/weapons.js';
 import { fireGun, explode, ring, shoot } from './shots.js';
+import { gustAt } from './world.js';
 import { shoulderOf, muzzle } from './hold.js';
 
 const GRAVITY = 0.62;
@@ -123,6 +124,9 @@ export function updatePlayer(world, p, input) {
   // The meat grinder breathes in: run, or be dinner.
   const wolf = world.boss;
   if (wolf?.awake && wolf.state === 'suck' && wolf.t < 130 && !p.dead) { const step = Math.sign(wolf.x - p.x) * 1.3; if (Math.abs(wolf.x - p.x) < 460 && Math.abs(wolf.x - p.x) > 20 && !blocked(world.grid, p.x + step, p.y, p.w, p.h)) p.x += step; }
+
+  // A sandstorm shoves everyone who stands in it.
+  for (const q of world.gusts) if (!p.dead && p.x > q.x && p.x < q.x + q.w && p.y < q.y + 12) { const step = q.way * gustAt(q, world.tick) * 0.95; if (step && !blocked(world.grid, p.x + step, p.y, p.w, p.h)) p.x += step; }
 
   // Specials that move the hero.
   if (p.dash > 0) {

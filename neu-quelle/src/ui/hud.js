@@ -30,6 +30,12 @@ const HINTS = {
   train: ['Wenn die Lampen blinken, kommt die U-Bahn. Rauf auf die Bretter!', 'Wenn die Lampen blinken, kommt die U-Bahn. Rauf auf die Bretter!'],
   ghost: ['Milchgeister trauen sich nur ran, wenn du wegschaust.', 'Milchgeister trauen sich nur ran, wenn du wegschaust.'],
   coffin: ['Die Särge sinken unter dir. Spring zügig weiter!', 'Die Särge sinken unter dir. Spring zügig weiter!'],
+  cactus: ['Nicht jeder Kaktus ist eine Pflanze. Der im Blumentopf schießt mit Stacheln!', 'Nicht jeder Kaktus ist eine Pflanze. Der im Blumentopf schießt mit Stacheln!'],
+  gust: ['Sandsturm! Er kommt und geht. Lauf dagegen an oder warte kurz.', 'Sandsturm! Er kommt und geht. Lauf dagegen an oder warte kurz.'],
+  truck: ['Wenn die Lampen blinken, kommt ein Laster. Rauf auf die Bretter!', 'Wenn die Lampen blinken, kommt ein Laster. Rauf auf die Bretter!'],
+  mirage: ['Fata Morgana: Diese Platten kommen und gehen. Spring, sobald eine auftaucht!', 'Fata Morgana: Diese Platten kommen und gehen. Spring, sobald eine auftaucht!'],
+  mummy: ['Mumien rollen Klopapier. Spring drüber. Und schau nach oben, bevor du durchläufst!', 'Mumien rollen Klopapier. Spring drüber. Und schau nach oben, bevor du durchläufst!'],
+  carpet: ['Die Teppiche fliegen nicht mehr so gut. Spring zügig weiter!', 'Die Teppiche fliegen nicht mehr so gut. Spring zügig weiter!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };
 

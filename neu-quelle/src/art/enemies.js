@@ -329,6 +329,49 @@ const PAINT = {
     c.translate(0, 22 - s * 0.6); for (let k = 0; k < 5; k++) poly(c, WHITE, [[-4 + k * 5, -16], [1 + k * 5, -16], [-1.5 + k * 5, -11]], 0, 0.7);
     for (const x of [-1, 1]) limb(c, '#d8944a', 6, [[x * 20, -12], [x * 27, at === 1 ? -30 : at === 0 ? 0 : -8 + Math.sin(p + x) * 3]]);
   },
+  skorpion(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const n = '#f0b040';
+    for (const s of [-1, 0, 1]) { const q = Math.sin(p + s * 2) * 3; line(c, INK, 5, [[s * 8, -9], [s * 12 + q, -5], [s * 13 + q, 0]]); line(c, '#c8702a', 2.8, [[s * 8, -9], [s * 12 + q, -5], [s * 13 + q, 0]]); }
+    // The tail is made of crisps, the sting of chili.
+    const tail = at === 1 ? [[-14, -14], [-16, -30], [2, -38], [22, -24]] : at === 0 ? [[-14, -14], [-28, -28], [-26, -46], [-12, -50]] : [[-14, -14], [-24, -26 + Math.sin(p)], [-18, -42], [-3, -44 + Math.sin(p) * 2]];
+    tail.forEach(([x, y], k) => { if (k < 3) { c.save(); c.translate(x, y); c.rotate(k * 0.8 - 0.4); poly(c, n, [[-8, 6], [0, -9], [8, 6]], 2.4, 1.2); dot(c, '#c4532b', 0, 1, 1.6); c.restore(); } }); const [tx, ty] = tail[3]; c.save(); c.translate(tx, ty); c.rotate(at === 1 ? 1 : 0.4); poly(c, '#d8311f', [[-6, -5], [5, -4], [13, 5], [2, 5]], 2, 1.2); line(c, '#5a9a34', 3, [[-6, -2], [-11, -4]]); c.restore();
+    cel(c, n, () => { c.moveTo(-20, -8); c.lineTo(2, -25); c.lineTo(22, -7); c.quadraticCurveTo(0, 0, -20, -8); c.closePath(); }, 5, 1.4); poly(c, '#ffe27a', [[-10, -13], [2, -22], [12, -13], [6, -9], [2, -12], [-4, -8]], 1, 0.8); for (const [x, y] of [[-6, -8], [2, -6], [-1, -16]]) dot(c, '#c4532b', x, y, 1.7);
+    for (const x of [8, 15]) { dot(c, INK, x, -15, 4); dot(c, WHITE, x, -15, 3); dot(c, INK, x + 1, -14.6, 1.4); } line(c, INK, 2.2, [[4, -20], [12, -17]]);
+    for (const y of [-7, -3]) { const o = at === 1 ? 6 : 0; limb(c, n, 3.6, [[16, -8], [22 + o, y - 4]]); poly(c, n, [[21 + o, y - 8], [32 + o, y - 7], [26 + o, y - 4], [32 + o, y], [21 + o, y]], 1.6, 1.2); }
+  },
+  kaktus(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const g = '#5f9a44'; const s = at === 0 ? 5 : at === 1 ? -4 : 0; const asleep = at < 0;
+    poly(c, '#c87a44', [[-15, -10], [15, -10], [11, 1], [-11, 1]], 3); box(c, '#c87a44', -17, -14, 34, 6, 2, 2);
+    c.translate(0, -12); const lift = at === 1 ? -16 : asleep ? 0 : -6; limb(c, g, 9, [[-8, -16], [-20, -17], [-21, -28 + lift]]); limb(c, g, 9, [[8, -13], [20, -14], [21, -26 + lift]]);
+    cel(c, g, () => { c.moveTo(-12, 0); c.quadraticCurveTo(-15, -20, -11, -36 + s); c.quadraticCurveTo(0, -48 + s, 11, -36 + s); c.quadraticCurveTo(15, -20, 12, 0); c.closePath(); }, 6, 1.4);
+    for (let y = 5; y < 36; y += 8) for (const x of [-9, 0, 9]) line(c, '#e8f4b8', 1.4, [[x, -y], [x + (x || 1) * 0.36, -y - 4]]); if (at !== 1) for (const x of [-1, 1]) for (const y of [-10, -22]) line(c, '#e8f4b8', 1.6, [[x * 13, y], [x * 18, y - 2]]);
+    oval(c, '#ff5a8a', 1, -43 + s, 7, 4, 0, 1.6);
+    if (asleep) { for (const x of [-3, 6]) line(c, INK, 2, [[x - 3, -26], [x, -24.6 + Math.sin(p) * 0.4], [x + 3, -26]]); line(c, INK, 1.8, [[-1, -16], [5, -16]]); } else { for (const x of [-3, 7]) eye(c, x, -26 + s * 0.5, 4.4, 1.2, 0, '#d8311f', 1.6); line(c, INK, 2.8, [[-9, -33 + s], [1, -29 + s]]); line(c, INK, 2.8, [[3, -29 + s], [13, -33 + s]]); oval(c, '#3a0f1e', 2, -15, 6, at === 1 ? 5 : 2.6, 0, 0, 1); poly(c, WHITE, [[-2, -18], [1, -18], [-0.5, -15]], 0, 0); poly(c, WHITE, [[3, -18], [6, -18], [4.5, -15]], 0, 0); }
+  },
+  geier(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const flap = at === 1 ? -0.9 : Math.sin(p) * 0.75; c.translate(0, -14); c.rotate(at === 1 ? 0.5 : at === 0 ? -0.2 : 0);
+    const wing = (k, col) => { c.save(); c.translate(-4, -5); c.scale(1, k); poly(c, col, [[0, 0], [-10, -22], [-34, -29], [-30, -20], [-36, -17], [-27, -11], [-30, -6], [-14, 1]], 3, 1.4); c.restore(); }; wing(flap * 0.8 + 0.4, '#3a2a3a');
+    cel(c, '#5a3f50', () => { c.moveTo(-20, 2); c.quadraticCurveTo(-8, -14, 9, -8); c.quadraticCurveTo(14, 4, 4, 9); c.quadraticCurveTo(-10, 10, -20, 2); }, 4); poly(c, '#3a2a3a', [[-17, 0], [-29, -2], [-26, 3], [-30, 7], [-15, 6]], 1.6);
+    for (const x of [-2, 4]) line(c, '#ffb02e', 2.4, [[x, 8], [x + 2, 13], [x + 5, 14]]);
+    for (let k = 0; k < 6; k++) oval(c, '#f4ecdc', 6 + (k % 3) * 3, -9 + Math.floor(k / 3) * 4, 4, 3.4, 0, 1, 0.8); limb(c, '#e89a90', 5, [[10, -8], [17, -11], [19, -17]]); oval(c, '#e89a90', 21, -20, 7, 6.4, 0, 2); poly(c, '#ffb02e', [[25, -23], [36, -18], [33, -12], [26, -16]], 2, 1.2);
+    dot(c, WHITE, 22, -22, 3); dot(c, INK, 23, -21.6, 1.4); line(c, INK, 2, [[18, -26], [25, -24]]); // One gold tooth and a bankrupt's top hat.
+    poly(c, '#23222a', [[14, -26], [16, -39], [27, -37], [27, -25]], 2, 1.2); line(c, '#23222a', 3, [[11, -26], [31, -24]]); flat(c, '#d8311f', 16, -30, 11, 3); wing(flap, '#6a4a5c');
+  },
+  mumie(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const w = '#f4ecdc'; const d = '#b8a890'; legPair(c, p, anim === 'walk', { hip: 12, w: 5.6, len: 7, stride: 7, color: d, shoe: w }); c.translate(0, -11); c.rotate([-0.2, 0.22, 0][at] ?? Math.sin(p) * 0.05);
+    line(c, w, 3, [[-9, -8], [-18, -4 + Math.sin(p) * 3], [-26, -9 + Math.sin(p + 1) * 4]]);
+    cel(c, w, () => { c.moveTo(-11, 1); c.quadraticCurveTo(-14, -14, -10, -24); c.quadraticCurveTo(-13, -42, 1, -43); c.quadraticCurveTo(14, -42, 10, -24); c.quadraticCurveTo(14, -12, 11, 1); c.closePath(); }, 5, 1.4);
+    for (let y = 3; y < 42; y += 6) line(c, d, 1.6, [[-11, -y + (y % 4) - 2], [0, -y], [11, -y - 3 + (y % 5)]]); poly(c, '#2c1a24', [[-6, -37], [10, -35], [10, -26], [-6, -28]], 0, 0.8);
+    for (const [x, r] of [[0, 3.2], [7, 2.8]]) { dot(c, '#a8ff5a', x, -31, r); dot(c, INK, x + 0.8, -31, 1.2); } line(c, d, 3, [[-9, -34], [-2, -39]]);
+    const roll = (x, y) => { dot(c, INK, x, y, 7.6); dot(c, WHITE, x, y, 6.4); dot(c, '#8a5a3a', x, y, 2.2); }; const a = at === 0 ? [-14, -40] : at === 1 ? [24, -8] : [16, -14]; limb(c, w, 5, [[-7, -20], [at === 1 ? 6 : -13, -10]]); limb(c, w, 5, [[8, -20], [at === 0 ? -2 : 15, at === 0 ? -34 : -16], a]); if (at !== 1) roll(a[0] + 2, a[1] - 4);
+  },
+  raser(c, anim, i, p) {
+    const at = anim === 'attack' ? i : -1; const j = at === 1 ? -2 : 0; for (const x of [-18, 18]) { dot(c, INK, x, -9, 10); dot(c, '#4a4454', x, -9, 8); for (let k = 0; k < 3; k++) { const a = (anim === 'walk' ? p : at) + k * 1.05; line(c, '#c8d2d8', 1.8, [[x - Math.cos(a) * 5.4, -9 - Math.sin(a) * 5.4], [x + Math.cos(a) * 5.4, -9 + Math.sin(a) * 5.4]]); } }
+    if (at === 1) for (const [y, l] of [[-18, 16], [-14, 11]]) { oval(c, '#ff7a1e', -30 - l * 0.4, y, l * 0.7, 3.6, 0, 0, 0); oval(c, '#ffe08a', -28, y, 5, 2, 0, 0, 0); }
+    // Chili at the wheel, no licence.
+    c.save(); c.translate(-2, -24 + j); c.rotate(at === 0 ? -0.24 : at === 1 ? 0.2 : Math.sin(p) * 0.05); cel(c, '#e0301c', () => { c.moveTo(-9, 4); c.quadraticCurveTo(-13, -16, -3, -20); c.quadraticCurveTo(9, -20, 9, -6); c.quadraticCurveTo(9, 2, 6, 5); c.closePath(); }, 5, 1.4); line(c, '#5a9a34', 5, [[-2, -20], [-6, -27], [-12, -29]]); box(c, '#23222a', -5, -15, 17, 8, 3, 0, 1.2); for (const x of [0, 8]) dot(c, '#8ae0ff', x, -11, 3); poly(c, WHITE, [[-1, -4], [9, -4], [7, 0], [1, 0]], 0, 1); line(c, '#ffd23a', 2.4, [[-9, -5], [-19, -8 + Math.sin(p) * 2], [-25, -4]]); c.restore();
+    poly(c, '#3a8a94', [[-29, -12], [-28, -24], [-14, -26], [-10, -18], [10, -18], [16, -25], [27, -20], [30, -11]], 4, 1.4); poly(c, '#dfe8ea', [[27, -22], [38, -17], [28, -13]], 1.6, 1.1); poly(c, '#dfe8ea', [[27, -15], [37, -10], [28, -8]], 1.6, 1.1); dot(c, '#ffe9a0', 24, -18, 3); line(c, '#ffd23a', 3, [[-24, -18], [-14, -20]]); line(c, '#c8d2d8', 4, [[-26, -16], [-33, -19]]);
+  },
   griller(c, anim, i, p) {
     const at = anim === 'attack' ? i : -1;
     legPair(c, p, anim === 'walk', { hip: 19, w: 10, len: 10.5, stride: 12, color: '#3c4450', shoe: '#23262f' });
@@ -349,7 +392,7 @@ const PAINT = {
     c.restore();
   },
 };
-const SIZE = { zombie: [100, 84, 44, 72], geist: [76, 80, 38, 60], pizza: [96, 84, 46, 72], burger: [96, 96, 48, 80],  eis: [84, 84, 38, 74], toast: [96, 80, 44, 68], ratte: [92, 56, 46, 44],  kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
+const SIZE = { skorpion: [108, 72, 46, 62], kaktus: [84, 96, 42, 84], geier: [96, 88, 48, 58], mumie: [100, 84, 46, 72], raser: [112, 78, 56, 66], zombie: [100, 84, 44, 72], geist: [76, 80, 38, 60], pizza: [96, 84, 46, 72], burger: [96, 96, 48, 80],  eis: [84, 84, 38, 74], toast: [96, 80, 44, 68], ratte: [92, 56, 46, 44],  kaffee: [90, 96, 42, 84], mixer: [104, 76, 48, 62],  griller: [150, 128, 62, 110], keiler: [110, 74, 54, 64], kuerbis: [84, 84, 40, 74], kroete: [70, 56, 34, 46], pilz: [70, 60, 34, 50] };
 export const FRAMES = { walk: 8, attack: 3 };
 
 const cache = new Map();
@@ -467,8 +510,23 @@ const SPITTY = {
   fist(c) { box(c, '#6a3a24', -8, -2, 17, 26, 4, 3, 1.4); for (const y of [4, 14]) dot(c, '#ffd23a', 0, y, 2.4); poly(c, '#dfe8ea', [[-9, -2], [10, -2], [16, -34], [4, -50], [-6, -34]], 5, 1.4); line(c, '#fff', 2, [[-3, -8], [2, -40]]); box(c, '#8a9ca4', -13, -5, 27, 7, 2, 1.4); },
   foot(c) { cel(c, '#e0b870', () => { c.moveTo(-16, -22); c.lineTo(13, -22); c.quadraticCurveTo(30, -6, 28, 4); c.lineTo(-20, 4); c.closePath(); }, 5, 1.4); for (const [x, y] of [[-8, -8], [4, -13], [14, -5]]) dot(c, '#a87a3a', x, y, 2.2); },
 };
+// The Wurmfortsatz: a very long, very inflamed part of the desert. Comes with two smaller relatives.
+const WORMY = {
+  head(c, mood) {
+    const m = ['#e09a78', '#dc7e64', '#d85c4c'][mood]; cel(c, m, () => { c.moveTo(-34, 38); c.quadraticCurveTo(-56, 0, -36, -34); c.quadraticCurveTo(0, -62, 38, -34); c.quadraticCurveTo(56, 0, 34, 38); c.closePath(); }, 12, 1.5);
+    for (const [y, w] of [[-38, 26], [28, 40]]) { line(c, dark(m, 0.3), 3, [[-w, y + 6], [0, y], [w, y + 6]]); } for (const [x, y] of [[-34, -8], [-30, 14], [36, -14], [-20, -36]]) dot(c, light(m, 0.24), x, y, 4);
+    // The mouth: round, deep, and well stocked with teeth.
+    const o = [0, 2, 5][mood]; oval(c, dark(m, 0.42), 4, 8, 30 + o, 25 + o, 0, 0, 1.6); oval(c, '#5a1424', 4, 8, 25 + o, 20 + o, 0, 0, 0); oval(c, '#2a0814', 5, 9, 14 + o, 11 + o, 0, 0, 0);
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; const R = 26 + o; const q = (d, r) => [4 + Math.cos(a + d) * r, 8 + Math.sin(a + d) * r * 0.82]; poly(c, k === 4 ? '#ffc61a' : '#fff0c8', [q(-0.17, R), q(0.17, R), q(0, R - 13)], 1, 0.9); } for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + 0.2; const q = (d, r) => [5 + Math.cos(a + d) * r, 9 + Math.sin(a + d) * r * 0.8]; poly(c, '#e8c890', [q(-0.2, 15 + o), q(0.2, 15 + o), q(0, 8 + o)], 0, 0.6); }
+    for (const [x, r] of [[-15, 9], [22, 8]]) { eye(c, x, -28, r, 2, 1.6, mood ? '#ffd23a' : '#8a3a2a', r * 0.42); line(c, INK, 5, x < 0 ? [[-27, -41 + mood * 2], [-4, -32 + mood * 2]] : [[12, -32 + mood * 2], [34, -40 + mood * 2]]); }
+    for (const x of [-30, -12, 8, 28]) { line(c, INK, 4, [[x, -46 + Math.abs(x) * 0.2], [x * 1.2, -58]]); line(c, '#6a4a3a', 2.2, [[x, -46 + Math.abs(x) * 0.2], [x * 1.2, -58]]); } if (mood) { box(c, '#fff0dc', -44, 14, 16, 8, 3, 1, 1); box(c, '#fff0dc', -40, 10, 8, 16, 3, 1, 1); }
+  },
+  body(c) { for (let k = 0; k < 4; k++) { const y = 34 - k * 23; const w = 44 - k * 2.6; cel(c, k % 2 ? '#d88a6c' : '#e09a78', () => { c.moveTo(-w, y); c.quadraticCurveTo(-w - 7, y - 13, -w + 3, y - 27); c.lineTo(w - 3, y - 27); c.quadraticCurveTo(w + 7, y - 13, w, y); c.quadraticCurveTo(0, y + 11, -w, y); c.closePath(); }, 7, 1.4); poly(c, '#f4c8a0', [[-6, y - 2], [28, y - 5], [27, y - 21], [-4, y - 20]], 2, 0); dot(c, '#a85a4a', -w * 0.62, y - 13, 3); } },
+  fist(c) { limb(c, '#d88a6c', 22, [[0, 30], [0, 6], [2, -8]]); for (const y of [22, 10]) line(c, '#a85a4a', 2, [[-10, y], [11, y - 2]]); oval(c, '#e09a78', 2, -14, 17, 16, 0, 4, 1.4); oval(c, '#5a1424', 6, -10, 10, 8, 0, 0, 1.2); for (let k = 0; k < 4; k++) poly(c, '#fff0c8', [[-1 + k * 4, -17], [3 + k * 4, -17], [1 + k * 4, -10]], 0, 0.6); dot(c, WHITE, -3, -23, 4); dot(c, INK, -2, -22.6, 1.8); dot(c, WHITE, 9, -24, 3.6); dot(c, INK, 10, -23.6, 1.6); },
+  foot(c) { cel(c, '#dca45c', () => { c.moveTo(-34, 5); c.quadraticCurveTo(-24, -20, -4, -22); c.quadraticCurveTo(20, -22, 34, 5); c.closePath(); }, 6, 1.4); for (const [x, y] of [[-14, -8], [4, -14], [16, -4]]) dot(c, '#f8dc98', x, y, 2.6); },
+};
 export function bossPart(part, mood = 0, res = 1, king = false) {
-  const BOSS = king === 'spit' ? SPITTY : king === 'wolf' ? STEEL : king ? ROYALTY : GREEN;
+  const BOSS = king === 'worm' ? WORMY : king === 'spit' ? SPITTY : king === 'wolf' ? STEEL : king ? ROYALTY : GREEN;
   const key = `boss|${king}|${part}|${mood}|${res}`;
   if (!cache.has(key)) cache.set(key, bake(part === 'head' ? 160 : 124, part === 'head' ? 148 : 112, part === 'head' ? 78 : 62, part === 'head' ? 92 : 60, (c) => BOSS[part](c, mood), { res, shade: 0.18 }));
   return cache.get(key);

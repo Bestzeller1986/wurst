@@ -28,6 +28,7 @@ export function moveGround(world) {
       m.vx = to - m.x; m.vy = 0; m.x = to;
       continue;
     }
+    if (m.mirage) { const [on] = mirageAt(m, world.tick); m.y = on ? m.y0 : 1e6; m.vx = m.vy = 0; continue; }
     if (m.brittle) {
       // A twig breaks a moment after the first step and has grown back after a while.
       if (m.t > 0) m.t++; else if (world.players.some((p) => !p.dead && p.ground && Math.abs(p.x - m.x - m.w / 2) < (m.w + p.w) / 2 && Math.abs(p.y - m.y) < 5)) { m.t = 1; if (!world.guest) world.emit('crack', m.x + m.w / 2, m.y); }
@@ -50,6 +51,10 @@ export const jetAt = (q, tick) => { const t = (tick + q.at) % 180; return t < 70
 /** The night train: when it warns (ticks so far) and where its rear end is while it passes. */
 export const TRAIN = 320;
 export const trainAt = (q, tick) => { const t = (tick + q.at) % 520; if (t < 110) return { x: null, warn: t + 1 }; const x = q.x - TRAIN + (t - 110) * 12; return { x: x < q.x + q.w ? x : null, warn: 0 }; };
+/** A mirage: is it there right now, and how soon does that change (1 far off, 0 now)? */
+export const mirageAt = (m, tick) => { const t = (tick + m.at) % 300; return t < 200 ? [true, Math.min(1, (200 - t) / 50)] : [false, Math.min(1, (300 - t) / 40)]; };
+/** A sandstorm that comes and goes: how hard it pushes right now. */
+export const gustAt = (q, tick) => { const t = (tick + q.at) % 420; return t < 200 ? 0 : t < 250 ? (t - 200) / 50 : t < 380 ? 1 : (420 - t) / 40; };
 /** How far a press is down (0 to 1), and whether it can crush right now. */
 export const pressAt = (q, tick) => { const t = (tick + q.at) % 150; return t < 70 ? 0 : t < 98 ? 0.06 : t < 104 ? (t - 97) / 7 : t < 124 ? 1 : 1 - (t - 124) / 26; };
 export const PRESS = 104;
@@ -77,7 +82,7 @@ export class World {
     this.signs = [];
     this.slime = [];
     this.bounces = [];
-    this.winds = [];
+    this.winds = []; this.gusts = [];
     this.gems = [];
     this.saws = [];
     this.jets = [];
@@ -164,6 +169,8 @@ export class World {
     else if (t.kind === 'press') this.presses.push({ x, y, at: t.at });
     else if (t.kind === 'jet') this.jets.push({ x, y, at: t.at });
     else if (t.kind === 'gem') this.gems.push({ x, y, look: t.look });
+    else if (t.kind === 'mirage') this.movers.push({ id, x: t.x * T, y, y0: y, w: t.w * T, vx: 0, vy: 0, mirage: true, at: t.at });
+    else if (t.kind === 'gust') this.gusts.push({ x: t.x * T, y, w: t.w * T, way: t.way, at: t.at ?? 0 });
     else if (t.kind === 'wind') this.winds.push({ x: t.x * T, y, w: t.w * T });
     else if (t.kind === 'slime') this.slime.push({ x: t.x * T, y: y + 10, w: t.w * T, h: t.h * T - 10 });
     else if (t.kind === 'bounce') this.bounces.push({ x, y, t: 0 });

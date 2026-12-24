@@ -33,7 +33,7 @@ export function glow(color, r) {
   }
   return glows.get(key);
 }
-const COLORS = { zombie: ['#7a9a4a', '#4a6a3a', '#c8d87a'], geist: ['#f4f8ff', '#c8dcf0', '#8ab0e0'], pizza: ['#ffc84a', '#c4322b', '#23222a'], burger: ['#d8944a', '#6a3a24', '#6cb934'], eis: ['#ff7ab0', '#bfe8ff', '#e0b070'], toast: ['#b8c4d8', '#ffdc98', '#d8311f'], ratte: ['#8a7a8a', '#d8a0a8', '#5a4a5a'], drohne: ['#c8d2d8', '#d8311f', '#ffd23a'], kaffee: ['#c4483a', '#6a3a1e', '#d8f0f0'], mixer: ['#f2ead6', '#c8d2d8', '#d8311f'], gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], moskito: ['#8a5ac8', '#d8c8ff', '#ff5a6a'], kuerbis: ['#f08a2a', '#ffd070', '#4a7a30'], moehre: ['#f0802a', '#6cb934', '#b85414'], knobi: ['#fff6f0', '#5f3f86', '#d8311f'], banane: ['#ffd83a', '#fff0a0', '#d8311f'], kokos: ['#7a4a2a', '#fff6e0', '#b07a48'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
+const COLORS = { skorpion: ['#f0b040', '#c4532b', '#ffe27a'], kaktus: ['#5f9a44', '#c87a44', '#ff5a8a'], geier: ['#5a3f50', '#f4ecdc', '#ffb02e'], mumie: ['#f4ecdc', '#b8a890', '#a8ff5a'], raser: ['#3a8a94', '#e0301c', '#c8d2d8'], zombie: ['#7a9a4a', '#4a6a3a', '#c8d87a'], geist: ['#f4f8ff', '#c8dcf0', '#8ab0e0'], pizza: ['#ffc84a', '#c4322b', '#23222a'], burger: ['#d8944a', '#6a3a24', '#6cb934'], eis: ['#ff7ab0', '#bfe8ff', '#e0b070'], toast: ['#b8c4d8', '#ffdc98', '#d8311f'], ratte: ['#8a7a8a', '#d8a0a8', '#5a4a5a'], drohne: ['#c8d2d8', '#d8311f', '#ffd23a'], kaffee: ['#c4483a', '#6a3a1e', '#d8f0f0'], mixer: ['#f2ead6', '#c8d2d8', '#d8311f'], gob: ['#5aa832', '#8fce3a', '#c8b04a'], kroete: ['#7a9a3a', '#b8d84a', '#d8a0c0'], brumm: ['#ffc61a', '#2a2030', '#bfe8ff'], zwiebel: ['#c46bb0', '#f0d8f0', '#8a3a7a'], deckel: ['#a8b0c8', '#6a708a', '#8fce3a'], keiler: ['#7a4a34', '#b8785a', '#e8dcc0'], pflanze: ['#c4322b', '#5aa832', '#ffd0e0'], pilz: ['#c46bff', '#f0e0c0', '#b0d85a'], moskito: ['#8a5ac8', '#d8c8ff', '#ff5a6a'], kuerbis: ['#f08a2a', '#ffd070', '#4a7a30'], moehre: ['#f0802a', '#6cb934', '#b85414'], knobi: ['#fff6f0', '#5f3f86', '#d8311f'], banane: ['#ffd83a', '#fff0a0', '#d8311f'], kokos: ['#7a4a2a', '#fff6e0', '#b07a48'], griller: ['#e0703a', '#ffffff', '#5a4a5a'] };
 const r = (a, b) => a + Math.random() * (b - a);
 
 export class Effects {
@@ -116,6 +116,7 @@ export class Effects {
       case 'chip': this.bits(x, y, 3, 2.6, ['#7b78a6', '#a9a4c9']); break;
       case 'creak': this.bits(x, y, 5, 1, ['#a9a4c9', '#565484'], { big: 3 }); break;
       case 'quake': for (let i = -4; i <= 4; i++) this.puffs('dust', x + i * 22, y - 3, 2, 1.8, 11, 34); this.bits(x, y, 16, 6, ['#7a4a2e', '#5b3526', '#6cb934']); this.add({ kind: 'ring', x, y: y - 4, size: 90, life: 14, color: '#fff2c0' }); break;
+      case 'gust': this.puffs('dust', x, y, 12, 5, 16, 50); break;
       case 'root': this.bits(x, y, 9, 5, ['#7a4a2e', '#5b3526', '#7d9f48']); this.puffs('dust', x, y, 4, 1.8, 9, 26); break;
       case 'rumble': break;
       case 'scrap': this.sparks(x, y, 5, 3, ['#ffe27a', '#fff']); break;
@@ -130,9 +131,9 @@ export class Effects {
       case 'ghost': if (p) this.add({ kind: 'ghost', x, y, life: 14, hero: p.hero.id, face: p.face }); break;
       case 'whirl': this.add({ kind: 'ring', x, y, size: 50, life: 10, color: '#ffe02e' }); break;
       case 'special': this.light(x, y, 170, '255,240,190', 16); this.sparks(x, y, 18, 6, ['#fff', '#ffe27a']); break;
-      case 'bosshurt': this.boom(x, y, 90, e.steel || e.meat ? 'fire' : 'veg'); break;
-      case 'bossdead': this.boom(x, y, 150, e.steel || e.meat ? 'fire' : 'veg'); this.boom(x, y, 100, 'fire'); this.bits(x, y, 60, 10, e.steel ? ['#8a9ca4', '#c4483a', '#dfe8ea', '#ffd23a'] : e.meat ? ['#a8562e', '#e8a060', '#d8311f', '#6cb934'] : ['#3f8f3a', '#6cb934', '#a8c66a', '#ffc61a'], { big: 10 }); break;
-      case 'roar': for (let i = 0; i < 3; i++) this.add({ kind: 'ring', x, y: y + 20, size: 170, life: 26, delay: i * 9, color: '#fff2c0' }); this.text(x, y - 30, e.spit ? 'MIT SCHARF!' : 'GEMÜÜÜSE!', '#ff5a3a', 26, 80); break;
+      case 'bosshurt': this.boom(x, y, 90, e.steel || e.meat || e.worm ? 'fire' : 'veg'); break;
+      case 'bossdead': this.boom(x, y, 150, e.steel || e.meat || e.worm ? 'fire' : 'veg'); this.boom(x, y, 100, 'fire'); this.bits(x, y, 60, 10, e.steel ? ['#8a9ca4', '#c4483a', '#dfe8ea', '#ffd23a'] : e.worm ? ['#e09a78', '#dca45c', '#5a1424', '#fff0c8'] : e.meat ? ['#a8562e', '#e8a060', '#d8311f', '#6cb934'] : ['#3f8f3a', '#6cb934', '#a8c66a', '#ffc61a'], { big: 10 }); break;
+      case 'roar': for (let i = 0; i < 3; i++) this.add({ kind: 'ring', x, y: y + 20, size: 170, life: 26, delay: i * 9, color: '#fff2c0' }); this.text(x, y - 30, e.worm ? 'RÜÜÜLPS!' : e.spit ? 'MIT SCHARF!' : 'GEMÜÜÜSE!', '#ff5a3a', 26, 80); break;
       default:
     }
   }

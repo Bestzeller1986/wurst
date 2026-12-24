@@ -134,7 +134,7 @@ function react(e) {
   if (e.type === 'bossintro') { hud.card(world.boss.def.name, world.boss.def.title); setMusic('boss'); }
   if (e.type === 'bossreset') setMusic(tune());
   if (e.type === 'goal') { setMusic('win'); play('win'); }
-  if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card(e.meat ? 'Mit alles!' : e.steel ? 'Schrottreif!' : 'Gemüse geputzt!', world.boss.def.end); }
+  if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card(e.worm ? 'Wurmfrei!' : e.meat ? 'Mit alles!' : e.steel ? 'Schrottreif!' : 'Gemüse geputzt!', world.boss.def.end); }
   if (e.type === 'wave') { hud.card(`Welle ${e.n}`, WAVES[(e.n - 1) % WAVES.length]); play('gate'); }
   if (e.type === 'death' && !net && !world.level.survival && world.deaths === 3 && save.settings.ease !== 'leicht') toast('Zu schwer? In der Pause kannst du es leichter stellen.');
   if (e.type === 'gate' && !world.level.survival && world.arenas.some((a) => a.state === 'fight' && a.wave === 0 && Math.abs(a.from - e.x) < 5)) hud.card('Hinterhalt!', 'Niemand geht, bevor aufgegessen ist.');
@@ -142,7 +142,7 @@ function react(e) {
 }
 
 const WAVES = ['Das Gemüse hat Feierabend. Du nicht.', 'Jetzt mit Beilage.', 'Nachschlag!', 'Die Küche ist sauer.', 'Der Koch kommt persönlich.', 'Alles muss raus.', 'Wer hat die bestellt?', 'Zweite Portion.', 'Es wird voll am Tresen.', 'Reste von gestern. Sehr wütend.'];
-const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine', siege: 'siege', factory: 'factory', frost: 'frost', furnace: 'furnace', toxic: 'swamp', core: 'factory', street: 'undead', market: 'undead', metro: 'rail', grave: 'undead', roofs: 'rail' })[world.level.theme] ?? 'jungle';
+const tune = () => ({ dusk: 'swamp', night: 'swamp', storm: 'storm', mine: 'mine', siege: 'siege', factory: 'factory', frost: 'frost', furnace: 'furnace', toxic: 'swamp', core: 'factory', street: 'undead', market: 'undead', metro: 'rail', grave: 'undead', roofs: 'rail', dunes: 'desert', yard: 'road', canyon: 'desert', pyramid: 'desert', dome: 'road' })[world.level.theme] ?? 'jungle';
 function tick() {
   const [sx, sy] = shoulderOf(me);
   const box = render.screen.clientWidth / render.vw;

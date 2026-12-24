@@ -4,6 +4,8 @@ import { T } from './grid.js';
 const TAU = Math.PI * 2;
 const overlap = (s, b, r = s.r ?? 3) => s.x + r > b.x - b.w / 2 && s.x - r < b.x + b.w / 2 && s.y + r > b.y - b.h && s.y - r < b.y;
 
+/** What rolls over the floor, and how far below its middle the floor is. */
+const ROLLS = { blade: 24, weed: 24, paper: 16 };
 export function shoot(world, shot) {
   if (world.shots.length > 260) return null;
   const s = { id: world.nextId++, life: 90, r: 3, g: 0, t: 0, ...shot };
@@ -115,8 +117,8 @@ export function updateShots(world) {
     for (let i = 0; i < n && s.life > 0; i++) {
       const px = s.x; const py = s.y;
       s.x += s.vx / n; s.y += s.vy / n;
-      if (s.kind === 'wave' || s.kind === 'blade') {
-        const floor = world.grid.solidPx(s.x, s.y + (s.kind === 'blade' ? 24 : 4));
+      if (s.kind === 'wave' || ROLLS[s.kind]) {
+        const floor = world.grid.solidPx(s.x, s.y + (ROLLS[s.kind] ?? 4));
         if (!floor || world.grid.solidPx(s.x, s.y - 8)) { s.life = 0; break; }
       } else if (!s.ghost && world.grid.solidPx(s.x, s.y)) {
         const tx = Math.floor(s.x / T); const ty = Math.floor(s.y / T);
