@@ -134,7 +134,7 @@ function react(e) {
   if (e.type === 'bossintro') { hud.card(world.boss.def.name, world.boss.def.title); setMusic('boss'); }
   if (e.type === 'bossreset') setMusic(tune());
   if (e.type === 'goal') { setMusic('win'); play('win'); }
-  if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card('Gemüse geputzt!', world.boss.def.end); }
+  if (e.type === 'bossdead') { setMusic('win'); play('win'); hud.card(e.steel ? 'Schrottreif!' : 'Gemüse geputzt!', world.boss.def.end); }
   if (e.type === 'wave') { hud.card(`Welle ${e.n}`, WAVES[(e.n - 1) % WAVES.length]); play('gate'); }
   if (e.type === 'death' && !net && !world.level.survival && world.deaths === 3 && save.settings.ease !== 'leicht') toast('Zu schwer? In der Pause kannst du es leichter stellen.');
   if (e.type === 'gate' && !world.level.survival && world.arenas.some((a) => a.state === 'fight' && a.wave === 0 && Math.abs(a.from - e.x) < 5)) hud.card('Hinterhalt!', 'Niemand geht, bevor aufgegessen ist.');

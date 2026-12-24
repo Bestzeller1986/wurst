@@ -28,12 +28,12 @@ export function updateBoss(world, b) {
     return;
   }
   for (const q of players) q.x = Math.max(b.from + q.w / 2, Math.min(b.to - q.w / 2, q.x));
-  if (b.hp <= 0 && b.state !== 'dying') { b.dead = true; b.roots = []; set(b, 'dying', 190); world.clouds = []; for (const s of world.shots) if (s.side === 'foe') s.life = 0; for (const f of world.foes) if (f.x > b.from) world.defeat(f, { fuse: true }); world.freeze = 20; world.emit('bosshurt', b.x, b.y - 90); }
+  if (b.hp <= 0 && b.state !== 'dying') { b.dead = true; b.roots = []; set(b, 'dying', 190); world.clouds = []; for (const s of world.shots) if (s.side === 'foe') s.life = 0; for (const f of world.foes) if (f.x > b.from) world.defeat(f, { fuse: true }); world.freeze = 20; world.emit('bosshurt', b.x, b.y - 90, { steel: !!b.def.wolf }); }
   if (b.state === 'dying') {
     if (--b.t % 9 === 0) { world.emit('boom', b.x + (world.random() - 0.5) * 120, b.y - world.random() * 160, { radius: 40 + world.random() * 40 }); world.shakeBy(8); }
     if (b.t <= 0) {
       set(b, 'gone', 0); world.xp += b.def.xp; world.score += b.def.score; if (!world.nextRound()) { world.bossDown = true; world.outro = 260; } world.shakeBy(16);
-      world.emit('bossdead', b.x, b.y - 80); for (let i = 0; i < 40; i++) world.drop('scrap', b.x + (world.random() - 0.5) * 60, b.y - 60 - world.random() * 80);
+      world.emit('bossdead', b.x, b.y - 80, { steel: !!b.def.wolf }); for (let i = 0; i < 40; i++) world.drop('scrap', b.x + (world.random() - 0.5) * 60, b.y - 60 - world.random() * 80);
     }
     return;
   }
@@ -85,8 +85,9 @@ const ACT = {
   toss(world, b, p) {
     b.vx = 0; b.face = Math.sign(p.x - b.x) || 1;
     if (b.t > 0) return;
-    const n = 3 + b.mood * 2;
-    for (let i = 0; i < n; i++) { const time = 46 + i * 5; const to = p.x + (i - (n - 1) / 2) * 62; shoot(world, { kind: b.def.wolf ? 'can' : 'floret', side: 'foe', dmg: 40, radius: 44, x: b.x + b.face * 40, y: b.y - 130, vx: (to - b.x - b.face * 40) / time, vy: (p.y - b.y + 130) / time - 0.15 * time, g: 0.3, r: 8, life: 170 }); }
+    const n = (b.def.wolf ? 2 : 3) + b.mood * 2;
+    for (let i = 0; i < n; i++) { const time = 46 + i * 5; const to = p.x + (i - (n - 1) / 2) * (b.def.wolf ? 112 : 62); // the grinder always leaves a gap right where the hero stands
+      shoot(world, { kind: b.def.wolf ? 'can' : 'floret', side: 'foe', dmg: b.def.wolf ? 30 : 40, direct: b.def.wolf ? 12 : undefined, radius: 44, x: b.x + b.face * 40, y: b.y - 130, vx: (to - b.x - b.face * 40) / time, vy: (p.y - b.y + 130) / time - 0.15 * time, g: 0.3, r: 8, life: 170 }); }
     world.emit('toss', b.x, b.y - 130); set(b, 'slammed', 24);
   },
   leap(world, b, p) { b.vx = 0; if (b.t <= 0) { b.vy = -14.5; b.ground = false; b.vx = Math.max(-8, Math.min(8, (p.x - b.x) / 44)); b.leapX = b.vx; set(b, 'flying', 200); world.emit('leap', b.x, b.y); } },
@@ -96,7 +97,7 @@ const ACT = {
   /** Saw blades roll over the floor to both sides. Jump, or stand on a plank. */
   blades(world, b, p) {
     b.vx = 0; b.face = Math.sign(p.x - b.x) || 1; if (b.t > 0) return;
-    for (let i = 0; i <= b.mood; i++) for (const dir of b.mood ? [-1, 1] : [b.face]) shoot(world, { kind: 'blade', side: 'foe', dmg: 16, x: b.x + dir * (56 - i * 4), y: b.floor - 19, vx: dir * (4.4 - i * 1.5), vy: 0, r: 13, life: 210, pierce: true, hitBy: new Set() });
+    for (let i = 0; i <= b.mood; i++) for (const dir of b.mood ? [-1, 1] : [b.face]) shoot(world, { kind: 'blade', side: 'foe', dmg: 12, x: b.x + dir * (56 - i * 4), y: b.floor - 19, vx: dir * (4 - i * 1.3), vy: 0, r: 13, life: 210, pierce: true, hitBy: new Set() });
     world.emit('saw', b.x, b.floor - 20); world.emit('clang', b.x + b.face * 50, b.floor - 20); set(b, 'slammed', 34);
   },
   /** Breathes in. player.js does the pulling, because every device moves its own hero. */
@@ -104,7 +105,7 @@ const ACT = {
     b.vx = 0; if (b.t > 130) { b.face = Math.sign(p.x - b.x) || 1; return; }
     if (b.t === 130) world.emit('warn', b.x, b.y - 170, { text: 'Lauf weg!' });
     if (b.t % 10 === 0) { world.emit('whirl', b.x, b.y - 60); world.shakeBy(2); }
-    for (const q of world.targets('foe')) if (Math.abs(q.x - b.x) < 62 && q.y > b.floor - 120) world.damage(q, 20, { x: b.x, push: 10, up: 7 });
+    for (const q of world.targets('foe')) if (Math.abs(q.x - b.x) < 62 && q.y > b.floor - 120) world.damage(q, 16, { x: b.x, push: 10, up: 7 });
     if (b.t <= 0) set(b, 'slammed', 50);
   },
   /** A fan of razor sharp leaves. There is always a gap to stand in or jump through. */

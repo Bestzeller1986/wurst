@@ -24,4 +24,4 @@ export const FOES = {
 };
 export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000, end: 'Der Brokkolossus ist Suppe.' };
 export const KING = { name: 'KÖNIG ROTKOHL', title: 'Seine Majestät lässt schön grillen.', hp: 3300, w: 84, h: 150, xp: 700, score: 14000, end: 'Der König ist jetzt Beilage. Welt 1 gehört dir.', king: true };
-export const WOLF = { name: 'FLEISCHWOLF 3000', title: 'Garantie abgelaufen. Deine auch.', hp: 3700, w: 84, h: 150, xp: 1000, score: 18000, end: 'Reif für den Wertstoffhof. Welt 2 gehört dir.', wolf: true };
+export const WOLF = { name: 'FLEISCHWOLF 3000', title: 'Garantie abgelaufen. Deine auch.', hp: 2900, w: 84, h: 150, xp: 1000, score: 18000, end: 'Reif für den Wertstoffhof. Welt 2 gehört dir.', wolf: true };

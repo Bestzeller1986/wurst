@@ -50,7 +50,7 @@ test('four play the whole level together over a slow line', () => {
   for (const w of g.guests) { assert.equal(w.done, true); assert.equal(w.kills, g.host.kills); assert.equal(w.score, g.host.score); }
   console.log(`# ${Math.round(n / 60)} s, largest picture ${Math.round(g.bytes / 1024)} KB`);
 });
-for (const id of ['1-2', '1-3', '1-4', '1-5', '2-1']) test(`two players finish level ${id} over the wire`, () => {
+for (const id of ['1-2', '1-3', '1-4', '1-5', '2-1', '2-2', '2-3', '2-4', '2-5']) test(`two players finish level ${id} over the wire`, () => {
   const g = game(['bruce', 'sausage'], 5, id); const bots = [makeBot(id), makeBot(id)];
   const go = (i) => (w, p) => (p.dead ? {} : bots[i].act(w, p));
   for (let i = 0; i < 60 * 60 * 10 && !(g.host.done && g.guests[0].done); i++) g.step([go(0), go(1)]);
@@ -63,7 +63,7 @@ test('two players in survival see the same wave and both reach the end', () => {
 });
 test('in the boss rush a guest gets every new boss', () => {
   const g = game(['bruce', 'bob'], 5, 'rush'); const names = new Set();
-  for (let n = 0; n < 4; n++) { for (let i = 0; i < 900 && !(g.host.boss.awake && g.host.boss.state === 'rest'); i++) { for (const p of g.host.players) p.hp = p.maxHp; g.step([]); } for (let i = 0; i < 12; i++) g.step([]);
+  for (let n = 0; n < 5; n++) { for (let i = 0; i < 900 && !(g.host.boss.awake && g.host.boss.state === 'rest'); i++) { for (const p of g.host.players) p.hp = p.maxHp; g.step([]); } for (let i = 0; i < 12; i++) g.step([]);
     const [a, b] = [g.host.boss, g.guests[0].boss]; assert.equal(b.def.name, a.def.name); assert.equal(b.maxHp, a.maxHp); assert.ok(b.awake); names.add(b.def.name); a.hp = 0; for (let i = 0; i < 230; i++) g.step([]); }
-  assert.equal(names.size, 4); for (let i = 0; i < 400; i++) g.step([]); assert.ok(g.host.done && g.guests[0].done);
+  assert.equal(names.size, 5); for (let i = 0; i < 400; i++) g.step([]); assert.ok(g.host.done && g.guests[0].done);
 });

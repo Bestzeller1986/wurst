@@ -151,3 +151,8 @@ body:not(.touch) #pad { display: none; }
 @media (max-height: 460px) { .result .col { gap: 5px; } .newlist { gap: 4px; } .newlist span { font-size: 14px; padding: 1px 7px; } }
 .items .btn { font-size: min(1em, 1.85vw); white-space: nowrap; } .items .hot, .items .hot2 { font-size: min(1.3em, 2.1vw); }
 @media (min-height: 700px) and (min-width: 1000px) { .title { width: min(740px, 64%); } }
+/* One line of level buttons, however narrow the phone: they share the space. */
+.levels { flex-wrap: nowrap; }
+.levels .num { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+.levels > :first-child { flex: none; }
+@media (max-width: 760px) { .level { grid-template-columns: 1fr 1.12fr; gap: 12px; } .level .row { gap: 6px; } .level .row .btn { padding-inline: 8px; } }

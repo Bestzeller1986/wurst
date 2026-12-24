@@ -75,7 +75,7 @@ export class Menus {
   /** One button per level. */
   levels(shared) {
     const s = this.app.save; const { app } = this; const extra = (shared && app.extra) || null;
-    return el('div', { class: 'row', style: 'gap:8px' }, this.worlds(), LEVEL_LIST.filter((l) => l.id[0] === s.level[0]).map((l) => el('button', { class: `btn small num ${l.id === s.level && !extra ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !extra), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.extra = null; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))), shared ? [['horde', 'Überleben'], ['rush', 'Boss-Rennen']].map(([id, name]) => el('button', { class: `btn small ${extra === id ? 'hot' : ''}`, 'aria-pressed': String(extra === id), onclick: () => { app.extra = id; this.redraw(); } }, name)) : null);
+    return el('div', { class: shared ? 'row' : 'row levels', style: `gap:6px;${shared ? 'flex-wrap:wrap' : ''}` }, this.worlds(), LEVEL_LIST.filter((l) => l.id[0] === s.level[0]).map((l) => el('button', { class: `btn small num ${l.id === s.level && !extra ? 'hot' : ''}`, disabled: !levelOpen(s, l.id), 'aria-pressed': String(l.id === s.level && !extra), 'aria-label': `Level ${l.id.slice(2)}${levelOpen(s, l.id) ? '' : ' gesperrt'}`, title: levelOpen(s, l.id) ? l.name : 'Schaffe erst das Level davor', onclick: () => { app.extra = null; s.level = l.id; store(s); this.redraw(); } }, l.id.slice(2))), shared ? [['horde', 'Überleben'], ['rush', 'Boss-Rennen']].map(([id, name]) => el('button', { class: `btn small ${extra === id ? 'hot' : ''}`, 'aria-pressed': String(extra === id), onclick: () => { app.extra = id; this.redraw(); } }, name)) : null);
   }
   campaign() {
     const s = this.app.save; const id = levelOpen(s, s.level) ? s.level : '1-1'; const level = LEVEL_LIST.find((l) => l.id === id); const best = s.best[id];
@@ -97,7 +97,7 @@ export class Menus {
   }
   rush() {
     const best = this.app.save.best.rush;
-    return this.extra('rush', 'Boss-Rennen', 'Vier Runden gegen die Uhr', 'Das Vier-Gänge-Menü', [best ? `Bestzeit: ${clock(best.time)}, ${nr(best.score)} Punkte` : 'Alle Bosse hintereinander. Wie schnell bist du?', el('br'), 'Zwischen den Runden gibt es Herzen und eine Waffe.']);
+    return this.extra('rush', 'Boss-Rennen', 'Fünf Runden gegen die Uhr', 'Das Fünf-Gänge-Menü', [best ? `Bestzeit: ${clock(best.time)}, ${nr(best.score)} Punkte` : 'Alle Bosse hintereinander. Wie schnell bist du?', el('br'), 'Zwischen den Runden gibt es Herzen und eine Waffe.']);
   }
   /** The page of a game mode outside the campaign. */
   extra(id, name, small, big, text) {

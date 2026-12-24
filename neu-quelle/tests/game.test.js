@@ -109,7 +109,7 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
-for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5'], ['one of world 2', '2-1']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
+for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5'], ['one of world 2', '2-1'], ['two of world 2', '2-2'], ['three of world 2', '2-3'], ['four of world 2', '2-4'], ['five of world 2', '2-5']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
   for (const id of HERO_IDS) {
     const w = new World(id2, 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot(id2);
     for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
@@ -192,7 +192,7 @@ test('boss rush: four bosses in a row, the angry ones start angry, everybody can
   for (const id of ['sausage', 'bob', 'uschi']) {
     const w = new World('rush', 5, 1, 'leicht'); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot('rush'); const seen = new Set(); const moods = {};
     for (let i = 0; i < 60 * 60 * 20 && !w.done; i++) { w.step([p.dead ? {} : bot.act(w, p)]); seen.add(w.boss.def.name); if (w.boss.awake && moods[w.round] === undefined) moods[w.round] = w.boss.mood; }
-    assert.ok(w.done && w.bossDown && w.round === 3 && seen.size === 4, `${id} ${w.round}`); assert.deepEqual(moods, { 0: 0, 1: 0, 2: 1, 3: 1 });
+    assert.ok(w.done && w.bossDown && w.round === 4 && seen.size === 5, `${id} ${w.round}`); assert.deepEqual(moods, { 0: 0, 1: 0, 2: 1, 3: 0, 4: 1 });
   }
 });
 test('belts carry everyone, but never into a wall', () => {
@@ -208,4 +208,35 @@ test('the kitchen machines attack: cans from above, coffee in an arc, a whirl th
   const seen = {}; for (const kind of ['drohne', 'kaffee', 'mixer']) { const w = new World('2-1'); w.foes = []; const p = w.addPlayer('uschi', { guns: ['pistole'] }); p.x = 14 * T; p.y = 34 * T; const f = foe(w, kind, p.x + 130, kind === 'drohne' ? p.y - 150 : p.y); let hurt = 0; let dizzy = false;
     for (let i = 0; i < 900; i++) { p.hp = p.maxHp; p.safe = 0; w.step([{}]); if (p.hp < p.maxHp) hurt++; if (f.stun > 40) dizzy = true; } seen[kind] = [hurt > 0, dizzy]; }
   assert.deepEqual(seen, { drohne: [true, false], kaffee: [true, false], mixer: [true, true] });
+});
+
+test('ice is slippery: a hero slides on, but not on concrete', () => {
+  const slide = (x) => { const w = new World('2-2'); w.foes = []; const p = w.addPlayer('bruce', { guns: ['pistole'] }); p.x = x * T; p.y = 34 * T; run(w, {}, 5); run(w, { x: 1 }, 40); const from = p.x; run(w, {}, 40); return p.x - from; };
+  assert.ok(slide(13) > slide(2) + 15, `${slide(13)} ${slide(2)}`);
+});
+test('the new enemies of world 2 hurt, and can be beaten', () => {
+  for (const kind of ['eis', 'toast', 'ratte']) {
+    const w = new World('2-1'); w.foes = []; const p = w.addPlayer('uschi', { guns: ['pistole'] }); p.x = 14 * T; p.y = 34 * T; const f = foe(w, kind, p.x + 130, p.y);
+    let hurt = false; for (let i = 0; i < 900 && !hurt; i++) { w.step([{}]); hurt = p.hp < p.maxHp; } assert.ok(hurt, `${kind} hurts`);
+    w.damage(f, 999, { x: p.x }); run(w, {}, 5); assert.ok(f.dead, `${kind} dies`);
+  }
+});
+test('the grinder pulls heroes in, and running away works', () => {
+  const go = (x) => { const w = new World('2-5'); w.foes = []; w.arenas = []; const p = w.addPlayer('bob', { guns: ['pistole'] }); p.x = w.boss.from + 300; p.y = w.boss.floor; run(w, {}, 170); const b = w.boss; b.x = p.x + 260; b.state = 'suck'; b.t = 129; p.safe = 9999; const from = b.x - p.x; run(w, { x }, 60); return b.x - p.x - from; };
+  assert.ok(go(0) < -60, `${go(0)}`); assert.ok(go(-1) > 20, `${go(-1)}`);
+});
+
+test('every hiding place in world 2, levels 2 to 5, can be reached on foot', () => {
+  const first = (y, x = 11) => [[x + 2, y - 3], [x + 7, y - 6], [x, y - 9]];
+  const WAYS = {
+    '2-2': [first(34), [[81, 30], [80, 27], [76, 26], [72, 23], [52, 23]], [[163, 27], [165, 24], [171, 23], [178, 23], [195, 23]]],
+    '2-3': [first(36, 10), [[70, 32], [69, 29], [65, 28], [61, 25], [47, 25]], [[157, 28], [161, 25], [168, 23], [175, 23], [193, 23]]],
+    '2-4': [first(34), [[69, 33], [69, 30], [66, 28], [60, 28], [50, 28]], [[186, 34], [184, 16, 'wind'], [183, 16]]],
+    '2-5': [first(34, 10), [[72, 30], [71, 28], [67, 26], [63, 23], [45, 23]], [[148, 27], [151, 24], [157, 21], [163, 19], [165, 19]]],
+  };
+  for (const [id, ways] of Object.entries(WAYS)) ways.forEach((way, i) => {
+    const w = new World(id); w.foes = []; w.arenas = []; w.stalaks = []; const p = w.addPlayer('manni', { guns: ['pistole'] }); p.x = (way[0][0] + 0.5) * T; p.y = (i ? way[0][1] : w.level.start.y) * T; const bot = makeBot(way);
+    for (let n = 0; n < 60 * 40 && !w.secrets.has(i + 1); n++) { p.hp = p.maxHp; if (id === '2-4' && i === 1) for (let y = 24; y < 28; y++) for (let x = 56; x < 58; x++) w.grid.cells[y][x] = 'c'; w.step([bot.act(w, p)]); }
+    assert.ok(w.secrets.has(i + 1), `${id} secret ${i + 1}: point ${bot.at}, x ${(p.x / T).toFixed(1)} y ${(p.y / T).toFixed(1)} ${[...w.secrets]}`);
+  });
 });

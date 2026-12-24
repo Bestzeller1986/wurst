@@ -128,8 +128,8 @@ export class Effects {
       case 'ghost': if (p) this.add({ kind: 'ghost', x, y, life: 14, hero: p.hero.id, face: p.face }); break;
       case 'whirl': this.add({ kind: 'ring', x, y, size: 50, life: 10, color: '#ffe02e' }); break;
       case 'special': this.light(x, y, 170, '255,240,190', 16); this.sparks(x, y, 18, 6, ['#fff', '#ffe27a']); break;
-      case 'bosshurt': this.boom(x, y, 90, 'veg'); break;
-      case 'bossdead': this.boom(x, y, 150, 'veg'); this.boom(x, y, 100, 'fire'); this.bits(x, y, 60, 10, ['#3f8f3a', '#6cb934', '#a8c66a', '#ffc61a'], { big: 10 }); break;
+      case 'bosshurt': this.boom(x, y, 90, e.steel ? 'fire' : 'veg'); break;
+      case 'bossdead': this.boom(x, y, 150, e.steel ? 'fire' : 'veg'); this.boom(x, y, 100, 'fire'); this.bits(x, y, 60, 10, e.steel ? ['#8a9ca4', '#c4483a', '#dfe8ea', '#ffd23a'] : ['#3f8f3a', '#6cb934', '#a8c66a', '#ffc61a'], { big: 10 }); break;
       case 'roar': for (let i = 0; i < 3; i++) this.add({ kind: 'ring', x, y: y + 20, size: 170, life: 26, delay: i * 9, color: '#fff2c0' }); this.text(x, y - 30, 'GEMÜÜÜSE!', '#ff5a3a', 26, 80); break;
       default:
     }

@@ -108,7 +108,7 @@ export class Run {
     }
     const before = levelOf(s.xp - (this.was.xp));
     if (waves) s.stats.wave = Math.max(s.stats.wave, waves);
-    else if (rounds) { s.stats.bosses += rounds; s.stats.kings += w.level.rush.filter((r) => r.king).length; s.stats.rush++; if (!w.deaths) s.stats.rushClean++; } else {
+    else if (rounds) { s.stats.bosses += rounds; s.stats.kings += w.level.rush.filter((r) => r.king).length; s.stats.wolves += w.level.rush.filter((r) => r.wolf).length; s.stats.rush++; if (!w.deaths) s.stats.rushClean++; } else {
     s.stats.wins++; if (w.bossDown) { s.stats.bosses++; if (w.boss?.def.king) s.stats.kings++; if (w.boss?.def.wolf) s.stats.wolves++; } if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
     if (!s.stats.heroWins.includes(this.hero)) s.stats.heroWins.push(this.hero);
     }

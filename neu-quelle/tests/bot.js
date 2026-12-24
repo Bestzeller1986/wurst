@@ -2,20 +2,28 @@
 import { T } from '../src/game/grid.js';
 
 const ROUTES = {
+  '2-2': [[14, 34], [26, 34], [30, 34], [35, 33], [41, 32], [48, 33], [74, 33], [80, 30], [86, 27], [92, 24], [106, 24], [111, 24], [116, 23], [122, 24], [129, 24], [134, 24], [147, 24, 'arena', 0], [160, 24], [164, 27], [169, 30], [174, 33], [198, 33], [203, 32], [209, 30], [213, 28], [218, 27], [236, 27, 'arena', 1], [252, 27]],
+  '2-3': [[14, 36], [25, 36], [27, 35, 'log'], [30, 34, 'log'], [33, 34, 'log'], [36, 35, 'log'], [42, 35], [64, 35], [68, 32], [74, 29], [80, 26], [97, 26], ['mover', 4], [115, 25], [118, 24, 'log'], [121, 24, 'log'], [124, 25, 'log'], [130, 25], [142, 25, 'arena', 0], [154, 25], [158, 28], [164, 31], [170, 34], [198, 34], [201, 33, 'log'], [204, 32, 'log'], [208, 31], [211, 30, 'log'], [214, 29, 'log'], [218, 28], [222, 28], [239, 28, 'arena', 1], [256, 28]],
+  '2-4': [[14, 34], [23, 34], [26, 35, 'log'], [31, 35, 'log'], [36, 35, 'log'], [40, 33], [44, 33], [67, 33], [76, 23, 'wind'], [97, 23], [100, 25, 'log'], [105, 25, 'log'], [110, 23], [114, 25, 'log'], [119, 25, 'log'], [122, 24], [126, 24], [138, 24, 'arena', 0], [150, 24], [155, 27], [161, 30], [166, 34], [186, 34], [195, 24, 'wind'], [205, 24], [208, 26, 'log'], [213, 26, 'log'], [218, 25], [222, 26, 'log'], [228, 25], [242, 25, 'arena', 1], [257, 25]],
+  '2-5': [[14, 34], [22, 34], [27, 33], [34, 32], [38, 33], [41, 33], [66, 33], [70, 30], [76, 27], [82, 24], [97, 24], [99, 24, 'log'], [102, 23, 'log'], [106, 23], [110, 26, 'log'], [115, 23], [120, 24], [132, 24, 'arena', 0], [144, 24], [149, 27], [155, 30], [176, 30], [182, 30], [206, 30, 'boss']],
   '2-1': [[14, 34], [22, 34], [27, 34], [35, 33], [44, 34], [66, 34], [71, 31], [77, 28], [81, 25], [98, 25], [103, 25], [110, 24], [117, 24], [126, 24], [138, 24, 'arena', 0], [150, 24], [155, 27], [161, 30], [166, 33], [188, 33], [193, 31], [200, 29], [205, 27], [210, 27], [241, 27, 'arena', 1], [257, 27]],
   '1-5': [[13, 34], [19, 34], [22, 33], [26, 32], [29, 33], [34, 33], [60, 33], [66, 30], [72, 27], [76, 24], [93, 24], [96, 24], [101, 23], [106, 24], [110, 24], [121, 24, 'arena', 0], [135, 24], [136, 22], [143, 20], [136, 18], [143, 16], [136, 14], [143, 12], [148, 9], [177, 9], [182, 14], [190, 20], [200, 28], [212, 28], [230, 28, 'boss']],
   '1-4': [[14, 30], [25, 30], [35, 27], [44, 27], [46, 24], [50, 21], [46, 18], [50, 15], [56, 12], [73, 12], ['mover', 0], [152, 12], [164, 12, 'arena', 0], [177, 12], [180, 15], [186, 19], [180, 23], [186, 26], [189, 30], [207, 30], [215, 30], [219, 28], [223, 26], [227, 28], [231, 30], [243, 30, 'arena', 1], [258, 30]],
   '1-3': [[16, 40], [19, 39, 'log'], [22, 39, 'log'], [25, 39, 'log'], [29, 38], [41, 38], [50, 28, 'wind'], [66, 28], [68, 27, 'log'], [71, 26, 'log'], [75, 27, 'log'], [80, 26], [84, 27, 'log'], [88, 26, 'log'], [92, 29], [103, 29, 'arena', 0], [112, 29], [119, 18, 'wind'], [139, 18], ['mover', 8], [154, 22], [157, 24, 'log'], [161, 26], [178, 26], [185, 17, 'wind'], [188, 17], [197, 22, 'wind'], [224, 22, 'arena', 1], [243, 22]],
   rush: [[30, 26, 'boss']], horde: [[14, 26], [53, 26, 'loop']], '1-1': [[13, 28], [30, 25], [37, 25], [49, 27], [54, 27], [59, 27], ['mover', 0], [70, 25], [79, 25], [87, 22], [92, 26], [101, 26], [107, 26], [111, 26], [116, 26], [119, 29], [122, 34], [127, 32], [134, 34], [137, 31], [143, 34], [146, 31], [151, 28], [146, 25], [151, 22], [155, 22], [165, 22], [177, 22], [180, 19], [185, 23], [191, 20], [198, 17], [205, 17], [224, 17, 'arena'], [235, 17], [241, 20], [248, 23], [252, 26], [258, 28], [270, 28, 'boss']],
   '1-2': [[16, 26], [19, 26], [22, 26, 'log'], [26, 26, 'log'], [31, 25], [41, 25], [47, 24], [51, 23], [55, 24], [60, 26], [73, 26], [78, 23, 'throw'], [83, 19], [98, 19], [102, 27, 'log'], [107, 27, 'log'], ['mover', 4], [121, 25], [126, 25], [139, 25, 'arena', 0], [149, 25], [153, 24], [157, 23], [161, 23], [168, 23], [172, 20], [176, 20], [182, 27, 'log'], [187, 27, 'log'], [192, 27, 'log'], [197, 27, 'log'], [202, 26], [225, 26], [236, 26, 'arena', 1], [248, 26]] };
+/** level: an id, or a list of way points of your own. */
 export function makeBot(level = '1-1') {
-  const WAY = ROUTES[level];
+  const WAY = ROUTES[level] ?? level;
   let k = 0; let stuck = 0; let best = 1e9; let hold = 0; let last = null; let back = 0;
   // After a fall or a death: go on from the closest point.
   const find = (p) => { let least = 1e9; WAY.forEach(([a, b], i) => { if (typeof a !== 'number') return; const d = Math.hypot((a + 0.5) * T - p.x, (b * T - p.y) * 2); if (d < least) { least = d; k = i; } }); stuck = 0; best = 1e9; };
+  // A jump needs a fresh press: let go for a moment when the key is held but nothing happens.
+  let held = 0;
   return {
     get at() { return k; },
-    act(w, p) {
+    act(w, p) { const out = this.think(w, p); held = out.jump && p.ground ? held + 1 : 0; if (held > 4) { out.jump = false; held = 0; } return out; },
+    think(w, p) {
       if (last && Math.hypot(p.x - last[0], p.y - last[1]) > 100) find(p);
       last = [p.x, p.y];
       const out = { x: 0, y: 0, jump: false, fire: false, melee: false, special: p.specialCool <= 0, swap: false, aim: null };
@@ -28,13 +36,14 @@ export function makeBot(level = '1-1') {
         if (m.cart && p.ground && !p.on) { if (p.x > m.x0 + m.dx + 10) { k++; return out; } out.x = m.x === m.x0 ? 1 : p.x > m.x0 - 30 ? -1 : 0; return out; }
         if (p.on === m) { if (m.x > m.x0 + m.dx - 10) { k++; } return out; } if (p.ground && p.x > m.x0 + m.dx + 10) { k++; return out; } x = (m.x + m.w / 2) / T - 0.5; y = m.y / T; if (p.ground && !p.on?.sinks && m.x > m.x0 + T) return out; }
       const boss = w.boss ?? {};
-      if (how === 'boss' && boss.awake) {
+      if (boss.awake) k = WAY.length - 1; // the arena is closed now, no way back
+      if (boss.awake) {
         // Keep away, jump over waves, stand on planks when it stinks.
         const d = p.x - boss.x; const wall = p.x < boss.from + 60 || p.x > boss.to - 60;
-        out.x = Math.abs(d) < 150 && !wall ? Math.sign(d) : 0;
+        out.x = Math.abs(d) < 150 && !wall ? Math.sign(d) : Math.abs(d) > 300 ? -Math.sign(d) : 0;
         if (wall && Math.abs(d) < 120) { out.x = -Math.sign(d); out.jump = true; }
         if (boss.roots.some((r) => r.t < 24 && Math.abs(r.x - p.x) < 40)) out.x = 1;
-        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade') && Math.abs(s.x - p.x) < 70);
+        const near = w.shots.some((s) => s.side === 'foe' && (s.kind === 'wave' || s.kind === 'blade') && Math.abs(s.x - p.x) < (s.kind === 'blade' ? 84 : 70));
         if (near || w.clouds.length) hold = 18;
         if (boss.state === 'suck' && Math.abs(d) < 400) out.x = Math.sign(d) || 1;
         if (hold-- > 0) out.jump = true; return out;

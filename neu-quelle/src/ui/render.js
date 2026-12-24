@@ -65,7 +65,7 @@ export class Renderer {
     const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat())]);
     for (const kind of kinds) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(kind, anim, i));
     yield 0.94;
-    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [false, true] : [world.boss.def.wolf ? 'wolf' : world.boss.def.king]) white(bossPart(part, mood, 1, king));
+    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [false, true, 'wolf'] : [world.boss.def.wolf ? 'wolf' : world.boss.def.king]) white(bossPart(part, mood, 1, king));
     yield 1;
   }
 
@@ -114,7 +114,7 @@ export class Renderer {
     for (const q of world.movers) if (q.cart) this.track(c, q, cam);
     for (const q of world.winds) this.wind(c, q, cam, t);
     for (const q of world.movers) this.raft(c, q, cam);
-    for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop('stalak'), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
+    for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop(world.level.theme === 'frost' || world.level.theme === 'core' ? 'spike' : 'stalak'), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
     for (const q of world.barrels) if (!q.dead && seen(q.x, q.y)) stamp(c, q.fuse !== undefined && t % 6 < 3 ? white(prop('barrel')) : prop('barrel'), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.pickups) if (seen(q.x, q.y)) this.pickup(c, q, cam, t);
     for (const q of world.turrets) { stamp(c, prop('toaster', q.cool > 6 ? 1 : 0), q.x - cam.x, q.y - cam.y + 1, q.face < 0); }
