@@ -8,7 +8,7 @@ import { newFoe } from './foes.js';
 export const FAIR = 0.36;
 export const timeLeft = (world) => Math.max(0, (world.level.limit ?? 0) - world.tick);
 /** Everybody starts the arena with the same weapons and without upgrades. Only what belongs to the figure stays. */
-export const fairKit = (kit) => ({ ...kit, guns: ['pistole'], melee: 'schlaeger', ups: {} });
+export const fairKit = (kit) => ({ ...kit, guns: ['pistole'], melee: 'schlaeger', toss: 'gurke', own: true, ups: {} });
 
 /** Most knockouts first; of two with the same number, the one who went down less often. */
 export const ranking = (world) => [...world.players].sort((a, b) => (world.level.versus ? b.frags - a.frags || a.lost - b.lost : b.points - a.points));

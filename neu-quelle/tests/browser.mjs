@@ -73,11 +73,27 @@ await check('iPhone: zwei Finger zoomen nie, Pause geht mit dem zweiten Finger',
   await page.getByRole('button', { name: 'Weiter' }).tap(); await page.waitForFunction(() => spiel.mode === 'play');
 });
 await check('iPhone: alles passt auf den Schirm, Listen lassen sich schieben', PHONE, async (page) => {
-  for (const n of ['title', 'campaign', 'horde', 'rush', 'heroes', 'arsenal', 'records', 'feats', 'settings']) {
+  for (const n of ['title', 'campaign', 'horde', 'rush', 'heroes', 'arsenal', 'records', 'feats', 'settings', 'map', 'profile', 'modes', 'duel', 'jagd']) {
     await page.evaluate((x) => spiel.menus.show(x), n);
     const bad = await page.evaluate(() => [...document.querySelectorAll('#menu button')].filter((b) => { const r = b.getBoundingClientRect(); const box = b.closest('.body, .info, .guns, .col'); if (box && box.scrollHeight > box.clientHeight) return r.left < 0 || r.right > innerWidth; return r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight + 0.5; }).map((b) => b.textContent));
     assert.deepEqual(bad, [], n); if (n === 'title') { const [top, bottom] = await page.evaluate(() => [document.querySelector('.logo').getBoundingClientRect().top, document.querySelector('.me').getBoundingClientRect().bottom]); assert.ok(top >= 0 && bottom <= 390, `Titel ragt hinaus: ${top} bis ${bottom}`); }
   }
+});
+for (const [name, size] of [['iPhone', PHONE], ['iPad', PAD], ['kleines iPhone', { ...PHONE, viewport: { width: 667, height: 375 } }]]) await check(`${name}: Weltkarte, jedes Level lässt sich treffen`, size, async (page) => {
+  await page.evaluate(() => { for (let w = 1; w < 6; w++) for (let i = 1; i < 6; i++) spiel.save.best[`${w}-${i}`] = { score: 10, time: 100, combo: 1, kills: 1 }; spiel.menus.show('map'); });
+  const all = await page.locator('.spot').evaluateAll((list) => list.map((b) => { const r = b.getBoundingClientRect(); const x = r.x + r.width / 2; const y = r.y + r.height / 2; return { ok: document.elementFromPoint(x, y) === b, x, y, r: r.width / 2 }; })); assert.equal(all.length, 25); assert.ok(all.every((b) => b.ok));
+  for (let i = 0; i < 25; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y) > (all[i].r + all[j].r) * 0.98, `Level ${i} und ${j} überlappen sich`);
+  await page.getByRole('button', { name: 'Level 5-5' }).tap(); await page.getByText('Das Letzte Gericht').waitFor();
+});
+await check('Profil: Werte stimmen, Wege führen hin und zurück', PHONE, async (page) => {
+  await page.evaluate(() => { Object.assign(spiel.save.best, { '1-1': { score: 1200, time: 100, combo: 1, kills: 1 }, horde: { score: 300, wave: 2, time: 5, combo: 1, kills: 1 } }); spiel.save.stats.time = 3600 * 75; spiel.menus.show('title'); });
+  await page.getByRole('button', { name: 'Dein Profil' }).tap(); await page.getByText('1.500', { exact: true }).waitFor(); await page.getByText('1 h 15 min').waitFor();
+  for (const [b, title] of [['Level: 1 von 25', 'Weltkarte'], ['Figuren: ', 'Charaktere'], ['Waffen: ', 'Waffenarsenal'], ['Erfolge: ', 'Erfolge']]) { await page.getByRole('button', { name: b }).tap(); await page.getByRole('heading', { name: title }).waitFor(); await page.getByRole('button', { name: 'Zurück' }).tap(); await page.getByRole('heading', { name: 'Dein Profil' }).waitFor(); }
+});
+await check('Werfen: Taste G und Finger, Wurfwaffe im Arsenal tauschen', PHONE, async (page) => {
+  await page.evaluate(() => { spiel.save.stats.bosses = 2; spiel.menus.show('arsenal', { id: 'kaese' }); }); await page.getByRole('button', { name: 'Mitnehmen' }).tap(); assert.equal(await page.evaluate(() => spiel.save.toss), 'kaese'); await page.evaluate(() => spiel.menus.show('title'));
+  await start(page, true); const send = await touch(page); await page.evaluate(() => { spiel.me.bombs = 2; }); await send('touchStart', [[...await middle(page, 'toss'), 1]]); await page.waitForFunction(() => spiel.world.shots.some((s) => s.kind === 'cheese') && spiel.me.bombs === 1); await send('touchEnd', []); await page.waitForTimeout(500);
+  await page.keyboard.press('KeyG', { delay: 80 }); await page.waitForFunction(() => spiel.me.bombs === 0);
 });
 await check('ohne Speicher und mit kaputtem Speicher spielbar', PC, async (page) => { await start(page); }, () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('gesperrt'); } }); });
 await check('kaputter Spielstand', PC, async (page) => { await start(page); }, () => { try { localStorage.setItem('wurst-neubau', '{"hero":7,"stats":[],"guns":{},"best":5,"runs":[null]}'); } catch { /* data url */ } });
@@ -96,9 +112,9 @@ await check('iPhone: nach Level 1 geht es mit Level 2 weiter, auch über das Men
 await check('iPhone: nach Welt 1 geht es in Welt 2 weiter, und man kann zurück', PHONE, async (page) => {
   await page.evaluate(() => { for (let i = 1; i < 6; i++) spiel.save.best[`1-${i}`] = { score: 1, time: 100, combo: 1, kills: 1 }; spiel.menus.show('campaign'); });
   for (const width of [844, 667]) { await page.setViewportSize({ width, height: width === 844 ? 390 : 375 }); for (let n = 1; n < 6; n++) { const q = await page.getByRole('button', { name: `Level ${n}` }).boundingBox(); assert.ok(q.x + q.width <= width && q.width >= 30, `Level ${n} bei ${width}: ${JSON.stringify(q)}`); } const h = await page.getByRole('button', { name: 'Schwer', exact: true }).boundingBox(); assert.ok(h.x + h.width <= width, `Schwer bei ${width}`); } await page.setViewportSize({ width: 844, height: 390 });
-  await page.getByRole('button', { name: 'Welt 1, zur nächsten' }).tap(); await page.getByText('Fließband ins Glück').waitFor(); await page.screenshot({ path: '/tmp/w2.png' });
+  await page.getByRole('button', { name: 'Weltkarte' }).tap(); assert.ok(await page.getByRole('button', { name: 'Level 2-2, gesperrt' }).isDisabled()); await page.getByRole('button', { name: 'Level 2-1' }).tap(); await page.getByText('Fließband ins Glück').waitFor(); await page.screenshot({ path: '/tmp/w2.png' });
   const r = await page.getByRole('button', { name: 'Los geht’s' }).boundingBox(); assert.ok(r.y + r.height <= 390); await page.getByRole('button', { name: 'Los geht’s' }).tap(); await page.waitForFunction(() => spiel.mode === 'play' && spiel.world.level.id === '2-1', null, { timeout: 30000 });
-  await page.evaluate(() => { spiel.app.quit(); spiel.menus.show('campaign'); }); await page.getByRole('button', { name: 'Welt 2, zur nächsten' }).tap(); await page.getByText('Grün ist die Hölle').waitFor();
+  await page.evaluate(() => { spiel.app.quit(); spiel.menus.show('campaign'); }); await page.getByRole('button', { name: 'Weltkarte' }).tap(); await page.getByRole('button', { name: 'Level 1-1' }).tap(); await page.getByText('Grün ist die Hölle').waitFor();
 });
 await check('iPhone: Schwierigkeit in der Kampagne und mitten im Level ändern', PHONE, async (page) => {
   await page.getByRole('button', { name: 'Kampagne' }).tap(); const b = (n) => page.getByRole('button', { name: n, exact: true });

@@ -1,7 +1,7 @@
 import { T, move, blocked } from './grid.js';
 import { HEROES } from '../data/heroes.js';
-import { tuned } from '../data/weapons.js';
-import { fireGun, explode, ring, shoot } from './shots.js';
+import { tuned, WEAPONS } from '../data/weapons.js';
+import { fireGun, throwIt, feed, explode, ring, shoot } from './shots.js';
 import { gustAt, BALL } from './world.js';
 import { shoulderOf, muzzle } from './hold.js';
 import { spawnPoint } from './modes.js';
@@ -13,20 +13,21 @@ export const FUEL = 600; // ten seconds of flight
 export function newPlayer(world, heroId, loadout, slot) {
   const hero = { id: heroId, ...HEROES[heroId] };
   const guns = [...loadout.guns];
-  if (hero.signature && !guns.includes(hero.signature)) guns.unshift(hero.signature);
+  // The sausage never leaves without mustard. The others have to earn their own weapon first; it takes the last place.
+  if (hero.signature && !guns.includes(hero.signature)) { if (heroId === 'sausage') guns.unshift(hero.signature); else if (loadout.own) guns.push(hero.signature); }
   const spot = world.level.spawns?.[slot % world.level.spawns.length]; const at = spot ? { x: (spot[0] + 0.5) * T - slot * 18, y: spot[1] * T } : world.checkpoint;
   return {
     isHero: true, id: world.nextId++, slot, hero, x: at.x + slot * 18, y: at.y, vx: 0, vy: 0, w: hero.w, h: hero.h, face: 1, ground: false, wall: 0,
     hp: hero.hp, maxHp: hero.hp, safe: 60, hurt: 0, dead: false, wait: 0, warp: 0, hits: 0, name: loadout.name ?? '',
     guns, gun: 0, melee: loadout.melee ?? 'faust', ups: loadout.ups ?? {}, ammo: {}, cool: 0, reload: 0, kick: 0, spin: 0,
     swing: 0, swingLen: 1, swingHit: null, aim: 0, jumps: 0, coyote: 0, buffer: 0, held: {}, fuel: FUEL, flying: false,
-    slide: 0, slideCool: 0, special: 0, specialCool: 0, oven: 0, dash: 0, stride: 0, kit: [...guns], slow: 0, frags: 0, lost: 0, points: 0, home: { x: at.x, y: at.y },
+    slide: 0, slideCool: 0, special: 0, specialCool: 0, oven: 0, dash: 0, stride: 0, kit: [...guns], toss: loadout.toss ?? 'gurke', bombs: 1, bombTime: 0, throwing: 0, slow: 0, frags: 0, lost: 0, points: 0, home: { x: at.x, y: at.y },
   };
 }
 
 export function respawn(world, p) {
   const at = spawnPoint(world, p); p.dead = false; p.hp = p.maxHp; p.x = at.x + (world.level.spawns ? 0 : p.slot * 18); p.y = at.y; p.slow = 0;
-  if (world.level.versus) { p.guns = [...p.kit]; p.gun = 0; p.ammo = {}; }
+  if (world.level.versus) { p.guns = [...p.kit]; p.gun = 0; p.ammo = {}; p.bombs = 1; p.bombTime = 0; }
   p.vx = p.vy = 0; p.safe = 110; p.reload = 0; p.fuel = FUEL; p.special = p.dash = p.oven = p.slide = 0; p.shell = null; p.h = p.hero.h;
   p.home = { x: p.x, y: p.y };
   for (const s of world.shots) if (s.side === 'foe') s.life = 0;
@@ -35,6 +36,10 @@ export function respawn(world, p) {
 
 export const gunOf = (p) => tuned(p.guns[p.gun], p.ups[p.guns[p.gun]]);
 export const meleeOf = (p) => tuned(p.melee, p.ups[p.melee]);
+export const tossOf = (p) => tuned(p.toss, p.ups[p.toss]);
+export const maxBombs = (p) => WEAPONS[p.toss].uses + 1;
+/** Ticks until the next thing to throw is ready. */
+export const REFILL = 540;
 export const ammoOf = (p) => p.ammo[p.guns[p.gun]] ?? gunOf(p).mag;
 
 function aimAngle(world, p, input) {
@@ -78,17 +83,19 @@ function ride(world, p) {
 export function updatePlayer(world, p, input) {
   const hero = p.hero;
   const pressed = (key) => input[key] && !p.held[key];
-  const jump = pressed('jump'); const swap = pressed('swap'); const special = pressed('special'); const melee = pressed('melee');
+  const jump = pressed('jump'); const swap = pressed('swap'); const special = pressed('special'); const melee = pressed('melee'); const toss = pressed('toss');
   for (const key of ['safe', 'hurt', 'cool', 'specialCool', 'slideCool', 'coyote', 'buffer', 'oven', 'slow']) if (p[key] > 0) p[key]--;
   p.kick *= 0.8;
-  p.held = { jump: input.jump, swap: input.swap, special: input.special, melee: input.melee };
+  p.held = { jump: input.jump, swap: input.swap, special: input.special, melee: input.melee, toss: input.toss };
+  if (p.throwing > 0) p.throwing--;
+  if (p.bombs < maxBombs(p) && ++p.bombTime >= REFILL) { p.bombs++; p.bombTime = 0; world.emit('refill', p.x, p.y); }
   const x = Math.abs(input.x ?? 0) > 0.25 ? Math.sign(input.x) * Math.min(1, Math.abs(input.x) * 1.2) : 0;
   const down = (input.y ?? 0) > 0.55;
 
   if (x && !p.slide && !p.dash && p.hurt < 8) p.face = Math.sign(x);
   p.aim = aimAngle(world, p, input);
 
-  if (world.cannons.length && ride(world, p)) { useWeapons(world, p, input, melee, swap); return; }
+  if (world.cannons.length && ride(world, p)) { useWeapons(world, p, input, melee, swap, toss); return; }
 
   // Running and sliding.
   if (p.slide > 0) {
@@ -176,7 +183,7 @@ export function updatePlayer(world, p, input) {
   if (p.ground && (!p.on || p.on.belt) && !p.plank && world.tick % 20 === 0 && world.grid.solidPx(p.x - 12, p.y + 4) && world.grid.solidPx(p.x + 12, p.y + 4)) p.home = { x: p.x, y: p.y };
   if (p.ground) { const before = p.stride; p.stride += Math.abs(p.vx) * 0.052; if (Math.floor(before / 4) !== Math.floor(p.stride / 4) && Math.abs(p.vx) > 1) world.emit('step', p.x, p.y); }
 
-  useWeapons(world, p, input, melee, swap);
+  useWeapons(world, p, input, melee, swap, toss);
   if (special && p.specialCool <= 0) startSpecial(world, p);
   if (p.special > 0) runSpecial(world, p);
 
@@ -184,7 +191,11 @@ export function updatePlayer(world, p, input) {
   if (hero.thorns && world.tick % 25 === 0) for (const f of world.targets('hero', p.id)) if (Math.abs(f.x - p.x) < f.w / 2 + 20 && Math.abs(f.y - p.y) < 40) { world.damage(f, hero.thorns, { x: p.x, push: 3, by: p.id, pierce: true }); world.emit('spark', f.x, f.y - f.h / 2, { a: 0 }); }
 }
 
-function useWeapons(world, p, input, melee, swap) {
+function useWeapons(world, p, input, melee, swap, toss) {
+  if (toss && p.bombs > 0 && p.throwing <= 0) {
+    p.bombs--; p.throwing = 18; const [x, y] = shoulderOf(p); const front = world.grid.solidPx(x + p.face * 12, y - 6) ? 0 : 12;
+    throwIt(world, p, tossOf(p), x + p.face * front, y - 6, p.aim); world.emit('lob', x, y, { weapon: p.toss });
+  }
   if (swap && p.guns.length > 1) { p.gun = (p.gun + 1) % p.guns.length; p.reload = 0; p.cool = Math.max(p.cool, 8); world.emit('swap', p.x, p.y, { id: p.id }); }
   if (input.pick !== undefined && input.pick !== null && p.guns[input.pick] && input.pick !== p.gun) { p.gun = input.pick; p.reload = 0; world.emit('swap', p.x, p.y, { id: p.id }); }
   const g = gunOf(p);
@@ -233,9 +244,12 @@ function strike(world, p, blade) {
     const dx = cx - sx; const dy = cy - sy; const d = Math.hypot(dx, dy);
     if (d > reach || (d > 14 && (dx * ax + dy * ay) / d < 0.2)) continue;
     p.swingHit.add(f.id);
-    const res = world.damage(f, blade.dmg * p.hero.melee, { x: p.x, push: blade.push, up: blade.saw ? 0 : 2.5, by: p.id, stun: blade.stun, blast: blade.id === 'hammer' });
+    const res = world.damage(f, blade.dmg * p.hero.melee, { x: p.x, push: blade.push, up: blade.saw ? 0 : 2.5, by: p.id, stun: (blade.stun ?? 0) + (blade.id === 'faust' ? 22 * blade.fxl : 0) || undefined, blast: blade.id === 'hammer' });
     if (res === 'blocked') { world.emit('clang', cx, cy); p.vx -= p.face * 3; continue; }
     world.emit('smash', cx, cy - 4, { light: blade.saw });
+    if (blade.id === 'saege' && blade.fxl) feed(world, p.id, 0.35 * blade.fxl);
+    if (blade.id === 'elektro' && blade.fxl) { const near = world.targets('hero', p.id).filter((q) => q !== f && !p.swingHit.has(q.id) && Math.hypot(q.x - f.x, q.y - f.y) < 130).slice(0, blade.fxl); for (const q of near) { p.swingHit.add(q.id); world.damage(q, blade.dmg * 0.7, { x: f.x, push: 2, by: p.id, stun: blade.stun, pierce: true }); world.emit('arc', cx, cy, { pts: [[cx, cy], [q.x, q.y - q.h / 2]] }); } }
+    if (blade.id === 'hammer' && blade.fxl && !p.swingHit.has('quake')) { p.swingHit.add('quake'); const wide = 70 + 40 * blade.fxl; world.emit('quake', f.x, p.y); for (const q of world.targets('hero', p.id)) if (!p.swingHit.has(q.id) && Math.abs(q.x - f.x) < wide && Math.abs(q.y - p.y) < 40) { p.swingHit.add(q.id); world.damage(q, blade.dmg * 0.4, { x: p.x, push: 2, up: 6, by: p.id, blast: true }); } }
     if (!blade.saw) { world.freeze = Math.max(world.freeze, blade.dmg > 50 ? 6 : 3); world.shakeBy(blade.shake ?? 4); }
   }
   for (const b of world.barrels) if (!b.dead && Math.abs(b.x - sx) < reach && Math.abs(b.y - 14 - sy) < 40 && (b.x - sx) * ax > -10) b.fuse ??= 14;

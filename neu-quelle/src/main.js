@@ -5,12 +5,11 @@ import { Menus } from './ui/menus.js';
 import { Hud } from './ui/hud.js';
 import { Input } from './core/input.js';
 import { el } from './ui/dom.js';
-import { load, store, Run } from './core/save.js';
+import { load, store, kitOf, Run } from './core/save.js';
 import { unlock, play, setMusic, setHeat, setVolume, setMuted, audioState } from './core/audio.js';
 import { shoulderOf } from './game/hold.js';
 import { LEVELS } from './data/levels.js';
 import { WEAPONS } from './data/weapons.js';
-import { HEROES } from './data/heroes.js';
 import { fairKit, winners } from './game/modes.js';
 import { addRivals } from './game/rival.js';
 import { Room, cleanCode, cleanMember } from './net/room.js';
@@ -45,7 +44,7 @@ const app = {
   start(id = save.level) {
     net = null;
     world = new World(id, (Date.now() % 100000) + 1, 1, save.settings.ease);
-    const kit = { guns: save.guns, melee: save.melee, ups: save.ups, name: save.name || HEROES[save.hero].name };
+    const kit = kitOf(save);
     me = world.addPlayer(save.hero, world.level.versus ? fairKit(kit) : kit);
     if (world.level.versus) addRivals(world, save.settings.ease);
     app.load();
@@ -63,7 +62,7 @@ const app = {
   get room() { return room; },
   get shared() { return !!net; },
   cleanCode,
-  me: () => ({ hero: save.hero, guns: save.guns, melee: save.melee, ups: save.ups, name: save.name, key: deviceKey() }),
+  me: () => ({ hero: save.hero, ...kitOf(save), key: deviceKey() }),
   open() { menus.show('multi', { wait: 'Raum wird geöffnet …' }); room.host(app.me()); },
   join(code) { menus.show('multi', { wait: `Suche Raum ${code} …` }); room.join(code, app.me()); },
   leave() { room.close(); },
@@ -112,7 +111,7 @@ function sharedTick(act) {
   }
   guestStep(world, net.slot, act);
   // Short taps must survive although only every second tick is sent.
-  for (const k of ['jump', 'melee', 'special']) if (act[k]) net.pressed[k] = true;
+  for (const k of ['jump', 'melee', 'special', 'toss']) if (act[k]) net.pressed[k] = true;
   if (net.odd = !net.odd) { room.say({ t: 'i', ...report(me, { ...act, ...net.pressed }) }); net.pressed = {}; }
   world.events.push(...net.heard); net.heard = [];
   if (++net.silent === 180) toast('Warte auf den Gastgeber', true);

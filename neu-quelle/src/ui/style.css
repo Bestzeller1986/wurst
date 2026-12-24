@@ -35,6 +35,7 @@ b { font-weight: 700; }
 .items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
 .items .btn { padding: 0 4px; }
 .items .hot, .items .hot2 { min-height: 58px; font-size: 21px; }
+button.me { background: none; color: inherit; border: 0; padding: 4px 0; font: inherit; text-align: left; cursor: pointer; } .me .more { color: var(--senf); font-weight: 700; }
 .me { display: flex; align-items: center; gap: 12px; font-size: 18px; }
 .lv { font-family: "Bowlby One"; background: var(--ketchup); color: #fff; min-width: 38px; height: 34px; padding: 0 8px; display: grid; place-items: center; font-size: 16px; }
 .bar { height: 10px; background: #0b0814; position: relative; min-width: 60px; flex: 1; overflow: hidden; }
@@ -161,3 +162,19 @@ body:not(.touch) #pad { display: none; }
 .mode canvas { width: 92px; height: 92px; object-fit: contain; } .mode span { display: grid; gap: 4px; font-size: 18px; } .mode .big { font-size: clamp(16px, 2.3vw, 26px); color: var(--senf); } .mode small { font-size: 16px; color: #cfc4b0; }
 @media (hover: hover) { .mode:hover { background: rgba(255, 198, 26, .24); } }
 .sum .mine { color: var(--senf); }
+.bomb { display: flex; align-items: center; gap: 6px; margin-top: 2px; text-shadow: 0 2px 0 var(--nacht), 0 0 4px var(--nacht); } .bomb canvas { width: 34px; height: 26px; object-fit: contain; } .bomb .big { font-size: 15px; } .life .bomb .bar { height: 6px; border: 1px solid var(--nacht); max-width: 60px; } .life .bomb .bar i { background: var(--blatt); }
+body.touch .bomb { display: none; } #pad .count { position: absolute; right: -4px; top: -6px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--ketchup); display: grid; place-items: center; font-size: 15px; }
+.up.fx { grid-template-columns: 1.7fr 1fr auto; } .up.fx small { display: block; font-size: 15px; line-height: 1.15; color: #cfc4b0; }
+.own { display: flex; align-items: center; gap: 10px; } .own canvas { width: 74px; height: 38px; object-fit: contain; flex: none; }
+.map { flex: 1; min-height: 0; position: relative; border: 4px solid var(--nacht); } .map > canvas:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.land { position: absolute; top: 6px; width: 20%; padding: 0 4px; text-align: center; line-height: 1.05; pointer-events: none; text-shadow: 0 2px 0 var(--nacht), 0 0 6px var(--nacht); } .land b { display: block; font-size: clamp(15px, 1.9vw, 24px); } .land small { color: var(--senf); font-size: 15px; font-weight: 700; } .land.shut { color: #a9a2b8; } .land.shut small { color: #c9c2d6; }
+.spot { position: absolute; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--nacht); background: var(--creme); color: var(--nacht); font: 400 17px "Bowlby One"; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.spot.boss { width: 54px; height: 54px; border-radius: 12px; } .spot.done { background: var(--blatt); } .spot.on { background: var(--senf); } .spot[disabled] { background: #3a3648; color: #a9a2b8; cursor: default; } .spot:focus-visible { outline: 4px solid #fff; }
+.map .pin { position: absolute; transform: translate(-50%, -100%); height: 62px; width: auto; pointer-events: none; image-rendering: pixelated; }
+.prof { flex: 1; height: auto; grid-template-columns: 1fr 2.3fr; } .prof .info > * { flex: none; } .stats { display: grid; gap: 7px; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .fact { background: rgba(255, 246, 224, .08); padding: 7px 9px; } .fact b { display: block; font-size: 17px; color: var(--senf); white-space: nowrap; } .fact small { font-size: 15px; line-height: 1.1; display: block; margin-top: 4px; }
+.share { display: grid; grid-template-columns: 82px 1fr 92px; align-items: center; gap: 10px; background: rgba(255, 246, 224, .08); color: inherit; border: 0; font: inherit; min-height: 44px; padding: 0 10px; text-align: left; cursor: pointer; flex: none; } .share span { text-align: right; } .share .bar { height: 12px; } .note { color: #d8cdb8; }
+@media (hover: hover) { .share:hover, .me:hover .more { background: rgba(255, 198, 26, .22); } .spot:not([disabled]):hover { background: #fff; } }
+@media (max-height: 460px) { .map .pin { height: 48px; } .spot { width: 44px; height: 44px; } .spot.boss { width: 48px; height: 48px; } .land b { font-size: 15px; } .own canvas { width: 54px; height: 28px; } .own { font-size: 15px; line-height: 1.15; } }
+@media (max-height: 460px) { .stats { grid-template-columns: 1fr 1fr; gap: 3px 14px; } .items .hot2 { font-size: min(1.1em, 1.9vw); } }
+body.touch .tip { left: calc(50% - 60px); max-width: 44vw; }

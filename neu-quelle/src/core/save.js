@@ -1,6 +1,6 @@
 // What is remembered on this device: profile, unlocks, upgrades, personal bests and settings.
 import { HEROES, HERO_IDS } from '../data/heroes.js';
-import { WEAPONS, GUNS, MELEE, UPGRADE_PRICE, upgradesFor } from '../data/weapons.js';
+import { WEAPONS, GUNS, MELEE, TOSS, UPGRADE_PRICE, upgradesFor } from '../data/weapons.js';
 import { levelOpen } from '../data/levels.js';
 import { EASE } from '../data/ease.js';
 import { FEATS } from '../data/feats.js';
@@ -8,8 +8,8 @@ import { ranking, winners } from '../game/modes.js';
 
 const KEY = 'wurst-neubau';
 const fresh = () => ({
-  v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', ups: {},
-  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, wolves: 0, spits: 0, worms: 0, tofus: 0, rush: 0, rushClean: 0, duels: 0, duelWins: 0, frags: 0, hunt: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
+  v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', toss: 'gurke', ups: {},
+  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, wolves: 0, spits: 0, worms: 0, tofus: 0, rush: 0, rushClean: 0, duels: 0, duelWins: 0, frags: 0, hunt: 0, time: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
   best: {}, runs: [], feats: [], seen: [],
   settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1, ease: 'leicht' },
 });
@@ -37,8 +37,11 @@ export function repair(raw) {
   s.guns = (Array.isArray(s.guns) ? s.guns : []).filter((id, i, all) => GUNS.includes(id) && !WEAPONS[id].hero && isOpen(s, WEAPONS[id]) && all.indexOf(id) === i).slice(0, 2);
   if (!s.guns.length) s.guns = ['pistole'];
   if (!MELEE.includes(s.melee) || !isOpen(s, WEAPONS[s.melee])) s.melee = 'schlaeger';
+  if (!TOSS.includes(s.toss) || !isOpen(s, WEAPONS[s.toss])) s.toss = 'gurke';
   return s;
 }
+/** What a hero takes into a level. own: has the hero's own weapon been earned? */
+export const kitOf = (s, hero = s.hero) => ({ guns: s.guns, melee: s.melee, toss: s.toss, ups: s.ups, name: s.name || HEROES[hero].name, own: isOpen(s, WEAPONS[HEROES[hero].signature]) });
 export function load() { try { return repair(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); } }
 /** Returns false when the browser does not allow storing (private mode, full disk). */
 export function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
@@ -48,6 +51,8 @@ export const wipe = (s) => { const d = fresh(); d.settings = s.settings; Object.
 export const levelOf = (xp) => Math.floor((1 + Math.sqrt(1 + (4 * xp) / 75)) / 2);
 export const levelStart = (n) => 75 * n * (n - 1);
 
+/** All best scores of all levels and modes together. */
+export const totalScore = (s) => Object.values(s.best).reduce((sum, b) => sum + (b?.score ?? 0), 0);
 export function statOf(s, name) {
   if (name === 'level') return levelOf(s.xp);
   if (name === 'secrets') return s.stats.secretIds.length;
@@ -55,6 +60,7 @@ export function statOf(s, name) {
   if (name === 'heroes') return HERO_IDS.filter((id) => isOpen(s, HEROES[id])).length;
   if (name === 'upgrades') return Object.values(s.ups).reduce((n, u) => n + Object.values(u).reduce((a, b) => a + b, 0), 0);
   if (name === 'score') return Math.max(0, ...Object.entries(s.best).filter(([id]) => !['horde', 'rush', 'jagd'].includes(id)).map(([, b]) => b?.score ?? 0));
+  if (name.startsWith('win.')) return s.stats.heroWins.includes(name.slice(4)) ? 1 : 0;
   if (name.startsWith('found.')) return s.stats.found[name.slice(6)] ? 1 : 0;
   return s.stats[name] ?? 0;
 }
@@ -75,19 +81,20 @@ export function news(s) {
   const list = [];
   const check = (key, open, entry) => { if (open && !s.seen.includes(key)) { s.seen.push(key); list.push(entry); } };
   for (const id of HERO_IDS) if (HEROES[id].unlock) check(`h.${id}`, isOpen(s, HEROES[id]), { type: 'hero', id, name: HEROES[id].name });
-  for (const id of [...GUNS, ...MELEE]) if (WEAPONS[id].unlock) check(`w.${id}`, isOpen(s, WEAPONS[id]), { type: 'weapon', id, name: WEAPONS[id].name });
+  for (const id of [...GUNS, ...MELEE, ...TOSS]) if (WEAPONS[id].unlock) check(`w.${id}`, isOpen(s, WEAPONS[id]), { type: 'weapon', id, name: WEAPONS[id].name });
   for (const f of FEATS) if (statOf(s, f.stat) >= f.goal && !s.feats.includes(f.id)) { s.feats.push(f.id); list.push({ type: 'feat', id: f.id, name: f.name }); }
   return list;
 }
 
 /** Books progress from a running level into the save. Only the difference since the last call is added. */
 export class Run {
-  constructor(save, world, hero, me = world.players[0]) { this.me = me; this.save = save; this.world = world; this.hero = hero; this.was = { kills: 0, scrap: 0, xp: 0, deaths: 0 }; this.closed = false; }
+  constructor(save, world, hero, me = world.players[0]) { this.me = me; this.save = save; this.world = world; this.hero = hero; this.was = { kills: 0, scrap: 0, xp: 0, deaths: 0, tick: world.tick }; this.closed = false; }
   flush() {
     const { save: s, world: w, was } = this;
     s.stats.kills += w.kills - was.kills; s.stats.deaths += w.deaths - was.deaths; s.xp += w.xp - was.xp;
     s.scrap += w.scrap - was.scrap; s.stats.scrapTotal += w.scrap - was.scrap;
-    this.was = { kills: w.kills, scrap: w.scrap, xp: w.xp, deaths: w.deaths };
+    s.stats.time += Math.max(0, w.tick - was.tick);
+    this.was = { kills: w.kills, scrap: w.scrap, xp: w.xp, deaths: w.deaths, tick: w.tick };
     s.stats.combo = Math.max(s.stats.combo, w.bestCombo);
     for (const id of w.found) s.stats.found[id] = 1;
     for (const n of w.secrets) { const key = `${w.level.id}#${n}`; if (!s.stats.secretIds.includes(key)) s.stats.secretIds.push(key); }

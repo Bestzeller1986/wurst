@@ -1,7 +1,7 @@
 // Keyboard, mouse and touch become one simple input object per tick.
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  Space: 'jump', KeyJ: 'fire', KeyX: 'fire', KeyK: 'melee', KeyC: 'melee', KeyE: 'swap', KeyQ: 'swap', KeyL: 'special', KeyF: 'special', KeyV: 'special', ShiftLeft: 'special', KeyR: 'reload',
+  Space: 'jump', KeyJ: 'fire', KeyX: 'fire', KeyK: 'melee', KeyC: 'melee', KeyE: 'swap', KeyQ: 'swap', KeyL: 'special', KeyF: 'special', KeyV: 'special', ShiftLeft: 'special', KeyR: 'reload', KeyG: 'toss', KeyH: 'toss',
 };
 
 export class Input {
@@ -81,7 +81,7 @@ export class Input {
     for (const f of this.touch.values()) if (f.key) held.add(f.key);
     if (this.keys.has('Mouse0')) held.add('fire');
     if (this.keys.has('Mouse2')) held.add('melee');
-    const out = { x: (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0), y: (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0), jump: held.has('jump'), fire: held.has('fire'), melee: held.has('melee'), swap: held.has('swap') || !!this.once.swap, special: held.has('special'), reload: held.has('reload'), pick: this.once.pick, aim: null, auto: this.touchMode };
+    const out = { x: (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0), y: (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0), jump: held.has('jump'), fire: held.has('fire'), melee: held.has('melee'), swap: held.has('swap') || !!this.once.swap, special: held.has('special'), toss: held.has('toss'), reload: held.has('reload'), pick: this.once.pick, aim: null, auto: this.touchMode };
     this.once = {};
     if (this.stick) { out.x = Math.abs(this.stick.x) > 0.28 ? this.stick.x : 0; out.y = this.stick.y; }
     if (!this.touchMode && this.mouse.on) out.aim = Math.atan2(this.mouse.y - from[1], this.mouse.x - from[0]);

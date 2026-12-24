@@ -75,8 +75,9 @@ export class Effects {
       case 'shot': {
         const w = e.weapon; const a = e.a;
         if (w === 'flamme') { this.light(x, y, 70, '255,150,60', 4); break; }
+        if (w === 'foen') { this.puffs('smoke', x, y, 1, 0.8, 5, 14, { vx: Math.cos(a) * 3 }); break; } if (w === 'nudel' || w === 'sterne') break;
         if (w === 'senfkanone') { this.sparks(x, y, 2, 3, ['#ffd22e', '#fff2a0'], { a, life: 8 }); this.light(x, y, 50, '255,220,90', 4); break; }
-        const big = { schrot: 2, sniper: 2, granat: 1.6, rakete: 2 }[w] ?? 1.1;
+        const big = { schrot: 2, sniper: 2, granat: 1.6, rakete: 2, ziegel: 1.6, hack: 1.6, kaktus: 1.4, suppe: 1.6 }[w] ?? 1.1;
         this.add({ kind: 'muzzle', x, y, a, size: big, life: 4, look: w === 'tesla' ? '#9af0ff' : '#ffe27a' });
         this.sparks(x, y, Math.round(3 * big), 5 * big, w === 'tesla' ? ['#9af0ff', '#fff'] : ['#fff2a0', '#ffb01e'], { a });
         if (w !== 'tesla') this.puffs('smoke', x, y, Math.round(big), 0.7, 4 * big, 22);
@@ -128,6 +129,12 @@ export class Effects {
       case 'rumble': break;
       case 'scrap': this.sparks(x, y, 5, 3, ['#ffe27a', '#fff']); break;
       case 'heal': this.sparks(x, y, 12, 3, ['#ff6a7a', '#ffe0e0'], { g: -0.08 }); this.text(x, y - 14, '+35', '#ff7a8a', 15); break;
+      case 'crit': this.text(x, y, 'VOLLTREFFER!', '#ff5a3a', 15, 44); break;
+      case 'whip': { const n = 9; const pts = Array.from({ length: n + 1 }, (_, i) => { const k = i / n; const w = Math.sin(k * 9) * 10 * (1 - k * 0.6); const l = Math.hypot(e.x2 - x, e.y2 - y) || 1; return [x + (e.x2 - x) * k - ((e.y2 - y) / l) * w, y + (e.y2 - y) * k + ((e.x2 - x) / l) * w]; }); this.lines.push({ pts, life: 9, t: 0, color: '#e0a020', w: 5, core: '#ffe28a' }); this.lines.push({ pts: pts.map(([a, b]) => [a, b + 4]), life: 7, t: 0, color: '#e0a020', w: 3, core: '#f0c84a' }); this.sparks(e.x2, e.y2, 5, 4, ['#fff', '#ffe28a']); break; }
+      case 'splash': this.boom(x, y, e.radius, 'fire'); this.bits(x, y, 14, 5, ['#d8311f', '#f0983a', '#ffd07a'], { big: 5 }); break;
+      case 'stink': this.puffs('spore', x, y, 40, 5, 20, 80); this.add({ kind: 'ring', x, y, size: e.radius, life: 16, color: '#d0f07a' }); this.text(x, y - 40, 'PUUUH!', '#d0f07a', 20, 70); break;
+      case 'mush': this.bits(x, y, 3, 2.4, ['#d85068', '#ffb0b8', '#8a2438'], { big: 3.4 }); break;
+      case 'refill': this.sparks(x, y - 40, 5, 2, ['#fff', '#a8e84a']); break;
       case 'gun': this.sparks(x, y, 20, 5, ['#ffe27a', '#fff'], { life: 26 }); this.light(x, y, 90, '255,220,120', 16); break;
       case 'gold': this.sparks(x, y, 34, 6, ['#ffe27a', '#fff', '#ffc61a'], { life: 40 }); this.text(x, y - 16, 'GOLDWURST!', '#ffe27a', 16, 60); break;
       case 'frag': this.text(x, y, e.by === null ? 'UPS!' : 'AUFGESPIESST!', '#ffc61a', 16, 70); break;
@@ -196,8 +203,8 @@ export class Effects {
     }
     for (const l of this.lines) {
       const k = 1 - l.t / l.life;
-      for (const [w, col] of [[l.w * 2.4 * k, l.color], [Math.max(1, l.w * k * 0.8), '#ffffff']]) {
-        c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = col === '#ffffff' ? 1 : 0.55 * k; c.beginPath();
+      for (const [w, col] of [[l.w * 2.4 * k, l.color], [Math.max(1, l.w * k * 0.8), l.core ?? '#ffffff']]) {
+        c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = col !== l.color ? 1 : 0.55 * k; c.beginPath();
         l.pts.forEach(([px, py], i) => {
           if (!i) { c.moveTo(px - cam.x, py - cam.y); return; }
           if (l.zig) { const [ax, ay] = l.pts[i - 1]; for (let j = 1; j < 6; j++) c.lineTo(ax + ((px - ax) * j) / 6 - cam.x + r(-8, 8), ay + ((py - ay) * j) / 6 - cam.y + r(-8, 8)); }

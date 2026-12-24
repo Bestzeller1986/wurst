@@ -2,9 +2,9 @@
 // The public PeerJS server only introduces the devices to each other. No account and no secret key are needed.
 import { Peer } from 'peerjs';
 import { HEROES, HERO_IDS } from '../data/heroes.js';
-import { WEAPONS, GUNS, MELEE, upgradesFor } from '../data/weapons.js';
+import { WEAPONS, GUNS, MELEE, TOSS, upgradesFor } from '../data/weapons.js';
 
-export const VERSION = 7;
+export const VERSION = 8;
 export const MAX = 4;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const PREFIX = 'wurst-raum-';
@@ -15,8 +15,8 @@ export function cleanMember(m) {
   const hero = HERO_IDS.includes(m?.hero) ? m.hero : 'sausage';
   const guns = (Array.isArray(m?.guns) ? m.guns : []).filter((id) => GUNS.includes(id) && !WEAPONS[id].hero).slice(0, 2);
   const ups = {};
-  for (const id of [...GUNS, ...MELEE]) for (const k of upgradesFor(id)) { const v = Math.floor(Number(m?.ups?.[id]?.[k])); if (v > 0) (ups[id] ??= {})[k] = Math.min(3, v); }
-  return { hero, guns: guns.length ? guns : ['pistole'], melee: MELEE.includes(m?.melee) ? m.melee : 'faust', ups, name: String(m?.name ?? '').slice(0, 14) || HEROES[hero].name, key: String(m?.key ?? '').slice(0, 24) };
+  for (const id of [...GUNS, ...MELEE, ...TOSS]) for (const k of upgradesFor(id)) { const v = Math.floor(Number(m?.ups?.[id]?.[k])); if (v > 0) (ups[id] ??= {})[k] = Math.min(3, v); }
+  return { hero, guns: guns.length ? guns : ['pistole'], melee: MELEE.includes(m?.melee) ? m.melee : 'faust', toss: TOSS.includes(m?.toss) ? m.toss : 'gurke', own: !!m?.own, ups, name: String(m?.name ?? '').slice(0, 14) || HEROES[hero].name, key: String(m?.key ?? '').slice(0, 24) };
 }
 function options() {
   // Only for tests: ?peer=localhost:9000 uses an own introduction server.
@@ -80,7 +80,7 @@ export class Room {
   tell() { const list = this.members.map(({ hero, name, here }) => ({ hero, name, here })); for (const l of this.lines.values()) l.send({ t: 'room', list }); this.on.change(); }
   start(seed, level, ease) {
     this.playing = true;
-    const crew = this.members.map(({ hero, guns, melee, ups, name }) => ({ hero, guns, melee, ups, name }));
+    const crew = this.members.map(({ hero, guns, melee, toss, own, ups, name }) => ({ hero, guns, melee, toss, own, ups, name }));
     const message = { t: 'go', seed, level, ease, crew };
     for (const l of this.lines.values()) l.send(message);
     return (this.running = message);

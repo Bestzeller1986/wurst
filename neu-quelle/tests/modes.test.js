@@ -5,7 +5,7 @@ import { fairKit, ranking, winners, timeLeft, updateMode } from '../src/game/mod
 import { addRivals } from '../src/game/rival.js';
 import { DUELS, DUEL, HUNT, CRATES } from '../src/data/modes.js';
 import { HERO_IDS } from '../src/data/heroes.js';
-import { WEAPONS } from '../src/data/weapons.js';
+import { WEAPONS, GUNS } from '../src/data/weapons.js';
 import { repair, Run } from '../src/core/save.js';
 import { T } from '../src/game/grid.js';
 
@@ -15,7 +15,7 @@ const pair = (a = 'bruce', b = 'bob', id = 'duell-1', gun = 'pistole') => {
   p.guns = [gun]; p.x = 34 * T; p.y = q.y = 26 * T; q.x = p.x + 90; p.face = 1; p.safe = q.safe = 0; w.pads = []; return { w, p, q };
 };
 test('every weapon hurts the other hero, never the shooter', () => {
-  for (const gun of [...CRATES, 'pistole', 'senfkanone']) { const { w, p, q } = pair('bruce', 'bob', 'duell-1', gun); run(w, [{ fire: true, aim: 0 }, {}], 70); assert.ok(q.hp < q.maxHp, gun); assert.equal(p.hp, p.maxHp, gun); }
+  for (const gun of GUNS) { const { w, p, q } = pair('bruce', 'bob', 'duell-1', gun); run(w, [{ fire: true, aim: 0 }, {}], 70); assert.ok(q.hp < q.maxHp, gun); assert.equal(p.hp, p.maxHp, gun); }
 });
 test('every melee weapon and every special reaches the other hero', () => {
   for (const id of Object.keys(WEAPONS).filter((k) => WEAPONS[k].kind === 'melee')) { const { w, p, q } = pair(); p.melee = id; q.x = p.x + 36; run(w, [{ melee: true, aim: 0 }, {}], 30); assert.ok(q.hp < q.maxHp && p.hp === p.maxHp, id); }
@@ -23,12 +23,12 @@ test('every melee weapon and every special reaches the other hero', () => {
 });
 test('who goes down comes back with the first pistol, far away from the others, and the other one gets the point', () => {
   const { w, p, q } = pair(); q.guns.push('rakete'); q.hp = 1; run(w, [{ fire: true, aim: 0 }, {}], 30); assert.ok(q.dead); assert.equal(p.frags, 1); assert.equal(q.lost, 1); assert.ok(w.events !== null);
-  run(w, [{}, {}], 120); assert.ok(!q.dead && q.safe > 0); assert.deepEqual(q.guns, ['pistole']); assert.ok(Math.hypot(q.x - p.x, q.y - p.y) > 200);
+  run(w, [{}, {}], 120); assert.ok(!q.dead && q.safe > 0); assert.deepEqual(q.guns, ['pistole', 'ziegel']); assert.ok(Math.hypot(q.x - p.x, q.y - p.y) > 200);
 });
-test('all start equal: no upgrades, no better weapons', () => { const kit = fairKit({ guns: ['rakete', 'sniper'], melee: 'hammer', ups: { pistole: { dmg: 3 } }, name: 'X' }); assert.deepEqual(kit, { guns: ['pistole'], melee: 'schlaeger', ups: {}, name: 'X' }); });
+test('all start equal: no upgrades, no better weapons', () => { const kit = fairKit({ guns: ['rakete', 'sniper'], melee: 'hammer', ups: { pistole: { dmg: 3 } }, name: 'X' }); assert.deepEqual(kit, { guns: ['pistole'], melee: 'schlaeger', toss: 'gurke', own: true, ups: {}, name: 'X' }); });
 test('only one hero gets the weapon from a crate, and a new one appears later', () => {
   const { w, p, q } = pair(); w.pads = null; for (let i = 0; i < 900 && !w.pickups.some((x) => x.kind === 'gun'); i++) w.step([{}, {}]); const box = w.pickups.find((x) => x.kind === 'gun'); assert.ok(box);
-  p.x = box.x; p.y = box.y + 12; run(w, [{}, {}], 2); assert.deepEqual(p.guns, ['pistole', box.weapon]); assert.deepEqual(q.guns, ['pistole']); p.x = 34 * T; run(w, [{}, {}], 700); assert.ok(w.pickups.filter((x) => x.kind === 'gun').length >= 1);
+  p.x = box.x; p.y = box.y + 12; run(w, [{}, {}], 2); assert.deepEqual(p.guns, ['pistole', 'foen', box.weapon]); assert.deepEqual(q.guns, ['pistole', 'ziegel']); p.x = 34 * T; run(w, [{}, {}], 700); assert.ok(w.pickups.filter((x) => x.kind === 'gun').length >= 1);
 });
 test('a round ends after ten knockouts, after three minutes, or when nobody else is left', () => {
   { const { w, p } = pair(); p.frags = DUEL.goal; run(w, [{}, {}], 220); assert.ok(w.done); assert.deepEqual(winners(w), [p]); }

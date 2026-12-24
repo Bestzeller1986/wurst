@@ -2,7 +2,7 @@ import { el, picture, trim, nr, clock } from './dom.js';
 import { heroFrame } from '../art/heroes.js';
 import { weaponSprite } from '../art/weapons.js';
 import { prop } from '../art/props.js';
-import { gunOf, ammoOf } from '../game/player.js';
+import { gunOf, ammoOf, maxBombs, REFILL } from '../game/player.js';
 import { WEAPONS } from '../data/weapons.js';
 import { timeLeft } from '../game/modes.js';
 import { DUEL } from '../data/modes.js';
@@ -10,6 +10,7 @@ import { DUEL } from '../data/modes.js';
 const ICON = {
   jump: '<svg viewBox="0 0 24 24"><path d="M12 2 22 13h-6v9H8v-9H2z"/></svg>',
   fire: '<svg viewBox="0 0 24 24"><path d="M10 1h4v5.3A6 6 0 0 1 17.700 10H23v4h-5.300A6 6 0 0 1 14 17.700V23h-4v-5.300A6 6 0 0 1 6.300 14H1v-4h5.300A6 6 0 0 1 10 6.300zm2 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
+  toss: '<svg viewBox="0 0 24 24"><path d="M9 7h6v3a7 7 0 1 1-6 0z"/></svg>',
   special: '<svg viewBox="0 0 24 24"><path d="M14 1 4 14h6l-2 9L20 9h-7z"/></svg>',
 };
 const SLOTS = ['#ffc61a', '#6ad8ff', '#ff8ac0', '#a8e84a'];
@@ -68,8 +69,11 @@ export class Hud {
     this.others = world.players.filter((q) => q !== p);
     const button = (key, s, x, y) => { const b = el('div', { 'data-key': key, style: `--s:${s}px;--x:${x}px;--y:${y}px` }); b.innerHTML = ICON[key] ?? ''; return b; };
     this.spBtn = button('special', 66, 100, 104); this.spBtn.append(el('span', { class: 'cd' })); this.swapBtn = button('swap', 62, 12, 112);
+    this.tossBtn = button('toss', 60, 200, 8); this.tossBtn.replaceChildren(picture(trim(weaponSprite(p.toss, 2))), el('b', { class: 'count' }));
+    this.bomb = el('div', { class: 'bomb' }, picture(trim(weaponSprite(p.toss, 2))), el('span', { class: 'big' }), el('div', { class: 'bar' }, el('i')));
+    this.root.querySelector('.life').append(this.bomb);
     this.stick = el('div', { id: 'stick' }, el('i'));
-    this.pad.replaceChildren(this.stick, el('div', { class: 'stickhint' }), button('fire', 94, 96, 2), button('jump', 88, 0, 14), this.spBtn, this.swapBtn);
+    this.pad.replaceChildren(this.stick, el('div', { class: 'stickhint' }), button('fire', 94, 96, 2), button('jump', 88, 0, 14), this.spBtn, this.swapBtn, this.tossBtn);
     return [this.pad.querySelectorAll('[data-key]'), this.stick];
   }
   set(key, value, apply) { if (this.shown[key] !== value) { this.shown[key] = value; apply(value); } }
@@ -86,6 +90,8 @@ export class Hud {
     this.set('next', p.guns[(p.gun + 1) % p.guns.length] + p.guns.length, () => { this.swapBtn.replaceChildren(picture(trim(weaponSprite(p.guns[(p.gun + 1) % p.guns.length], 2)))); this.swapBtn.style.opacity = p.guns.length > 1 ? 1 : 0.35; });
     const ammo = p.reload > 0 ? 'lädt' : `${ammoOf(p)}/${gunOf(p).mag}`;
     this.set('ammo', ammo, () => { this.ammoText.textContent = ammo; this.ammo.classList.toggle('low', p.reload > 0 || ammoOf(p) < gunOf(p).mag * 0.25); });
+    this.set('bombs', p.bombs, (v) => { this.bomb.querySelector('.big').textContent = `${v}×`; this.tossBtn.querySelector('.count').textContent = v; this.tossBtn.style.opacity = v ? 1 : 0.4; });
+    this.set('refill', p.bombs >= maxBombs(p) ? 40 : Math.floor((p.bombTime / REFILL) * 40), (v) => { this.bomb.querySelector('i').style.width = `${v * 2.5}%`; });
     this.set('score', w.score, (v) => { this.points.textContent = nr(v); });
     this.set('scrap', w.scrap, (v) => { this.coins.textContent = nr(v); });
     this.set('combo', w.combo, (v) => { this.combo.hidden = v < 3; this.combo.replaceChildren(`${v}×`, el('small', {}, v >= 20 ? 'WURSTWAHNSINN' : v >= 10 ? 'BRATFETT!' : 'KOMBO')); });

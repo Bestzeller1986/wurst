@@ -74,11 +74,20 @@ test('a duel over the wire: same score, weapons and end on both sides', () => {
   const [p, q] = g.host.players; const [gp, gq] = g.guests[0].players;
   g.host.pads = []; q.x = p.x + 100; q.y = p.y; q.warp++; p.safe = q.safe = 0; for (let i = 0; i < 14; i++) g.step([]); p.safe = q.safe = 0;
   for (let i = 0; i < 90; i++) g.step([null, () => ({ fire: true, aim: Math.PI })]); assert.ok(p.hp < p.maxHp && q.hp === q.maxHp); for (let i = 0; i < 12; i++) g.step([]); assert.equal(gp.hp, p.hp);
-  g.host.pickups.push({ id: 9001, kind: 'gun', x: q.x, y: q.y - 12, vx: 0, vy: 0, w: 16, h: 14, fixed: true, open: false, weapon: 'schrot' }); for (let i = 0; i < 14; i++) g.step([]); assert.deepEqual(gq.guns, ['pistole', 'schrot']); assert.equal(gq.gun, 1); assert.equal(q.gun, 1); assert.deepEqual(p.guns, ['pistole']);
+  g.host.pickups.push({ id: 9001, kind: 'gun', x: q.x, y: q.y - 12, vx: 0, vy: 0, w: 16, h: 14, fixed: true, open: false, weapon: 'schrot' }); for (let i = 0; i < 14; i++) g.step([]); assert.deepEqual(gq.guns, q.guns); assert.equal(gq.guns.at(-1), 'schrot'); assert.equal(gq.gun, 1); assert.equal(q.gun, 1); assert.deepEqual(p.guns, ['pistole']);
   g.host.damage(q, 9999, { by: p.id, x: p.x }); for (let i = 0; i < 14; i++) g.step([]); assert.equal(gp.frags, 1); assert.equal(gq.lost, 1); assert.ok(gq.dead); for (let i = 0; i < 130; i++) g.step([]); assert.ok(!gq.dead); assert.deepEqual(gq.guns, ['pistole']); assert.ok(Math.abs(gq.x - q.x) < 3);
   p.frags = 10; for (let i = 0; i < 260; i++) g.step([]); assert.ok(g.host.done && g.guests[0].done);
 });
 test('the shared challenge shows the same points everywhere', () => {
   const g = game(['bruce', 'bob'], 5, 'jagd'); let tick = 0; while (!g.guests[0].done && tick++ < 60 * 200) { if (tick % 150 === 0) for (const f of g.host.foes) g.host.damage(f, 9999, { by: g.host.players[tick % 4 ? 0 : 1].id, blast: true }); g.step([]); }
   assert.ok(g.host.done && g.guests[0].done); assert.ok(g.host.score > 0); assert.equal(g.guests[0].score, g.host.score); g.host.players.forEach((p, i) => assert.equal(g.guests[0].players[i].points, p.points));
+});
+
+test('a guest throws, and everybody sees one and the same thing', () => {
+  for (const [toss, kind] of [['gurke', 'pickle'], ['ketchup', 'bottle'], ['kaese', 'cheese'], ['boeller', 'bun']]) {
+    const g = game(['bruce', 'bob']); g.host.foes = []; for (const w of [g.host, ...g.guests]) w.players[1].toss = toss; for (let i = 0; i < 20; i++) g.step([]);
+    const f = newFoe(9000, 'gob', g.host.players[1].x + 110, g.host.players[1].y); f.stun = 9999; f.active = f.seen = true; f.hp = f.maxHp = 900; g.host.foes = [f]; const seen = [0, 0];
+    for (let i = 0; i < 200; i++) { g.step([null, () => ({ toss: i < 6 })]); [g.host, g.guests[0]].forEach((w, k) => { seen[k] = Math.max(seen[k], w.shots.filter((s) => s.kind === kind).length); }); }
+    assert.deepEqual(seen, [1, 1], toss); assert.ok(f.hp < 900, toss); assert.equal(g.guests[0].players[1].bombs, g.host.players[1].bombs, toss);
+  }
 });
