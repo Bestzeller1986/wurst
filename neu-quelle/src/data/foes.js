@@ -20,8 +20,15 @@ export const FOES = {
   eis: { name: 'Eis am Kill', hp: 58, w: 24, h: 48, dmg: 9, speed: 1.2, xp: 20, score: 210, scrap: 2 },
   toast: { name: 'Toast-Terrorist', hp: 72, w: 32, h: 36, dmg: 12, speed: 0.9, xp: 24, score: 250, scrap: 3 },
   ratte: { name: 'Ratte Renate', hp: 26, w: 30, h: 22, dmg: 9, speed: 3, xp: 11, score: 130, scrap: 1 },
+  zombie: { name: 'Gammel-Gurke', hp: 44, w: 24, h: 46, dmg: 11, speed: 0.75, xp: 13, score: 140, scrap: 1, undead: true },
+  geist: { name: 'Milchgeist 1987', hp: 40, w: 28, h: 40, dmg: 10, speed: 1.7, xp: 17, score: 190, scrap: 2, fly: true, airy: true },
+  pizza: { name: 'Pizza-Ninja', hp: 52, w: 26, h: 44, dmg: 10, speed: 1.8, xp: 22, score: 230, scrap: 2 },
+  burger: { name: 'Burger-Brutalo', hp: 150, w: 44, h: 44, dmg: 18, speed: 0.8, xp: 34, score: 360, scrap: 5, heavy: true },
   griller: { name: 'Grillmeister', hp: 420, w: 46, h: 66, dmg: 5, speed: 0.9, xp: 90, score: 1200, scrap: 14, heavy: true, elite: true },
 };
 export const BOSS = { name: 'DER BROKKOLOSSUS', title: 'Er ist gesund. Du gleich nicht mehr.', hp: 2600, w: 84, h: 150, xp: 400, score: 8000, end: 'Der Brokkolossus ist Suppe.' };
 export const KING = { name: 'KÖNIG ROTKOHL', title: 'Seine Majestät lässt schön grillen.', hp: 3300, w: 84, h: 150, xp: 700, score: 14000, end: 'Der König ist jetzt Beilage. Welt 1 gehört dir.', king: true };
 export const WOLF = { name: 'FLEISCHWOLF 3000', title: 'Garantie abgelaufen. Deine auch.', hp: 2900, w: 84, h: 150, xp: 1000, score: 18000, end: 'Reif für den Wertstoffhof. Welt 2 gehört dir.', wolf: true };
+export const SPIT = { name: 'DER DÖNERMINATOR', title: 'Er kommt wieder. Mit alles und scharf.', hp: 3000, w: 84, h: 150, xp: 1300, score: 22000, end: 'Hasta la vista, Fladenbrot. Welt 3 gehört dir.', spit: true };
+/** Which drawings and which plan a boss uses. */
+export const lookOf = (def) => (def.spit ? 'spit' : def.wolf ? 'wolf' : !!def.king);

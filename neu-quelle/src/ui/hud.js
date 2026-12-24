@@ -25,6 +25,11 @@ const HINTS = {
   ice: ['Eis ist glatt: früh bremsen oder einfach springen.', 'Eis ist glatt: früh bremsen oder einfach springen.'],
   cookie: ['Kekse brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!', 'Kekse brechen, kurz nachdem du drauftrittst. Bleib in Bewegung!'],
   sink: ['Die Stämme sinken unter dir. Spring zügig weiter!', 'Die Stämme sinken unter dir. Spring zügig weiter!'],
+  zombie: ['Untote stehen einmal wieder auf. Schieß noch mal drauf, solange sie liegen!', 'Untote stehen einmal wieder auf. Schieß noch mal drauf, solange sie liegen!'],
+  trolley: ['Steig in den Einkaufswagen! Spring über die Pfeiler und lauf dabei mit.', 'Steig in den Einkaufswagen! Spring über die Pfeiler und lauf dabei mit.'],
+  train: ['Wenn die Lampen blinken, kommt die U-Bahn. Rauf auf die Bretter!', 'Wenn die Lampen blinken, kommt die U-Bahn. Rauf auf die Bretter!'],
+  ghost: ['Milchgeister trauen sich nur ran, wenn du wegschaust.', 'Milchgeister trauen sich nur ran, wenn du wegschaust.'],
+  coffin: ['Die Särge sinken unter dir. Spring zügig weiter!', 'Die Särge sinken unter dir. Spring zügig weiter!'],
   slide: ['Im Laufen S drücken: rutschen und Treffern ausweichen', 'Im Laufen nach unten ziehen: rutschen und Treffern ausweichen'],
 };
 

@@ -97,7 +97,7 @@ export class Menus {
   }
   rush() {
     const best = this.app.save.best.rush;
-    return this.extra('rush', 'Boss-Rennen', 'Fünf Runden gegen die Uhr', 'Das Fünf-Gänge-Menü', [best ? `Bestzeit: ${clock(best.time)}, ${nr(best.score)} Punkte` : 'Alle Bosse hintereinander. Wie schnell bist du?', el('br'), 'Zwischen den Runden gibt es Herzen und eine Waffe.']);
+    return this.extra('rush', 'Boss-Rennen', 'Sechs Runden gegen die Uhr', 'Das Sechs-Gänge-Menü', [best ? `Bestzeit: ${clock(best.time)}, ${nr(best.score)} Punkte` : 'Alle Bosse hintereinander. Wie schnell bist du?', el('br'), 'Zwischen den Runden gibt es Herzen und eine Waffe.']);
   }
   /** The page of a game mode outside the campaign. */
   extra(id, name, small, big, text) {

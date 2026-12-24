@@ -2,6 +2,7 @@
 import { makeCanvas } from './bake.js';
 import { hash, noise, rgb } from './noise.js';
 import { WORKS } from './works.js';
+import { CITY } from './city.js';
 import { STRIPS, SMOG, FILL, DUSTY } from './factory.js';
 
 const W = 1024;
@@ -44,14 +45,14 @@ const EVENING = ['#150f2a', '#37204c', '#74305a', '#c05444', '#f09a4c', '#ffe4a8
 const MIDNIGHT = ['#080a1a', '#12183a', '#1e3260', '#2c5c86', '#5aa0b4', '#d0f0e4'].map(rgb);
 const TEMPEST = ['#0c161e', '#1a3038', '#2f5254', '#54807a', '#92b4a2', '#e4ecd4'].map(rgb);
 const EMBER = ['#0e0a14', '#2a1420', '#54202a', '#8a3428', '#cc6a34', '#ffc878'].map(rgb);
-const graded = (EVENING) => (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * 0.84 + q * 0.16); };
+const graded = (EVENING, keep = 0.16) => (r, g, b) => { const v = Math.min(4.999, ((r * 0.3 + g * 0.6 + b * 0.1) / 255) * 5.6); const k = Math.floor(v); const t = v - k; return [r, g, b].map((q, i) => (EVENING[k][i] * (1 - t) + EVENING[k + 1][i] * t) * (1 - keep) + q * keep); };
 
 export function makeBackdrop(theme) {
-  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING);
+  const face = WORKS[theme]; const dusk = theme === 'dusk'; const night = theme === 'night'; const storm = theme === 'storm'; const siege = theme === 'siege'; const evening = graded(face?.grade ? face.grade.map(rgb) : night ? MIDNIGHT : storm ? TEMPEST : siege ? EMBER : EVENING, face?.keep); const set = CITY[face?.town] ?? STRIPS;
   const strip = (h, draw, shade) => { const el = paintStrip(h, draw, shade); if (dusk || night || storm || siege || face?.grade) { const c = el.getContext('2d'); const im = c.getImageData(0, 0, W, h); const d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const q = evening(d[i], d[i + 1], d[i + 2]); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } const clean = makeCanvas(W, h); clean.getContext('2d').putImageData(im, 0, 0); return clean; } return el; };
   const tone = (hex) => (dusk || night || storm || siege || face?.grade ? `rgb(${evening(...rgb(hex)).map(Math.round).join()})` : hex);
   const works = !!face;
-  const [low, middle, close] = (works ? FILL : ['#2f7a6c', '#17494a', '#0f2e33']).map(tone);
+  const [low, middle, close] = (works ? face.fill ?? FILL : ['#2f7a6c', '#17494a', '#0f2e33']).map(tone);
   const sky = makeCanvas(8, 480);
   const s = sky.getContext('2d');
   const tones = (works ? face.sky ?? SMOG : siege ? ['#160c1c', '#301428', '#5a1c30', '#8c2c30', '#c04a30', '#ee8440', '#ffc06a'] : storm ? ['#141e2a', '#1e2e3a', '#2e444c', '#46625f', '#688478', '#94a88c', '#c4cca4'] : night ? ['#070b22', '#0c1434', '#142450', '#1e3a6c', '#2c5a88', '#4484a0', '#7ab4bc'] : dusk ? ['#2a1f52', '#54285f', '#983a5c', '#d8644a', '#f59a4a', '#ffcc76', '#fff0b8'] : ['#1f6f8c', '#2c8a98', '#4aa89c', '#7cc49a', '#b4dc98', '#e4eda0', '#fff2b0']).map(rgb);
@@ -66,7 +67,7 @@ export function makeBackdrop(theme) {
 
   const clouds = strip(200, (c) => { for (let i = 0; i < 6; i++) { const x = i * 170 + hash(i, 1) * 80; const y = 50 + hash(i, 2) * 90; for (const [col, dy, k] of [['#a8dcb8', 8, 1], ['#dff2c4', 0, 0.9], ['#fffbe0', -6, 0.62]]) { c.fillStyle = col; for (let j = 0; j < 9; j++) { const a = j - 4; c.beginPath(); c.ellipse(x + a * 13 * k, y + dy, 20 * k, (17 - Math.abs(a) * 2.6) * k, 0, 0, 7); c.fill(); } } } });
 
-  const peaks = strip(420, works ? STRIPS.peaks : (c) => {
+  const peaks = strip(420, works ? set.peaks : (c) => {
     for (const [base, amp, far, near, seed] of [[110, 120, '#6fb5a6', '#86c6a8', 3], [190, 90, '#4f9a90', '#66ad94', 6]]) {
       for (let x = 0; x < W; x++) {
         const n = Math.sin((x / W) * Math.PI * 4 + seed) * 0.32 + Math.sin((x / W) * Math.PI * 10 + seed * 2) * 0.18 + Math.sin((x / W) * Math.PI * 26 + seed) * 0.06;
@@ -80,13 +81,13 @@ export function makeBackdrop(theme) {
     for (const [x, y, w] of [[250, 150, 13], [770, 128, 19]]) { c.fillStyle = '#d8f4ea'; c.fillRect(x, y, w, 270); c.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) c.fillRect(x + 2 + i * (w / 3), y, 2, 270); c.fillStyle = '#a4dcd4'; c.fillRect(x + w - 3, y, 2, 270); }
   });
 
-  const far = strip(420, works ? STRIPS.far : (c) => {
+  const far = strip(420, works ? set.far : (c) => {
     c.fillStyle = '#2f7a6c'; c.fillRect(0, 170, W, 260);
     for (let i = 0; i < 13; i++) trunk(c, ['#23635c', '#357a6c', '#4a917a'], i * 79 + hash(i, 9) * 30, 60, 420, 11, i);
     for (let i = 0; i < 26; i++) crown(c, ['#2a7266', '#3a8c70', '#5aa87a', '#86c888'], i * 40 + hash(i, 5) * 20, 60 + hash(i, 6) * 80, 38 + hash(i, 7) * 22, i * 11);
   }, 0.05);
 
-  const mid = strip(520, works ? STRIPS.mid : (c) => {
+  const mid = strip(520, works ? set.mid : (c) => {
     for (let i = 0; i < 8; i++) trunk(c, ['#143f3e', '#1f5a4c', '#33775a'], i * 128 + hash(i, 19) * 50, -10, 520, 23 + hash(i, 2) * 12, i + 40);
     for (let i = 0; i < 8; i++) vine(c, '#1a4a40', i * 128, 60 + hash(i, 3) * 40, 128, 26 + hash(i, 4) * 26, '#2f7a50');
     for (let i = 0; i < 22; i++) crown(c, ['#17494a', '#206150', '#38855a', '#66ae62'], i * 47 + hash(i, 25) * 20, 6 + hash(i, 26) * 46, 46 + hash(i, 27) * 22, i * 13 + 5);
@@ -95,7 +96,7 @@ export function makeBackdrop(theme) {
     roof(c, '#17494a', 81);
   }, 0.07);
 
-  const near = strip(620, works ? STRIPS.near : (c) => {
+  const near = strip(620, works ? set.near : (c) => {
     for (const [x, w] of [[110, 58], [420, 44], [690, 72], [930, 38]]) {
       trunk(c, ['#0f2430', '#1b3b3c', '#2f5a48'], x, -20, 620, w, x);
       for (let j = 0; j < 5; j++) { const y = 80 + j * 96 + hash(j, x) * 40; const side = j % 2 ? 1 : -1; c.fillStyle = '#0f2430'; c.beginPath(); c.ellipse(x + side * w * 0.5, y, w * 0.42, 7, 0, 0, 7); c.fill(); c.fillStyle = '#2f5a4e'; c.beginPath(); c.ellipse(x + side * w * 0.5, y - 3, w * 0.4, 6, 0, 0, 7); c.fill(); c.fillStyle = '#4a8060'; c.beginPath(); c.ellipse(x + side * w * 0.5 - 2, y - 5, w * 0.28, 3, 0, 0, 7); c.fill(); }
@@ -106,7 +107,7 @@ export function makeBackdrop(theme) {
     roof(c, '#0f2e33', 82);
   }, 0.08);
 
-  const front = strip(150, works ? STRIPS.front : (c) => {
+  const front = strip(150, works ? set.front : (c) => {
     for (let i = 0; i < 9; i++) { const x = i * 114 + hash(i, 61) * 60; const n = 7; for (let j = 0; j < n; j++) { const a = Math.PI * (0.16 + (j / (n - 1)) * 0.68) + 0.1; const l = 56 + hash(i, j, 62) * 50; c.fillStyle = j % 2 ? '#08161c' : '#0c2023'; c.beginPath(); c.moveTo(x, -8); c.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 13, Math.sin(a) * l * 0.4, x + Math.cos(a) * l, Math.sin(a) * l); c.quadraticCurveTo(x + Math.cos(a) * l * 0.4 - 13, Math.sin(a) * l * 0.6, x, -8); c.fill(); } }
   });
 

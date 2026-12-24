@@ -8,10 +8,15 @@ import { cold } from './w2l2.js';
 import { bakery } from './w2l3.js';
 import { sewer } from './w2l4.js';
 import { grinder } from './w2l5.js';
+import { street } from './w3l1.js';
+import { market } from './w3l2.js';
+import { metro } from './w3l3.js';
+import { graveyard } from './w3l4.js';
+import { roofs } from './w3l5.js';
 import { horde } from './horde.js';
 import { rush } from './rush.js';
 
-export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, '2-1': factory, '2-2': cold, '2-3': bakery, '2-4': sewer, '2-5': grinder, horde, rush };
+export const LEVELS = { '1-1': greenHell, '1-2': swamp, '1-3': storm, '1-4': mine, '1-5': fortress, '2-1': factory, '2-2': cold, '2-3': bakery, '2-4': sewer, '2-5': grinder, '3-1': street, '3-2': market, '3-3': metro, '3-4': graveyard, '3-5': roofs, horde, rush };
 /** Order and names for the menus. after: the level that has to be finished first. */
 export const LEVEL_LIST = [
   { id: '1-1', name: 'Grün ist die Hölle', world: 'Welt 1: The Green Hell', after: null },
@@ -24,5 +29,10 @@ export const LEVEL_LIST = [
   { id: '2-3', name: 'Vorheizen auf 300 Grad', world: 'Welt 2: Industrial Nightmare', after: '2-2' },
   { id: '2-4', name: 'Abfluss des Grauens', world: 'Welt 2: Industrial Nightmare', after: '2-3' },
   { id: '2-5', name: 'Endstation Fleischwolf', world: 'Welt 2: Industrial Nightmare', after: '2-4' },
+  { id: '3-1', name: 'Fußgängerzone der Untoten', world: 'Welt 3: Zombie District', after: '2-5' },
+  { id: '3-2', name: 'Haltbar bis gestern', world: 'Welt 3: Zombie District', after: '3-1' },
+  { id: '3-3', name: 'Nächster Halt: Ende', world: 'Welt 3: Zombie District', after: '3-2' },
+  { id: '3-4', name: 'Ruhe in Fritten', world: 'Welt 3: Zombie District', after: '3-3' },
+  { id: '3-5', name: 'Einmal mit alles', world: 'Welt 3: Zombie District', after: '3-4' },
 ];
 export const levelOpen = (save, id) => { const l = LEVEL_LIST.find((x) => x.id === id); return !!l && (!l.after || !!save.best[l.after]); };

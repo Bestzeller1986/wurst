@@ -1,6 +1,7 @@
 // Draws a World into a small canvas and blows it up to the screen.
+import { lookOf } from '../data/foes.js';
 import { WORKS } from '../art/works.js';
-import { sawAt, jetAt, pressAt, PRESS } from '../game/world.js';
+import { sawAt, jetAt, trainAt, pressAt, PRESS } from '../game/world.js';
 import { T } from '../game/grid.js';
 import { makeCanvas, tinted, bake, dot } from '../art/bake.js';
 import { makeBackdrop } from '../art/backdrop.js';
@@ -52,7 +53,7 @@ export class Renderer {
   /** Paints everything that is needed for a level, a piece at a time, so that a progress bar can move. */
   *prepare(world, heroes) {
     this.world = world; this.chunks.clear(); this.fx = new Effects(); this.fresh = true;
-    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; this.cookies = world.level.theme === 'furnace';
+    this.goo = WORKS[world.level.theme]?.goo ?? ['#5f8a12', '#eaff5a', '#a8d820', '#f4ff9a', '#c4dc48']; const town = WORKS[world.level.theme]?.town; this.skin = { twig: town ? 'board' : ['furnace', 'core', 'factory'].includes(world.level.theme) ? 'cookie' : 'twig', fall: { street: 'neonfall', market: 'tube', metro: 'tube', roofs: 'neonfall', frost: 'spike', core: 'spike' }[world.level.theme] ?? 'stalak', bounce: town ? 'sofa' : 'bounce', log: town ? 'coffin' : 'log', cart: town ? 'trolley' : 'cart' };
     const theme = world.level.theme ?? 'jungle'; const sky = theme === 'mine' ? 'night' : theme;
     this.backdrop = ((this.backdrops ??= {})[sky] ??= makeBackdrop(sky));
     yield 0.08;
@@ -65,7 +66,7 @@ export class Renderer {
     const kinds = new Set([...world.foes.map((f) => f.kind), ...world.arenas.flatMap((a) => a.waves.flat())]);
     for (const kind of kinds) for (const [anim, count] of Object.entries(FRAMES)) for (let i = 0; i < count; i++) white(enemyFrame(kind, anim, i));
     yield 0.94;
-    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [false, true, 'wolf'] : [world.boss.def.wolf ? 'wolf' : world.boss.def.king]) white(bossPart(part, mood, 1, king));
+    if (world.boss) for (const part of ['head', 'body', 'fist', 'foot']) for (const mood of [0, 1, 2]) for (const king of world.level.rush ? [...new Set(world.level.rush.map(lookOf))] : [lookOf(world.boss.def)]) white(bossPart(part, mood, 1, king));
     yield 1;
   }
 
@@ -103,10 +104,11 @@ export class Renderer {
     for (let ty = Math.max(0, Math.floor(cam.y / T)); ty <= (cam.y + vh) / T; ty++) for (let tx = Math.floor(cam.x / T); tx <= (cam.x + vw) / T; tx++) if (world.grid.at(tx, ty) === 'X') c.drawImage(this.block, tx * T - cam.x, ty * T - cam.y);
 
     if (world.goal && seen(world.goal.x, world.goal.y, 120)) stamp(c, prop('van', Math.floor(t / 20) % 2), world.goal.x - cam.x, world.goal.y - cam.y + 1);
-    for (const q of world.bounces) { if (q.t > 0) q.t--; if (seen(q.x, q.y)) stamp(c, prop('bounce', q.t > 7 ? 1 : 0), q.x - cam.x, q.y - cam.y + 1); }
+    for (const q of world.bounces) { if (q.t > 0) q.t--; if (seen(q.x, q.y)) stamp(c, prop(this.skin.bounce, q.t > 7 ? 1 : 0), q.x - cam.x, q.y - cam.y + 1); }
     for (const q of world.signs) if (seen(q.x, q.y)) stamp(c, prop('sign'), q.x - cam.x, q.y - cam.y + 2);
     for (const q of world.checks) if (seen(q.x, q.y)) stamp(c, prop('flag', q.on ? 1 + (Math.floor(t / 7) % 4) : 0), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.lamps) if (seen(q.x, q.y)) { const sway = Math.round(Math.sin(t * 0.03 + q.x) * 1.5); c.fillStyle = '#2a1c1a'; for (let i = 0; i < 60; i += 4) { if (world.grid.solidPx(q.x, q.y - 12 - i)) break; c.fillRect(Math.round(q.x - cam.x), Math.round(q.y - cam.y - 14 - i), 1, 3); } stamp(c, prop('lamp'), q.x - cam.x + sway, q.y - cam.y); }
+    for (const q of world.trains) this.train(c, q, cam, world, seen);
     for (const q of world.presses) if (seen(q.x, q.y - 60, 120)) this.press(c, q, cam, world);
     for (const q of world.jets) if (seen(q.x, q.y)) this.jet(c, q, cam, world.tick);
     for (const q of world.saws) { const [x, y] = sawAt(q, world.tick); c.fillStyle = '#1c1020'; for (let i = 0; i <= 12; i++) { const px = q.x + (q.dx * i) / 12; const py = q.y + (q.dy * i) / 12; if (seen(px, py)) c.fillRect(Math.round(px - cam.x) - 1, Math.round(py - cam.y) - 1, 3, 3); } if (seen(x, y)) stamp(c, prop('saw', Math.floor(t / 2) % 3), x - cam.x, y - cam.y); }
@@ -114,7 +116,7 @@ export class Renderer {
     for (const q of world.movers) if (q.cart) this.track(c, q, cam);
     for (const q of world.winds) this.wind(c, q, cam, t);
     for (const q of world.movers) this.raft(c, q, cam);
-    for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop(world.level.theme === 'frost' || world.level.theme === 'core' ? 'spike' : 'stalak'), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
+    for (const q of world.stalaks) if (q.state !== 'gone' && seen(q.x, q.y)) stamp(c, prop(this.skin.fall), q.x - cam.x + (q.state === 'shake' ? (t % 4 < 2 ? 1 : -1) : 0), q.y - cam.y);
     for (const q of world.barrels) if (!q.dead && seen(q.x, q.y)) stamp(c, q.fuse !== undefined && t % 6 < 3 ? white(prop('barrel')) : prop('barrel'), q.x - cam.x, q.y - cam.y + 1);
     for (const q of world.pickups) if (seen(q.x, q.y)) this.pickup(c, q, cam, t);
     for (const q of world.turrets) { stamp(c, prop('toaster', q.cool > 6 ? 1 : 0), q.x - cam.x, q.y - cam.y + 1, q.face < 0); }
@@ -181,16 +183,18 @@ export class Renderer {
   foe(c, f, cam, t) {
     const x = f.x - cam.x; const y = f.y - cam.y;
     let anim = 'walk'; let i = Math.floor(f.def.fly ? t / 2 : Math.abs(f.vx) > 0.2 ? f.stride * 1.6 : f.kind === 'gob' || f.kind === 'deckel' ? 0 : (t + f.id * 9) / 11) % 8;
-    if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : f.kind === 'mixer' ? 1 + (Math.floor(t / 3) % 2) : 1; } else if (f.state === 'after') { anim = 'attack'; i = 2; }
+    if (f.state === 'ready' || f.state === 'fuse') { anim = 'attack'; i = 0; } else if (f.state === 'strike') { anim = 'attack'; i = f.kind === 'keiler' ? Math.floor(t / 4) % 3 : f.kind === 'mixer' ? 1 + (Math.floor(t / 3) % 2) : 1; } else if (f.state === 'after' || f.state === 'down') { anim = 'attack'; i = 2; }
     if (f.kind === 'moehre' && f.state === 'ready') i = 0;
     const el = enemyFrame(f.kind, anim, i);
     c.fillStyle = 'rgba(8,6,20,.3)';
     if (f.ground) { c.beginPath(); c.ellipse(Math.round(x), Math.round(y) + 1, f.w * 0.62, 2.6, 0, 0, 7); c.fill(); }
-    const shiver = f.state === 'ready' || f.stun > 0 ? (t % 4 < 2 ? 1 : -1) : 0;
+    if (f.kind === 'geist') c.globalAlpha = f.state === 'strike' || f.flash > 0 ? 1 : 0.78;
+    const shiver = f.state === 'ready' || f.state === 'down' && f.t < 40 || f.stun > 0 ? (t % 4 < 2 ? 1 : -1) : 0;
     let look = el;
     if (f.flash > 0) look = white(el); else if (f.state === 'fuse' && t % 6 < 3) look = white(el, '#ff5a3a'); else if (f.slow > 0) look = null;
     stamp(c, look ?? el, x + shiver, y, f.face < 0);
     if (!look) { c.globalAlpha = 0.38; stamp(c, white(el, '#ffd22e'), x + shiver, y, f.face < 0); c.globalAlpha = 1; }
+    c.globalAlpha = 1;
     if (f.stun > 20) for (let k = 0; k < 3; k++) { const a = t * 0.12 + k * 2.1; c.fillStyle = '#ffe27a'; c.fillRect(Math.round(x + Math.cos(a) * 13) - 1, Math.round(y - f.h - 6 + Math.sin(a) * 4), 3, 3); }
     if (f.hp < f.maxHp && f.maxHp > 60) { const w = Math.min(60, f.w + 8); c.fillStyle = '#140b16'; c.fillRect(Math.round(x - w / 2) - 1, Math.round(y - f.h - 16), w + 2, 5); c.fillStyle = '#ff3b2e'; c.fillRect(Math.round(x - w / 2), Math.round(y - f.h - 15), Math.max(0, Math.round((w * f.hp) / f.maxHp)), 3); }
   }
@@ -213,14 +217,22 @@ export class Renderer {
     if (b.state === 'roar' || b.state === 'intro' && k < 92 && k > 20) { near = [84, -96 + bob * 2]; away = [-86, -92 - bob * 2]; head[1] -= 10; head[0] += (t % 4 < 2 ? 2 : -2); }
     if (b.state === 'leaves') { near = [54, -128 + bob]; away = [-58, -124 - bob]; head[1] -= 4; }
     if (b.state === 'suck') { near = [66, -70 + bob * 3]; away = [-60, -64 - bob * 3]; head[1] += 20; head[0] += k < 130 ? (t % 4 < 2 ? 3 : -3) : 0; if (k < 130) { c.fillStyle = '#fff0d8'; for (let i = 0; i < 26; i++) { const q = 1 - ((t * 0.022 + i * 0.137) % 1); const s = i % 2 ? 1 : -1; c.globalAlpha = 0.7 * (1 - q); c.fillRect(Math.round(x + s * (40 + q * 380)), Math.round(y - 70 + Math.sin(i * 7) * (20 + q * 90)), Math.round(8 + q * 16), 2); } c.globalAlpha = 1; } }
+    if (b.state === 'slices' || b.state === 'sauce') { const up = b.state === 'sauce' ? 1 : Math.min(1, (46 - k) / 30); near = [58 + up * 10, -64 - up * 44 + bob]; away = [-50, -66 - up * 30 - bob]; head[0] += up * (t % 6 < 3 ? 2 : -2); }
+    if (b.state === 'roll') {
+      const spun = b.h < 100; if (!spun) { head[1] += 22; body[1] += 14; near = [48, -20]; away = [-52, -18]; } else {
+        const shiny = b.flash > 0; c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, 56, 5, 0, 0, 7); c.fill();
+        c.save(); c.translate(Math.round(x), Math.round(y - 38)); c.rotate(b.x * 0.026); c.scale(0.66, 0.66); for (const [name, px, py] of [['fist', -40, 26], ['body', 0, 20], ['head', 0, -26], ['fist', 42, 20]]) { const el = bossPart(name, name === 'head' ? m : 0, 1, lookOf(b.def)); c.drawImage(shiny ? white(el) : el, px - el.ox, py - el.oy); } c.restore();
+        if (t % 3 === 0) this.fx.puffs('dust', b.x - f * 46, b.floor, 1, 1, 7, 22); return;
+      }
+    }
     if (b.state === 'blades') { near = [58, -30 - bob]; away = [-60, -28 + bob]; body[1] += 6; head[1] += 10; }
     if (b.state === 'gas') { head[1] += 14; body[1] += 6; near = [40, -52]; away = [-46, -46]; }
     if (b.state === 'dying') { head[0] += (t % 4 < 2 ? 3 : -3); near[1] += 24; away[1] += 20; head[1] += 12; }
     if (calm) { head[1] += 26; near = [46, -14]; away = [-50, -12]; body[1] += 8; }
     const shine = b.flash > 0 || (b.state === 'dying' && t % 8 < 3);
-    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, b.def.wolf ? 'wolf' : b.def.king); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
+    const part = (name, px, py, mood = 0) => { const el = bossPart(name, mood, 1, lookOf(b.def)); stamp(c, shine ? white(el) : el, x + px * f, y + py, f < 0); };
     c.fillStyle = 'rgba(8,6,20,.35)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(b.floor - cam.y) + 2, Math.max(30, 74 - (b.floor - b.y) * 0.2), 5, 0, 0, 7); c.fill();
-    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
+    const link = (from, to) => { for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, '#140b16', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 11); } for (let i = 1; i < 5; i++) { const q = i / 5; dot(c, b.def.spit ? '#c8d2d8' : b.def.wolf ? '#98a4a0' : '#94b658', x + (from[0] + (to[0] - from[0]) * q) * f, y + from[1] + (to[1] - from[1]) * q, 9); } };
     link([-36, -80 + bob], away); part('fist', away[0], away[1]);
     part('foot', -24, -Math.max(0, Math.sin(walk)) * 9); part('foot', 24, -Math.max(0, -Math.sin(walk)) * 9);
     part('body', body[0], body[1]); part('head', head[0], head[1], m);
@@ -255,6 +267,14 @@ export class Renderer {
     stamp(c, prop('jet'), x, y);
   }
   /** The rod comes out of the ceiling, or out of a frame of its own where there is none. */
+  /** Rails, two lamps that blink, and then the night train. */
+  train(c, q, cam, world, seen) {
+    const x0 = Math.round(q.x - cam.x); const x1 = Math.round(q.x + q.w - cam.x); const y = Math.round(q.y - cam.y); if (x1 < -60 || x0 > this.vw + 60 || y < -90 || y > this.vh + 40) return;
+    c.fillStyle = '#4a3a3a'; for (let x = x0; x < x1; x += 14) c.fillRect(x, y - 2, 8, 4); c.fillStyle = '#c8d2de'; c.fillRect(x0, y - 5, x1 - x0, 2); c.fillStyle = '#5a6478'; c.fillRect(x0, y - 3, x1 - x0, 1);
+    const { x, warn } = trainAt(q, world.tick); for (const lx of [x0, x1]) stamp(c, prop('lampred', (warn && warn % 20 < 10) || x !== null ? 1 : 0), lx, y + 1);
+    if (x === null) return;
+    c.save(); c.beginPath(); c.rect(x0, y - 100, x1 - x0, 110); c.clip(); stamp(c, prop('train', Math.floor(world.tick / 5) % 2), x - cam.x, y); c.fillStyle = 'rgba(255,240,180,.16)'; c.beginPath(); c.moveTo(x - cam.x + 316, y - 26); c.lineTo(x - cam.x + 470, y - 50); c.lineTo(x - cam.x + 470, y); c.fill(); c.restore();
+  }
   press(c, q, cam, world) {
     const k = pressAt(q, world.tick); const x = Math.round(q.x - cam.x) + (k === 0.06 && this.time % 4 < 2 ? 1 : 0); const floor = Math.round(q.y - cam.y); const y = Math.round(floor - PRESS * (1 - k));
     const top = q.top ??= (() => { for (let d = PRESS + 30; d < 280; d += 12) if (world.grid.solidPx(q.x, q.y - d)) return d; return 0; })(); const up = floor - (top || PRESS + 46);
@@ -308,10 +328,10 @@ export class Renderer {
     if (this.fx.flash > 0) { this.fx.flash--; c.globalAlpha = this.fx.flash * 0.025; c.fillStyle = '#e8f8ff'; c.fillRect(0, 0, vw, vh); c.globalAlpha = 1; }
   }
   raft(c, q, cam) {
-    if (q.cart) { stamp(c, prop('cart'), q.x - cam.x, q.y - cam.y + (q.vx && Math.floor(q.x / 9) % 3 === 0 ? 1 : 0)); return; }
+    if (q.cart) { stamp(c, prop(this.skin.cart), q.x - cam.x, q.y - cam.y + (q.vx && Math.floor(q.x / 9) % 3 === 0 ? 1 : 0)); return; }
     if (q.belt) { this.belt(c, q, cam); return; }
-    if (q.brittle) { if (q.t < 42) stamp(c, prop(this.cookies || this.goo[0] === '#c46a10' ? 'cookie' : 'twig'), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
-    if (q.sinks) { stamp(c, prop('log'), q.x - cam.x, q.y - cam.y); return; }
+    if (q.brittle) { if (q.t < 42) stamp(c, prop(this.skin.twig), q.x - cam.x + (q.t && q.t % 4 < 2 ? 1 : 0), q.y - cam.y); return; }
+    if (q.sinks) { stamp(c, prop(this.skin.log), q.x - cam.x, q.y - cam.y); return; }
     const x = Math.round(q.x - cam.x); const y = Math.round(q.y - cam.y);
     if (!this.rafts) this.rafts = {};
     const el = (this.rafts[q.w] ??= bake(q.w + 8, 30, 4, 4, (k) => {
@@ -337,6 +357,8 @@ export class Renderer {
     if (s.kind === 'bullet') { for (const [w, col, l] of [[4, s.side === 'hero' ? '#ff9a1e' : '#ff3b2e', 1.5], [2, '#fff8d0', 1.1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * l, y - s.vy * l); c.stroke(); } }
     else if (s.kind === 'mustard') { c.strokeStyle = '#8a5a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.vx * 0.9, y - s.vy * 0.9); c.stroke(); c.strokeStyle = '#ffd22e'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#fff2a0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 2); }
     else if (s.kind === 'flame') { const k = s.t / (s.t + s.life); const r = Math.round(s.r * (0.6 + k * 0.7)); const cols = s.side === 'foe' ? ['#fff2a0', '#ff8a1e', '#d8311f'] : ['#ffffff', '#ffc61a', '#e0481c']; const col = cols[Math.min(2, Math.floor(k * 3))]; c.globalAlpha = 0.9 - k * 0.35; dot(c, '#8a2a1c', x, y, r + 1.4); dot(c, col, x, y - 1, r); if (k < 0.6) dot(c, '#fff8d0', x, y, r * 0.45); c.globalAlpha = 1; }
+    else if (s.kind === 'salami') sprite('salami', s.t * 0.3);
+    else if (s.kind === 'meat') sprite('meat', s.t * 0.12);
     else if (s.kind === 'shard') sprite('shard');
     else if (s.kind === 'slice') sprite('slice', s.t * 0.16);
     else if (s.kind === 'blade') { const el = prop('blade', Math.floor(t / 2) % 3); c.drawImage(el, Math.round(x - el.ox), Math.round(y - el.oy)); if (t % 4 === 0) this.fx.sparks(s.x, s.y + 18, 2, 3, ['#ffe27a', '#ff9a3a']); }

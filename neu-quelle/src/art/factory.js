@@ -6,19 +6,19 @@ export const SMOG = ['#16243a', '#1f3a4c', '#33585e', '#5f7f68', '#a3a05e', '#e2
 /** Colours for the space above and below the three deep layers. */
 export const FILL = ['#2f5058', '#1d3a45', '#10242f'];
 
-const rect = (c, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+export const rect = (c, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 /** A body with light from the left and shadow on the right. */
 const tube = (c, [deep, mid, lit], x, y, w, h) => { rect(c, mid, x, y, w, h); rect(c, lit, x + w * 0.12, y, Math.max(2, w * 0.16), h); rect(c, deep, x + w * 0.7, y, w * 0.3, h); };
 /** A pipe lying on its side. */
-const pipe = (c, [deep, mid, lit], x, y, w, d) => { rect(c, mid, x, y, w, d); rect(c, lit, x, y + d * 0.14, w, Math.max(2, d * 0.16)); rect(c, deep, x, y + d * 0.7, w, d * 0.3); };
-const flange = (c, [deep, , lit], x, y, w, h) => { rect(c, deep, x - 1, y - 1, w + 2, h + 2); rect(c, lit, x, y, w, 2); };
-const windows = (c, x, y, nx, ny, s, colors, w = 7, h = 9, gx = 12, gy = 15) => { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const r = hash(i, j, s); rect(c, r < 0.42 ? colors[0] : r < 0.55 ? colors[1] : colors[2], x + i * gx, y + j * gy, w, h); } };
-const smoke = (c, colors, x, y, n, size, s) => { colors.forEach((col, k) => { c.fillStyle = col; for (let i = 0; i < n; i++) { const r = size * (0.5 + i * 0.16) * (1 - k * 0.26); c.beginPath(); c.ellipse(x + i * i * 1.5 + (hash(i, s) - 0.5) * 8 - k * 4, y - i * size * 0.75 - k * 5, r, r * 0.8, 0, 0, 7); c.fill(); } }); };
+export const pipe = (c, [deep, mid, lit], x, y, w, d) => { rect(c, mid, x, y, w, d); rect(c, lit, x, y + d * 0.14, w, Math.max(2, d * 0.16)); rect(c, deep, x, y + d * 0.7, w, d * 0.3); };
+export const flange = (c, [deep, , lit], x, y, w, h) => { rect(c, deep, x - 1, y - 1, w + 2, h + 2); rect(c, lit, x, y, w, 2); };
+export const windows = (c, x, y, nx, ny, s, colors, w = 7, h = 9, gx = 12, gy = 15) => { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const r = hash(i, j, s); rect(c, r < 0.42 ? colors[0] : r < 0.55 ? colors[1] : colors[2], x + i * gx, y + j * gy, w, h); } };
+export const smoke = (c, colors, x, y, n, size, s) => { colors.forEach((col, k) => { c.fillStyle = col; for (let i = 0; i < n; i++) { const r = size * (0.5 + i * 0.16) * (1 - k * 0.26); c.beginPath(); c.ellipse(x + i * i * 1.5 + (hash(i, s) - 0.5) * 8 - k * 4, y - i * size * 0.75 - k * 5, r, r * 0.8, 0, 0, 7); c.fill(); } }); };
 const chimney = (c, tone, x, y, w, h, band) => { c.fillStyle = tone[1]; c.beginPath(); c.moveTo(x - w * 0.5, y); c.lineTo(x + w * 0.5, y); c.lineTo(x + w * 0.72, y + h); c.lineTo(x - w * 0.72, y + h); c.fill(); rect(c, tone[2], x - w * 0.36, y, w * 0.2, h); rect(c, tone[0], x + w * 0.2, y, w * 0.32, h); if (band) for (const k of [8, 26]) rect(c, band, x - w * 0.52, y + k, w * 1.06, 9); flange(c, tone, x - w * 0.62, y - 4, w * 1.24, 6); };
-const girder = (c, [deep, mid, lit], x, y, w, h) => { rect(c, mid, x, y, w, h); rect(c, lit, x, y, w, 2); rect(c, deep, x, y + h - 3, w, 3); };
+export const girder = (c, [deep, mid, lit], x, y, w, h) => { rect(c, mid, x, y, w, h); rect(c, lit, x, y, w, 2); rect(c, deep, x, y + h - 3, w, 3); };
 /** Lattice between two chords. */
 const truss = (c, tone, x, y, w, h) => { c.strokeStyle = tone[1]; c.lineWidth = 4; for (let i = 0; i < w; i += h) { c.beginPath(); c.moveTo(x + i, y + h); c.lineTo(x + i + h / 2, y); c.lineTo(x + i + h, y + h); c.stroke(); } girder(c, tone, x, y - 3, w, 7); girder(c, tone, x, y + h - 3, w, 7); };
-const chain = (c, color, x, y, h) => { for (let i = 0; i < h; i += 7) { c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + i, i % 14 ? 1 : 2.4, 4, 0, 0, 7); c.stroke(); } };
+export const chain = (c, color, x, y, h) => { for (let i = 0; i < h; i += 7) { c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + i, i % 14 ? 1 : 2.4, 4, 0, 0, 7); c.stroke(); } };
 const wurst = (c, [skin, lit, deep], x, y, k = 1) => { c.strokeStyle = deep; c.lineWidth = 13 * k; c.beginPath(); c.moveTo(x, y + 6 * k); c.quadraticCurveTo(x + 5 * k, y + 22 * k, x, y + 38 * k); c.stroke(); c.strokeStyle = skin; c.lineWidth = 10 * k; c.stroke(); c.strokeStyle = lit; c.lineWidth = 2.4 * k; c.beginPath(); c.moveTo(x - 2 * k, y + 9 * k); c.quadraticCurveTo(x + 3 * k, y + 22 * k, x - 2 * k, y + 35 * k); c.stroke(); rect(c, deep, x - 1, y - 2 * k, 3, 6 * k); };
 const gear = (c, [deep, mid, lit], x, y, r, teeth) => { for (const [col, o] of [[deep, 2], [mid, 0]]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < teeth * 4; i++) { const a = (i / (teeth * 4)) * Math.PI * 2; const l = i % 4 < 2 ? r : r * 0.82; c.lineTo(x + o + Math.cos(a) * l, y + o + Math.sin(a) * l); } c.fill(); } c.strokeStyle = lit; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r * 0.66, 2.6, 5.2); c.stroke(); c.fillStyle = deep; c.beginPath(); c.arc(x, y, r * 0.3, 0, 7); c.fill(); };
 

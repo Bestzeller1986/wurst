@@ -54,6 +54,29 @@ const SIEGE = { grass: ramp(['#c8a05a', '#8a6a3c', '#5c4a34', '#40362e', '#2c262
 const MINE = { rock: ramp(['#a8d8c8', '#64a098', '#417478', '#2b505e', '#1d3648', '#132434', '#0a1420']), wall: ramp(['#43305c', '#34264c', '#281e3e', '#1c1630', '#130f22']) };
 const FACTORY = { earth: ramp(['#8a8478', '#68665f', '#4c4d4e', '#36393f', '#25282f', '#181a21', '#0d0f15']), rock: ramp(['#9aa8ac', '#74848a', '#546268', '#3c484f', '#29323a', '#1a2028', '#0d1016']), plate: ramp(['#b8c4c0', '#8a9c9c', '#677c80', '#4c6067', '#36464f', '#232f38', '#111820']), wall: ramp(['#2f4148', '#26353d', '#1d2a32', '#151f27', '#0e151c']), grate: ramp(['#d8dcc8', '#98a4a0', '#6a7878', '#47545a', '#29333a']), warn: ramp(['#ffd23a', '#d89a1c', '#23222a', '#15141b']) };
 const ICE = ramp(['#ffffff', '#d4f6ff', '#9adcf4', '#62b4dc', '#3a86b8']);
+// Pavement, checked floor, platform edge and flat roof: a top layer, then stones or tiles.
+const TOWN = {
+  street: { body: ramp(['#8a86a6', '#6a668a', '#504c6e', '#3a3654', '#28253e', '#1a182c', '#0e0c1a']), w: 48, h: T, top: ramp(['#c8c4dc', '#3a384c', '#2a283a', '#f0e8c8']) },
+  market: { body: ramp(['#b0c0b0', '#8ea49c', '#6c8684', '#4e6668', '#364a50', '#223036', '#10181e']), w: 36, h: T, top: ramp(['#f4f4e4', '#c8d4c8', '#b03a34', '#7a2428']) },
+  metro: { body: ramp(['#b4c4d0', '#8aa0b4', '#667e98', '#48607a', '#30445c', '#1e2c40', '#0e1524']), w: 16, h: 12, top: ramp(['#ffe27a', '#e0b030', '#a87a20', '#8a96a8']) },
+  roofs: { body: ramp(['#a07a86', '#805a6c', '#624256', '#483042', '#322030', '#201420', '#120a14']), w: 24, h: 12, top: ramp(['#e0b8a8', '#a88088', '#7a5a68', '#54404e']) },
+};
+function slab(town, gx, y, u, depth, wob) {
+  const S = TOWN[town];
+  if (u <= 8) {
+    if (u === 8) return OUT;
+    if (town === 'street') return u <= 2 ? S.top[0] : (((gx % 64) + 64) % 64) < 34 && u > 3 && u < 7 ? S.top[3] : S.top[noise(gx * 0.3, u, 9) > 0.6 ? 2 : 1];
+    if (town === 'market') { const s = (Math.floor(gx / 12) % 2 + 2) % 2; return u <= 1 ? S.top[0] : S.top[(s ? 0 : 2) + (u > 5 ? 1 : 0)]; }
+    if (town === 'metro') return u <= 1 ? S.top[0] : u < 5 ? S.top[(((gx % 8) + 8) % 8) < 5 ? 0 : 2] : S.top[3];
+    return S.top[Math.min(3, Math.floor(u / 2.4) + (hash(gx, u, 6) > 0.72 ? 1 : 0))];
+  }
+  const row = Math.floor(y / S.h); const bx = gx + (row % 2) * (S.w / 2); const id = hash(Math.floor(bx / S.w), row, 5); const lx = ((bx % S.w) + S.w) % S.w; const ly = y % S.h;
+  let k = 1.6 + id * 1.5; if (lx < 1 || ly < 1) k = 4.4; else if (lx === 1 || ly === 1) k -= 1;
+  if (S.w > 20 && id > 0.6 && Math.abs(lx - S.w / 2 + Math.sin(y * 0.7) * 3 + (wob - 0.5) * 9) < 0.9) k = 4.6;
+  if (noise(gx * 0.05, y * 0.05, 33) > 0.68) k += 1; // damp patches
+  k += (depth > 34 ? 1 : 0) + (depth > 58 ? 1 : 0) + (depth > 82 ? 1 : 0);
+  return S.body[Math.max(0, Math.min(6, Math.floor(k)))];
+}
 /** Riveted steel plates with rust, and a yellow and black edge where one can walk. */
 function plate(gx, y, u, depth, wob) {
   const row = Math.floor(y / T); const bx = gx + (row % 2) * 36; const id = hash(Math.floor(bx / 72), row, 2);
@@ -69,10 +92,10 @@ function plate(gx, y, u, depth, wob) {
   return P[Math.max(0, Math.min(6, k))];
 }
 export function paintChunk(grid, n, theme) {
-  const works = !!WORKS[theme]; const [tr, tg, tb] = WORKS[theme]?.tint ?? [1, 1, 1]; const PLANK = works ? FACTORY.grate : WOOD;
-  const BRICK = theme === 'siege' ? SIEGE.brick : SAND;
+  const face = WORKS[theme]; const works = !!face && !face.soil; const town = face?.town; const [tr, tg, tb] = WORKS[theme]?.tint ?? [1, 1, 1]; const PLANK = works ? FACTORY.grate : WOOD;
+  const BRICK = theme === 'siege' || town === 'grave' ? SIEGE.brick : SAND;
   const ROCK = works ? FACTORY.rock : theme === 'mine' ? MINE.rock : STONE; const WALL = works ? FACTORY.wall : theme === 'mine' ? MINE.wall : DARK_WALL;
-  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
+  const [GRASS, EARTH] = works ? [JUNGLE_GRASS, FACTORY.earth] : theme === 'dusk' ? [DUSK.grass, DUSK.earth] : theme === 'siege' ? [SIEGE.grass, SIEGE.earth] : theme === 'storm' ? [STORM.grass, STORM.earth] : theme === 'night' || town === 'grave' ? [NIGHT.grass, NIGHT.earth] : [JUNGLE_GRASS, JUNGLE_EARTH];
   const M = 60;
   const W = CHUNK + M * 2;
   const H = grid.h * T;
@@ -121,6 +144,7 @@ export function paintChunk(grid, n, theme) {
       if (depth <= 0) col = null;
       else if (depth <= 1.3 && u > 1) col = OUT;
       else if (kind === 'I' && u <= 13 + wob * 6) { const s = noise(gx * 0.09 + y * 0.09, 1, 61); col = u <= 2 ? ICE[0] : ICE[Math.min(4, 1 + Math.floor(u / 6) + (s > 0.6 && s < 0.68 ? -1 : 0) + (hash(gx, y, 4) > 0.93 ? 1 : 0))]; }
+      else if (works && town && kind !== '#') col = slab(town, gx, y, u, depth, wob);
       else if ((kind === 'R' || kind === 'I') && works) col = plate(gx, y, u, depth, wob);
       else if (kind === 'R') {
         const row = Math.floor(y / 12); const bx = gx + (row % 2) * 12;

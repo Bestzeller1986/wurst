@@ -10,7 +10,7 @@ const r1 = (n) => Math.round(n * 10) / 10;
 const r2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const HERO = ['x', 'y', 'vx', 'vy', 'face', 'aim', 'hp', 'dead', 'wait', 'gun', 'reload', 'reloadLen', 'swing', 'swingLen', 'swingAim', 'special', 'specialCool', 'dash', 'oven', 'slide', 'flying', 'ground', 'fuel', 'hurt', 'safe', 'stride', 'kick', 'warp', 'hits', 'away', 'h'];
-const BOSS = ['x', 'y', 'vx', 'vy', 'face', 'hp', 'awake', 'dead', 'state', 't', 'mood', 'last', 'flash', 'ground'];
+const BOSS = ['x', 'y', 'h', 'vx', 'vy', 'face', 'hp', 'awake', 'dead', 'state', 't', 'mood', 'last', 'flash', 'ground'];
 const TEAM = ['score', 'combo', 'bestCombo', 'kills', 'deaths', 'scrap', 'xp', 'slowmo', 'shake', 'outro', 'done', 'bossDown', 'tick', 'round'];
 const pack = (o, keys) => keys.map((k) => (typeof o[k] === 'number' ? r2(o[k]) : o[k]));
 const unpack = (o, keys, list) => keys.forEach((k, i) => { o[k] = list[i] ?? undefined; });

@@ -8,7 +8,7 @@ import { FEATS } from '../data/feats.js';
 const KEY = 'wurst-neubau';
 const fresh = () => ({
   v: 1, name: '', xp: 0, scrap: 0, hero: 'sausage', level: '1-1', guns: ['pistole'], melee: 'schlaeger', ups: {},
-  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, wolves: 0, rush: 0, rushClean: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
+  stats: { kills: 0, scrapTotal: 0, bosses: 0, kings: 0, wolves: 0, spits: 0, rush: 0, rushClean: 0, deathless: 0, fastWin: 0, wins: 0, deaths: 0, combo: 0, wave: 0, specials: 0, mustard: 0, duckKills: 0, found: {}, secretIds: [], heroWins: [] },
   best: {}, runs: [], feats: [], seen: [],
   settings: { music: 0.6, sound: 0.8, shake: true, buttons: 1, ease: 'leicht' },
 });
@@ -108,8 +108,8 @@ export class Run {
     }
     const before = levelOf(s.xp - (this.was.xp));
     if (waves) s.stats.wave = Math.max(s.stats.wave, waves);
-    else if (rounds) { s.stats.bosses += rounds; s.stats.kings += w.level.rush.filter((r) => r.king).length; s.stats.wolves += w.level.rush.filter((r) => r.wolf).length; s.stats.rush++; if (!w.deaths) s.stats.rushClean++; } else {
-    s.stats.wins++; if (w.bossDown) { s.stats.bosses++; if (w.boss?.def.king) s.stats.kings++; if (w.boss?.def.wolf) s.stats.wolves++; } if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
+    else if (rounds) { s.stats.bosses += rounds; s.stats.kings += w.level.rush.filter((r) => r.king).length; s.stats.wolves += w.level.rush.filter((r) => r.wolf).length; s.stats.spits += w.level.rush.filter((r) => r.spit).length; s.stats.rush++; if (!w.deaths) s.stats.rushClean++; } else {
+    s.stats.wins++; if (w.bossDown) { s.stats.bosses++; if (w.boss?.def.king) s.stats.kings++; if (w.boss?.def.wolf) s.stats.wolves++; if (w.boss?.def.spit) s.stats.spits++; } if (!w.deaths) s.stats.deathless++; if (time < 300) s.stats.fastWin++;
     if (!s.stats.heroWins.includes(this.hero)) s.stats.heroWins.push(this.hero);
     }
     this.flush();

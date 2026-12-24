@@ -47,6 +47,9 @@ export function moveGround(world) {
 export const sawAt = (q, tick) => { const s = (1 - Math.cos((tick / q.time) * Math.PI)) / 2; return [q.x + q.dx * s, q.y + q.dy * s]; };
 export const jetAt = (q, tick) => { const t = (tick + q.at) % 180; return t < 70 ? 0 : t < 105 ? 1 : 2; };
 
+/** The night train: when it warns (ticks so far) and where its rear end is while it passes. */
+export const TRAIN = 320;
+export const trainAt = (q, tick) => { const t = (tick + q.at) % 520; if (t < 110) return { x: null, warn: t + 1 }; const x = q.x - TRAIN + (t - 110) * 12; return { x: x < q.x + q.w ? x : null, warn: 0 }; };
 /** How far a press is down (0 to 1), and whether it can crush right now. */
 export const pressAt = (q, tick) => { const t = (tick + q.at) % 150; return t < 70 ? 0 : t < 98 ? 0.06 : t < 104 ? (t - 97) / 7 : t < 124 ? 1 : 1 - (t - 124) / 26; };
 export const PRESS = 104;
@@ -79,6 +82,7 @@ export class World {
     this.saws = [];
     this.jets = [];
     this.presses = [];
+    this.trains = [];
     this.bolt = null;
     this.goal = null;
     this.turrets = [];
@@ -156,6 +160,7 @@ export class World {
     else if (t.kind === 'cart') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, dx: t.dx * T, vx: 0, vy: 0, cart: true, going: false, idle: 0, wait: 0 });
     else if (t.kind === 'saw') this.saws.push({ x, y, dx: t.dx * T, dy: t.dy * T, time: t.time });
     else if (t.kind === 'belt') this.movers.push({ id, x: t.x * T, y, x0: t.x * T, y0: y, w: t.w * T, vx: t.way * 1.5, vy: 0, belt: true });
+    else if (t.kind === 'train') this.trains.push({ x: t.x * T, y, w: t.w * T, at: t.at ?? 0 });
     else if (t.kind === 'press') this.presses.push({ x, y, at: t.at });
     else if (t.kind === 'jet') this.jets.push({ x, y, at: t.at });
     else if (t.kind === 'gem') this.gems.push({ x, y, look: t.look });
@@ -234,6 +239,8 @@ export class World {
   }
 
   defeat(f, opt = {}) {
+    // The undead fall over first. A second hit, or a good explosion, is final.
+    if (f.def.undead && !f.risen && !opt.blast && !opt.fuse) { f.risen = true; f.hp = Math.round(f.maxHp * 0.4); f.state = 'down'; f.t = 150; f.stun = 0; f.dead = false; this.emit('fall', f.x, f.y - 10); return; }
     f.dead = true;
     if (f.isBoss) return;
     this.kills++;
@@ -339,6 +346,15 @@ export class World {
   }
   updateBlades() {
     for (const q of this.saws) { const [x, y] = sawAt(q, this.tick); for (const p of this.targets('foe')) if (Math.hypot(p.x - x, Math.max(p.y - p.h, Math.min(p.y, y)) - y) < 17 + p.w * 0.35) this.damage(p, 16, { x, push: 5, up: 6 }); }
+    for (const q of this.trains) {
+      const { x, warn } = trainAt(q, this.tick);
+      if (warn && warn % 30 === 29) this.emit('bell', q.x + q.w / 2, q.y - 60);
+      if (x === null) continue;
+      if (trainAt(q, this.tick - 1).x === null) this.emit('horn', q.x, q.y - 40);
+      const inside = (b) => b.x > Math.max(q.x, x) && b.x < Math.min(q.x + q.w, x + TRAIN) && b.y > q.y - 58 && b.y - b.h < q.y;
+      for (const p of this.targets('foe')) if (inside(p)) this.damage(p, 24, { x: p.x - 20, push: 11, up: 9 });
+      for (const f of this.foes) if (!f.dead && !f.def.airy && inside(f)) this.damage(f, 90, { x: f.x - 20, push: 9, blast: true });
+    }
     for (const q of this.presses) {
       const k = pressAt(q, this.tick); const before = pressAt(q, this.tick - 1); const low = q.y - PRESS * (1 - k);
       if (k > 0 && before === 0) this.emit('creak', q.x, q.y - 80);

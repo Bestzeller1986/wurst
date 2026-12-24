@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, sawAt, jetAt, pressAt } from '../src/game/world.js';
+import { World, sawAt, jetAt, pressAt, trainAt } from '../src/game/world.js';
 import { T } from '../src/game/grid.js';
 import { HERO_IDS, HEROES } from '../src/data/heroes.js';
 import { GUNS, MELEE, tuned } from '../src/data/weapons.js';
@@ -109,7 +109,7 @@ test('a simple player finishes the whole level with every hero, with real damage
     assert.ok(w.done && w.bossDown, `${id} is stuck at ${bot.at}`);
   }
 });
-for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5'], ['one of world 2', '2-1'], ['two of world 2', '2-2'], ['three of world 2', '2-3'], ['four of world 2', '2-4'], ['five of world 2', '2-5']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
+for (const [n, id2] of [['two', '1-2'], ['three', '1-3'], ['four', '1-4'], ['five', '1-5'], ['one of world 2', '2-1'], ['two of world 2', '2-2'], ['three of world 2', '2-3'], ['four of world 2', '2-4'], ['five of world 2', '2-5'], ['one of world 3', '3-1'], ['two of world 3', '3-2'], ['three of world 3', '3-3'], ['four of world 3', '3-4'], ['five of world 3', '3-5']]) test(`a simple player finishes level ${n} with every hero, with real damage`, () => {
   for (const id of HERO_IDS) {
     const w = new World(id2, 11); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot(id2);
     for (let i = 0; i < 60 * 60 * 12 && !w.done; i++) w.step([p.dead ? {} : bot.act(w, p)]);
@@ -188,11 +188,11 @@ test('jets of fire burn only in their time, saws keep to their track', () => {
   for (let i = 0; i < 360; i++) { p.x = q.x; p.y = q.y; p.vx = p.vy = 0; p.safe = 0; p.hp = p.maxHp; w.step([{}]); if (p.hp < p.maxHp) { if (jetAt(q, w.tick) === 2) hot++; else cold++; } } assert.ok(hot > 20 && cold === 0);
   for (const s of w.saws) for (let t = 0; t < 400; t += 7) { const [x, y] = sawAt(s, t); assert.ok(Math.abs(x - s.x) <= Math.abs(s.dx) + 0.01 && Math.abs(y - s.y) <= Math.abs(s.dy) + 0.01); }
 });
-test('boss rush: four bosses in a row, the angry ones start angry, everybody can win', () => {
+test('boss rush: six bosses in a row, the angry ones start angry, everybody can win', () => {
   for (const id of ['sausage', 'bob', 'uschi']) {
     const w = new World('rush', 5, 1, 'leicht'); const p = w.addPlayer(id, { guns: ['pistole'], melee: 'schlaeger' }); const bot = makeBot('rush'); const seen = new Set(); const moods = {};
     for (let i = 0; i < 60 * 60 * 20 && !w.done; i++) { w.step([p.dead ? {} : bot.act(w, p)]); seen.add(w.boss.def.name); if (w.boss.awake && moods[w.round] === undefined) moods[w.round] = w.boss.mood; }
-    assert.ok(w.done && w.bossDown && w.round === 4 && seen.size === 5, `${id} ${w.round}`); assert.deepEqual(moods, { 0: 0, 1: 0, 2: 1, 3: 0, 4: 1 });
+    assert.ok(w.done && w.bossDown && w.round === 5 && seen.size === 6, `${id} ${w.round}`); assert.deepEqual(moods, { 0: 0, 1: 0, 2: 1, 3: 0, 4: 0, 5: 1 });
   }
 });
 test('belts carry everyone, but never into a wall', () => {
@@ -226,17 +226,50 @@ test('the grinder pulls heroes in, and running away works', () => {
   assert.ok(go(0) < -60, `${go(0)}`); assert.ok(go(-1) > 20, `${go(-1)}`);
 });
 
-test('every hiding place in world 2, levels 2 to 5, can be reached on foot', () => {
+test('every hiding place in worlds 2 and 3 can be reached on foot', () => {
   const first = (y, x = 11) => [[x + 2, y - 3], [x + 7, y - 6], [x, y - 9]];
   const WAYS = {
     '2-2': [first(34), [[81, 30], [80, 27], [76, 26], [72, 23], [52, 23]], [[163, 27], [165, 24], [171, 23], [178, 23], [195, 23]]],
     '2-3': [first(36, 10), [[70, 32], [69, 29], [65, 28], [61, 25], [47, 25]], [[157, 28], [161, 25], [168, 23], [175, 23], [193, 23]]],
     '2-4': [first(34), [[69, 33], [69, 30], [66, 28], [60, 28], [50, 28]], [[186, 34], [184, 16, 'wind'], [183, 16]]],
     '2-5': [first(34, 10), [[72, 30], [71, 28], [67, 26], [63, 23], [45, 23]], [[148, 27], [151, 24], [157, 21], [163, 19], [165, 19]]],
+    '3-1': [first(34, 10), [[66, 33], [69, 23, 'throw'], [66, 23], [52, 23]], [[157, 27], [160, 24], [167, 23], [171, 23], [188, 23]]],
+    '3-2': [first(34, 10), [[75, 27], [71, 28], [67, 26], [64, 23], [49, 23]], [[192, 28], [195, 25], [198, 23], [201, 21], [215, 21]]],
+    '3-3': [first(28, 8), [[82, 28], [79, 25], [77, 24], [74, 21], [63, 21]], [[148, 28], [151, 25], [156, 23], [162, 21], [165, 21]]],
+    '3-4': [first(34), [[66, 33], [71, 30], [69, 28], [60, 28], [50, 28]], [[180, 29], [184, 15, 'wind'], [178, 14]]],
+    '3-5': [first(34, 10), [[61, 33], [64, 23, 'throw'], [61, 23], [47, 23]], [[148, 27], [151, 24], [157, 21], [163, 19], [165, 19]]],
   };
   for (const [id, ways] of Object.entries(WAYS)) ways.forEach((way, i) => {
     const w = new World(id); w.foes = []; w.arenas = []; w.stalaks = []; const p = w.addPlayer('manni', { guns: ['pistole'] }); p.x = (way[0][0] + 0.5) * T; p.y = (i ? way[0][1] : w.level.start.y) * T; const bot = makeBot(way);
-    for (let n = 0; n < 60 * 40 && !w.secrets.has(i + 1); n++) { p.hp = p.maxHp; if (id === '2-4' && i === 1) for (let y = 24; y < 28; y++) for (let x = 56; x < 58; x++) w.grid.cells[y][x] = 'c'; w.step([bot.act(w, p)]); }
+    for (let n = 0; n < 60 * 40 && !w.secrets.has(i + 1); n++) { p.hp = p.maxHp; if ((id === '2-4' || id === '3-4') && i === 1) for (let y = 24; y < 28; y++) for (let x = 56; x < 58; x++) w.grid.cells[y][x] = 'c'; w.step([bot.act(w, p)]); }
     assert.ok(w.secrets.has(i + 1), `${id} secret ${i + 1}: point ${bot.at}, x ${(p.x / T).toFixed(1)} y ${(p.y / T).toFixed(1)} ${[...w.secrets]}`);
   });
+});
+
+test('the undead fall over, get up once, and stay down when shot again or blown up', () => {
+  const go = (more) => { const w = new World('3-1'); w.foes = []; w.arenas = []; const p = w.addPlayer('bruce', { guns: ['pistole'] }); p.x = 100; const f = foe(w, 'zombie', 26 * T, 34 * T); w.damage(f, 999, { x: p.x, ...more }); return { w, f, p }; };
+  const a = go(); assert.ok(!a.f.dead && a.f.state === 'down'); run(a.w, {}, 200); assert.ok(!a.f.dead && a.f.state !== 'down' && a.f.hp > 0); a.w.damage(a.f, 999, { x: 0 }); assert.ok(a.f.dead);
+  const b = go(); run(b.w, {}, 30); b.w.damage(b.f, 999, { x: 0 }); assert.ok(b.f.dead); assert.ok(go({ blast: true }).f.dead);
+});
+test('the new enemies of world 3 hurt, and can be beaten', () => {
+  for (const kind of ['zombie', 'geist', 'pizza', 'burger']) {
+    const w = new World('3-1'); w.foes = []; const p = w.addPlayer('uschi', { guns: ['pistole'] }); p.x = 14 * T; p.y = 34 * T; p.face = -1; const f = foe(w, kind, p.x + 130, kind === 'geist' ? p.y - 60 : p.y);
+    let hurt = false; for (let i = 0; i < 1200 && !hurt; i++) { w.step([{}]); hurt = p.hp < p.maxHp; } assert.ok(hurt, `${kind} hurts`);
+    for (let i = 0; i < 3 && !f.dead; i++) { w.damage(f, 999, { x: p.x }); run(w, {}, 5); } assert.ok(f.dead, `${kind} dies`);
+  }
+});
+test('a train announces itself, hurts only on its track, and also flattens zombies', () => {
+  const w = new World('3-3'); w.foes = []; w.stalaks = []; const p = w.addPlayer('bob', { guns: ['pistole'] }); const q = w.trains[0]; let hits = 0; let warned = 0;
+  for (let i = 0; i < 900; i++) { p.x = q.x + q.w / 2; p.y = q.y; p.vx = p.vy = 0; p.safe = 0; p.hp = p.maxHp; const now = trainAt(q, w.tick); if (now.warn) warned++; w.step([{}]); if (p.hp < p.maxHp) { assert.ok(warned > 60, 'warned first'); hits++; } } assert.ok(hits > 0);
+  // On the planks above nobody gets hurt.
+  for (let i = 0; i < 900; i++) { p.x = 35.5 * T; p.y = 30 * T; p.vx = p.vy = 0; p.safe = 0; p.hp = p.maxHp; w.step([{}]); assert.equal(p.hp, p.maxHp); }
+  p.x = 100; const z = foe(w, 'zombie', q.x + q.w / 2, q.y); for (let i = 0; i < 900 && !z.dead; i++) { z.x = q.x + q.w / 2; p.hp = p.maxHp; w.step([{}]); } assert.ok(z.dead);
+});
+test('the rolling kebab hits who stands, and a jump gets over it', () => {
+  const go = (id, jump) => { const w = new World('3-5'); w.foes = []; w.arenas = []; const p = w.addPlayer(id, { guns: ['pistole'] }); p.x = w.boss.from + 300; p.y = w.boss.floor; run(w, {}, 200); const b = w.boss; w.shots = []; w.clouds = []; b.x = p.x + 330; b.vx = 0; b.face = -1; b.state = 'roll'; b.last = 'roll'; b.long = b.t = 420; b.laps = 0; b.invulnerable = false; p.hp = p.maxHp; p.safe = 0; let press = 0; let seen = false;
+    for (let i = 0; i < 200 && b.x > p.x - 120; i++) { if (jump && b.h < 100 && b.x - p.x < 85 && p.ground) press = 34; if (b.h < 100) seen = true; w.step([{ jump: press-- > 0 }]); } assert.ok(seen); return p.hp < p.maxHp; };
+  for (const id of ['bruce', 'bob', 'uschi', 'sausage']) { assert.ok(go(id, false), `${id} is hit`); assert.ok(!go(id, true), `${id} jumps over`); }
+});
+test('falling out of the shopping trolley is over quickly', () => {
+  const w = new World('3-2'); w.foes = []; const p = w.addPlayer('bob', { guns: ['pistole'] }); p.x = 130 * T; p.y = 30 * T; let n = 0; while (Math.abs(p.x - 130 * T) < 20 * T && n < 600) { w.step([{}]); n++; } assert.ok(n < 200, `${n}`);
 });

@@ -34,11 +34,11 @@ export function updateFoe(world, f) {
 function settle(world, f) {
   if (f.def.fly) {
     f.x += f.vx; f.y += f.vy;
-    if (world.grid.solidPx(f.x, f.y - f.h / 2)) { f.x -= f.vx; f.y -= f.vy; f.vx *= -0.6; f.vy = -1.5; }
+    if (!f.def.airy && world.grid.solidPx(f.x, f.y - f.h / 2)) { f.x -= f.vx; f.y -= f.vy; f.vx *= -0.6; f.vy = -1.5; }
     return;
   }
   f.vy = Math.min(12, f.vy + GRAVITY);
-  move(world.grid, f, world.movers);
+  move(world.grid, f, world.movers, f.kind === 'burger' && f.state === 'strike' && f.deep > f.y + 20); // a burger falls through planks onto its victim
   if (f.on?.belt && !blocked(world.grid, f.x + f.on.vx, f.y, f.w, f.h)) f.x += f.on.vx;
   f.stride += Math.abs(f.vx) * 0.09;
   if (f.y > world.grid.h * T + 80) f.dead = true;
@@ -266,6 +266,49 @@ const AI = {
     if (far < 96 && f.t <= 0 && Math.abs(dy) < 60 && f.ground) { set(f, 'ready', 16); return; }
     if (f.ground && f.wall) f.vy = -9;
     walk(f, f.ground && edge(world, f, f.face) && dy < 40 ? 0 : f.face * f.def.speed * (0.8 + (f.id % 4) * 0.08));
+  },
+  /** Slow and stubborn. Falls over, and gets up once more unless someone finishes the job (see World.defeat). */
+  zombie(world, f, p, dx, dy, far) {
+    f.t--;
+    if (f.state === 'down') { f.vx *= 0.8; if (f.t < 40 && f.t % 8 === 0) world.emit('dust', f.x, f.y); if (f.t <= 0) { set(f, 'walk', 20); f.vy = -4; world.emit('groan', f.x, f.y - 30); } return; }
+    if (f.state === 'ready') { walk(f, 0, 0.4); if (f.t <= 0) { set(f, 'strike', 20); f.vx = f.face * 4.4; world.emit('chomp', f.x + f.face * 16, f.y - 28); } return; }
+    if (f.state === 'strike') { f.vx *= 0.9; touch(world, { ...f, x: f.x + f.face * 12 }, f.def.dmg, 4); if (f.t <= 0) set(f, 'walk', 50); return; }
+    f.face = Math.sign(dx) || 1; if (!f.seen) { walk(f, 0); return; }
+    if (far < 52 && Math.abs(dy) < 44 && f.t <= 0 && f.ground) { set(f, 'ready', 28); return; }
+    if (f.ground && f.wall && f.clock % 50 === 0) f.vy = -9.4;
+    walk(f, f.ground && edge(world, f, f.face) && dy < 40 ? 0 : f.face * f.def.speed * (0.8 + (f.id % 5) * 0.12) * (Math.sin(f.clock * 0.12) > -0.6 ? 1 : 0.2), 0.15);
+  },
+  /** Floats through walls, but only while nobody looks at it. */
+  geist(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; const watched = world.players.some((q) => !q.dead && Math.abs(q.x - f.x) < 330 && Math.sign(f.x - q.x) === q.face);
+    if (f.state === 'ready') { f.vx *= 0.8; f.vy *= 0.8; if (f.t <= 0) { const d = Math.hypot(dx, dy - 20) || 1; f.vx = (dx / d) * 5; f.vy = ((dy - 20) / d) * 5; set(f, 'strike', 34); world.emit('groan', f.x, f.y - 20); } return; }
+    if (f.state === 'strike') { touch(world, f); if (f.t <= 0) set(f, 'idle', 80 + (f.id % 5) * 9); return; }
+    if (!f.seen) { f.vx = 0; f.vy = Math.sin(f.clock * 0.05) * 0.3; return; }
+    const speed = watched ? 0.35 : f.def.speed; const d = Math.hypot(dx, dy - 26) || 1;
+    f.vx += ((dx / d) * speed - f.vx) * 0.08; f.vy += (((dy - 26) / d) * speed + Math.sin(f.clock * 0.08) * 0.35 - f.vy) * 0.08;
+    if (f.t <= 0 && far < 120 && Math.abs(dy) < 90) set(f, 'ready', 26);
+  },
+  /** Jumps back and forth and throws salami, one low and one high. */
+  pizza(world, f, p, dx, dy, far) {
+    f.t--; f.face = Math.sign(dx) || 1; touch(world, f, 7);
+    if (f.state === 'ready') { walk(f, 0, 0.5); if (f.t <= 0) { set(f, 'strike', 16); const a = Math.atan2(dy + 4, dx); for (const k of [-0.09, 0.13]) shoot(world, { kind: 'salami', side: 'foe', dmg: f.def.dmg, x: f.x + f.face * 14, y: f.y - 26, vx: Math.cos(a + k) * 5.4, vy: Math.sin(a + k) * 5.4, r: 5, life: 90 }); world.emit('toss', f.x, f.y - 26); } return; }
+    if (f.state === 'strike') { if (f.t <= 0) set(f, 'idle', 90 + (f.id % 5) * 9); return; }
+    if (!f.seen) return;
+    if (f.t <= 0 && f.ground && far < 280 && Math.abs(dy) < 120) { set(f, 'ready', 26); return; }
+    if (f.ground && f.clock % 80 === 0) { const d = far < 140 ? -f.face : f.face; if (!edge(world, { ...f, w: f.w + 130 }, d)) { f.vy = -9; f.vx = d * 3.4; } }
+    if (f.ground) walk(f, far > 210 && !edge(world, f, f.face) ? f.face * f.def.speed : 0, 0.2);
+  },
+  /** Jumps high and comes down hard. The landing hurts nearby. */
+  burger(world, f, p, dx, dy, far) {
+    f.t--; if (f.state !== 'strike') f.face = Math.sign(dx) || 1; touch(world, f, 9);
+    if (f.state === 'ready') { walk(f, 0, 0.5); if (f.t <= 0) { set(f, 'strike', 120); f.vy = -12.4; f.ground = false; f.jump = Math.max(-4.6, Math.min(4.6, dx / 40)); world.emit('leap', f.x, f.y); } return; }
+    if (f.state === 'strike') {
+      if (f.t < 114 && f.ground) { f.vx = 0; set(f, 'after', 62); world.emit('smash', f.x, f.y); world.emit('quake', f.x, f.y); world.shakeBy(6); for (const q of world.targets('foe')) if (Math.abs(q.x - f.x) < 66 && Math.abs(q.y - f.y) < 26) world.damage(q, f.def.dmg, { x: f.x, push: 6, up: 6 }); return; }
+      f.vx = f.jump; f.deep = p.y; if (f.t <= 0) set(f, 'after', 30); return;
+    }
+    if (f.state === 'after') { walk(f, 0); if (f.t <= 0) set(f, 'idle', 60); return; }
+    if (f.seen && f.t <= 0 && f.ground && far < 230 && Math.abs(dy) < 130) { set(f, 'ready', 34); return; }
+    walk(f, f.seen && !(f.ground && edge(world, f, f.face)) ? f.face * f.def.speed : 0);
   },
   griller(world, f, p, dx, dy, far) {
     f.t--; touch(world, f, 10);
